@@ -9,14 +9,13 @@ import OrderStatus from '@/components/tracking/OrderStatus';
 const REFRESH_INTERVAL = 15000;
 
 const STATUS_MAP = {
-  'NO_DEPOSITS': 'PENDING',
-  'WAITING': 'PENDING',
-  'PENDING': 'PENDING',
-  'EXCHANGE': 'EXCHANGE',
-  'WITHDRAW': 'WITHDRAW',
-  'DONE': 'DONE',
-  'EXPIRED': 'EXPIRED',
-  'EMERGENCY': 'EMERGENCY',
+  'waiting': 'PENDING',
+  'confirming': 'PENDING',
+  'exchanging': 'EXCHANGE',
+  'sending': 'WITHDRAW',
+  'finished': 'DONE',
+  'failed': 'EMERGENCY',
+  'refunded': 'EXPIRED',
 };
 
 export default function TrackOrder() {
@@ -24,85 +23,52 @@ export default function TrackOrder() {
   const params = new URLSearchParams(location.search);
 
   const [orderId, setOrderId] = useState(params.get('id') || '');
-  const [token, setToken] = useState(params.get('token') || '');
-  const [provider, setProvider] = useState(params.get('provider') || 'fixedfloat');
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const timerRef = useRef(null);
 
-  const fetchOrder = async (id, tok, prov) => {
+  const fetchOrder = async (id) => {
     if (!id) return;
-    const resolvedProvider = prov || provider;
     setLoading(true);
     setError('');
     try {
-      let orderNormalized = null;
+      const res = await base44.functions.invoke('changenow', {
+        action: 'getOrder',
+        params: { id }
+      });
+      const d = res.data;
+      if (d?.id) {
+        const mappedStatus = STATUS_MAP[d.status] || d.status?.toUpperCase() || 'PENDING';
+        const orderData = {
+          order_id: d.id,
+          from_currency: d.fromCurrency?.toUpperCase(),
+          to_currency: d.toCurrency?.toUpperCase(),
+          from_amount: d.fromAmount,
+          to_amount: d.toAmount,
+          rate_type: 'float',
+          status: mappedStatus,
+          from_tx_hash: d.payinHash,
+          to_tx_hash: d.payoutHash,
+          deposit_address: d.payinAddress,
+          provider: 'changenow',
+        };
 
-      if (resolvedProvider === 'changenow') {
-        const res = await base44.functions.invoke('changenow', {
-          action: 'getOrder',
-          params: { id }
-        });
-        const d = res.data;
-        if (d?.id) {
-          const mappedStatus = STATUS_MAP[d.status?.toUpperCase()] || d.status?.toUpperCase() || 'PENDING';
-          orderNormalized = {
-            order_id: d.id,
-            from_currency: d.fromCurrency?.toUpperCase(),
-            to_currency: d.toCurrency?.toUpperCase(),
-            from_amount: d.fromAmount,
-            to_amount: d.toAmount,
-            rate_type: 'float',
-            status: mappedStatus,
-            from_tx_hash: d.payinHash,
-            to_tx_hash: d.payoutHash,
-            deposit_address: d.payinAddress,
-            provider: 'changenow',
-          };
-        } else {
-          setError('Order not found');
-        }
-      } else {
-        const res = await base44.functions.invoke('fixedfloat', {
-          action: 'getOrder',
-          params: { id, token: tok }
-        });
-        const d = res.data;
-        if (d?.code === 0 && d?.data) {
-          const apiOrder = d.data;
-          const mappedStatus = STATUS_MAP[apiOrder.status] || apiOrder.status;
-          orderNormalized = {
-            order_id: apiOrder.id,
-            from_currency: apiOrder.from?.currency,
-            to_currency: apiOrder.to?.currency,
-            from_amount: apiOrder.from?.amount,
-            to_amount: apiOrder.to?.amount,
-            rate_type: apiOrder.type,
-            status: mappedStatus,
-            from_tx_hash: apiOrder.from?.txid,
-            to_tx_hash: apiOrder.to?.txid,
-            deposit_address: apiOrder.from?.address,
-            provider: 'fixedfloat',
-          };
-        } else {
-          setError(d?.msg || 'Order not found');
-        }
-      }
-
-      if (orderNormalized) {
         // Update local DB record
         const orders = await base44.entities.SwapOrder.filter({ order_id: id });
         if (orders?.length > 0) {
           await base44.entities.SwapOrder.update(orders[0].id, {
-            status: orderNormalized.status,
-            from_tx_hash: orderNormalized.from_tx_hash || '',
-            to_tx_hash: orderNormalized.to_tx_hash || '',
+            status: mappedStatus,
+            from_tx_hash: d.payinHash || '',
+            to_tx_hash: d.payoutHash || '',
           });
         }
-        setOrder(orderNormalized);
+
+        setOrder(orderData);
         setLastUpdated(new Date());
+      } else {
+        setError('Order not found');
       }
     } catch {
       setError('Failed to fetch order status');
@@ -114,7 +80,7 @@ export default function TrackOrder() {
   // Auto-load from URL params
   useEffect(() => {
     if (params.get('id')) {
-      fetchOrder(params.get('id'), params.get('token'), params.get('provider') || 'fixedfloat');
+      fetchOrder(params.get('id'));
     }
   }, []);
 
@@ -122,12 +88,12 @@ export default function TrackOrder() {
   useEffect(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     if (order && !['DONE', 'EXPIRED', 'EMERGENCY'].includes(order.status)) {
-      timerRef.current = setInterval(() => fetchOrder(orderId, token, provider), REFRESH_INTERVAL);
+      timerRef.current = setInterval(() => fetchOrder(orderId), REFRESH_INTERVAL);
     }
     return () => clearInterval(timerRef.current);
-  }, [order, orderId, token]);
+  }, [order, orderId]);
 
-  const handleSearch = () => fetchOrder(orderId, token, provider);
+  const handleSearch = () => fetchOrder(orderId);
 
   return (
     <div className="min-h-screen pt-24 pb-16 px-4">
@@ -158,15 +124,6 @@ export default function TrackOrder() {
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
               />
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground font-medium mb-1.5 block">Order Token <span className="text-muted-foreground/50">(FixedFloat only)</span></label>
-              <input
-                value={token}
-                onChange={e => setToken(e.target.value)}
-                placeholder="Your order token (if applicable)"
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
-              />
-            </div>
             <Button onClick={handleSearch} disabled={loading || !orderId} className="w-full h-11">
               {loading ? <RefreshCw className="w-4 h-4 animate-spin mr-2" /> : <Search className="w-4 h-4 mr-2" />}
               {loading ? 'Searching...' : 'Check Status'}
@@ -188,7 +145,7 @@ export default function TrackOrder() {
                 <p className="text-xs text-muted-foreground">
                   Last updated: {lastUpdated.toLocaleTimeString()}
                 </p>
-                <button onClick={() => fetchOrder(orderId, token)} className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
+                <button onClick={() => fetchOrder(orderId)} className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
                   <RefreshCw className="w-3 h-3" /> Refresh
                 </button>
               </div>
