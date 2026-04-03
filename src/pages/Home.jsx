@@ -108,10 +108,10 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-border py-8 px-4 text-center">
         <p className="text-xs text-muted-foreground">
-          © 2024 SwiftSwap. Non-custodial crypto exchange. No registration required.
+          © 2024 SwapX. Non-custodial crypto exchange. No registration required.
         </p>
         <p className="text-xs text-muted-foreground/50 mt-1">
-          By using SwiftSwap you agree that you are solely responsible for your transactions.
+          By using SwapX you agree that you are solely responsible for your transactions.
         </p>
       </footer>
     </div>
