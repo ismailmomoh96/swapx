@@ -64,11 +64,6 @@ Deno.serve(async (req) => {
   const { action, params } = await req.json();
 
   try {
-    if (action === 'getCurrencies') {
-      const data = await cnRequest('/currencies');
-      return Response.json(data);
-    }
-
     if (action === 'getRate') {
       const { fromCcy, toCcy, amount } = params;
       const rate = await getRate(fromCcy, toCcy, amount);
