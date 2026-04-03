@@ -1,0 +1,71 @@
+{
+  "name": "SwapOrder",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "description": "FixedFloat order ID"
+    },
+    "token": {
+      "type": "string",
+      "description": "FixedFloat order token for tracking"
+    },
+    "from_currency": {
+      "type": "string"
+    },
+    "to_currency": {
+      "type": "string"
+    },
+    "from_amount": {
+      "type": "number"
+    },
+    "to_amount": {
+      "type": "number"
+    },
+    "rate_type": {
+      "type": "string",
+      "enum": [
+        "float",
+        "fixed"
+      ],
+      "default": "float"
+    },
+    "deposit_address": {
+      "type": "string"
+    },
+    "recipient_address": {
+      "type": "string"
+    },
+    "refund_address": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "NEW",
+        "PENDING",
+        "EXCHANGE",
+        "WITHDRAW",
+        "DONE",
+        "EXPIRED",
+        "EMERGENCY"
+      ],
+      "default": "NEW"
+    },
+    "from_tx_hash": {
+      "type": "string"
+    },
+    "to_tx_hash": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "order_id",
+    "from_currency",
+    "to_currency"
+  ]
+}

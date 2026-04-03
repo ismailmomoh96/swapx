@@ -1,0 +1,119 @@
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import SwapWidget from '@/components/swap/SwapWidget';
+import OrderDeposit from '@/components/swap/OrderDeposit';
+import HeroSection from '@/components/home/HeroSection';
+import TrustBadges from '@/components/home/TrustBadges';
+import FAQSection from '@/components/home/FAQSection';
+import RecentSwaps from '@/components/home/RecentSwaps';
+
+export default function Home() {
+  const [createdOrder, setCreatedOrder] = useState(null);
+
+  return (
+    <div className="min-h-screen">
+      <HeroSection />
+
+      {/* Main Swap Panel */}
+      <section className="px-4 pb-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            {/* Swap Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="glass gradient-border rounded-3xl p-6 shadow-2xl"
+            >
+              <div className="mb-5">
+                <h2 className="text-xl font-space font-bold text-foreground">
+                  {createdOrder ? 'Send Your Deposit' : 'Start a Swap'}
+                </h2>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  {createdOrder ? 'Send funds to the address below to complete your swap' : 'Enter amount and select currencies to get started'}
+                </p>
+              </div>
+
+              <AnimatePresence mode="wait">
+                {createdOrder ? (
+                  <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <OrderDeposit order={createdOrder} />
+                    <button
+                      onClick={() => setCreatedOrder(null)}
+                      className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
+                    >
+                      ← Start a new swap
+                    </button>
+                  </motion.div>
+                ) : (
+                  <motion.div key="swap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <SwapWidget onOrderCreated={setCreatedOrder} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+
+            {/* Info Panel */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="space-y-4"
+            >
+              {/* How It Works */}
+              <div className="glass rounded-2xl p-5 border border-border">
+                <h3 className="font-space font-semibold text-foreground mb-4 text-sm uppercase tracking-wider text-muted-foreground">
+                  How It Works
+                </h3>
+                <div className="space-y-4">
+                  {[
+                    { n: '01', title: 'Select Currencies', desc: 'Choose what you want to swap from and to.' },
+                    { n: '02', title: 'Enter Amount', desc: 'See live rates and choose floating or fixed.' },
+                    { n: '03', title: 'Provide Address', desc: 'Enter the wallet address where you want to receive.' },
+                    { n: '04', title: 'Send & Done', desc: 'Deposit your coins and we handle the rest.' },
+                  ].map(step => (
+                    <div key={step.n} className="flex items-start gap-3">
+                      <span className="text-xs font-space font-bold text-primary bg-primary/10 rounded-lg px-2 py-1 flex-shrink-0">{step.n}</span>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{step.title}</p>
+                        <p className="text-xs text-muted-foreground">{step.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Stats */}
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: 'Currencies', value: '100+' },
+                  { label: 'Avg. Time', value: '~5 min' },
+                  { label: 'Registration', value: 'None' },
+                ].map(stat => (
+                  <div key={stat.label} className="glass rounded-xl p-4 border border-border text-center">
+                    <p className="text-xl font-space font-bold gradient-text">{stat.value}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      <TrustBadges />
+      <RecentSwaps />
+      <FAQSection />
+
+      {/* Footer */}
+      <footer className="border-t border-border py-8 px-4 text-center">
+        <p className="text-xs text-muted-foreground">
+          © 2024 SwiftSwap. Non-custodial crypto exchange. No registration required.
+        </p>
+        <p className="text-xs text-muted-foreground/50 mt-1">
+          By using SwiftSwap you agree that you are solely responsible for your transactions.
+        </p>
+      </footer>
+    </div>
+  );
+}
