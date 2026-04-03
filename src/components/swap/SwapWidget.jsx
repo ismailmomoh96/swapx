@@ -16,6 +16,7 @@ export default function SwapWidget({ onOrderCreated }) {
   const [toAmount, setToAmount] = useState('');
   const [rateType, setRateType] = useState('float');
   const [rate, setRate] = useState(null);
+  const [limits, setLimits] = useState(null);
   const [rateLoading, setRateLoading] = useState(false);
   const [error, setError] = useState('');
   const [step, setStep] = useState(1);
@@ -40,6 +41,20 @@ export default function SwapWidget({ onOrderCreated }) {
       });
   }, []);
 
+  const fetchLimits = useCallback(async (fc, tc) => {
+    if (!fc || !tc) return;
+    try {
+      const res = await base44.functions.invoke('fixedfloat', {
+        action: 'getRate',
+        params: { fromCcy: fc, toCcy: tc, amount: 1, type: rateType }
+      });
+      const d = res.data;
+      if (d?.code === 0 && d?.data?.from) {
+        setLimits({ min: d.data.from.min, max: d.data.from.max, currency: fc });
+      }
+    } catch {}
+  }, [rateType]);
+
   const fetchRate = useCallback(async (fc, tc, amt) => {
     if (!fc || !tc || !amt || isNaN(parseFloat(amt))) return;
     const key = `${fc}${tc}${amt}${rateType}`;
@@ -55,6 +70,7 @@ export default function SwapWidget({ onOrderCreated }) {
       const d = res.data;
       if (d?.code === 0 && d?.data) {
         setRate(d.data);
+        setLimits({ min: d.data.from.min, max: d.data.from.max, currency: fc });
         setToAmount(String(d.data.to?.amount || ''));
         setError('');
       } else if (d?.msg) {
@@ -68,6 +84,12 @@ export default function SwapWidget({ onOrderCreated }) {
       setRateLoading(false);
     }
   }, [rateType]);
+
+  // Fetch limits on currency pair / rate type change
+  useEffect(() => {
+    setLimits(null);
+    fetchLimits(fromCcy, toCcy);
+  }, [fromCcy, toCcy, rateType, fetchLimits]);
 
   // Debounced rate fetch
   useEffect(() => {
@@ -103,11 +125,13 @@ export default function SwapWidget({ onOrderCreated }) {
 
   const validateAmount = () => {
     if (!fromAmount || isNaN(parseFloat(fromAmount))) return 'Please enter an amount';
-    if (rate?.from?.min && parseFloat(fromAmount) < parseFloat(rate.from.min)) {
-      return `Minimum amount: ${rate.from.min} ${fromCcy}`;
+    const min = rate?.from?.min ?? limits?.min;
+    const max = rate?.from?.max ?? limits?.max;
+    if (min && parseFloat(fromAmount) < parseFloat(min)) {
+      return `Minimum amount: ${min} ${fromCcy}`;
     }
-    if (rate?.from?.max && parseFloat(fromAmount) > parseFloat(rate.from.max)) {
-      return `Maximum amount: ${rate.from.max} ${fromCcy}`;
+    if (max && parseFloat(fromAmount) > parseFloat(max)) {
+      return `Maximum amount: ${max} ${fromCcy}`;
     }
     return '';
   };
@@ -188,8 +212,10 @@ export default function SwapWidget({ onOrderCreated }) {
                 placeholder="0.00"
                 className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
               />
-              {rate?.from?.min && (
-                <p className="text-xs text-muted-foreground mt-1">Min: {rate.from.min} {fromCcy}</p>
+              {limits && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Min: <span className="text-foreground/70">{limits.min}</span> — Max: <span className="text-foreground/70">{limits.max}</span> {fromCcy}
+                </p>
               )}
             </div>
           </div>
