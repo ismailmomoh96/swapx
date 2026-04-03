@@ -54,8 +54,7 @@ export default function OrderDeposit({ order }) {
   const toCcy = order?.to?.currency;
   const toAmount = order?.to?.amount;
   const orderId = order?.id;
-  const token = order?.token || order?.id;
-  const provider = order?.provider || 'fixedfloat';
+  const token = order?.token;
   const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
   return (
@@ -133,14 +132,9 @@ export default function OrderDeposit({ order }) {
         </div>
       )}
 
-      {/* Provider badge */}
-      <div className={`text-xs text-center px-3 py-1.5 rounded-full border ${provider === 'changenow' ? 'text-primary border-primary/30 bg-primary/5' : 'text-yellow-400 border-yellow-400/30 bg-yellow-400/5'}`}>
-        {provider === 'changenow' ? '✓ Powered by ChangeNOW' : '⚠️ Powered by FixedFloat (fallback)'}
-      </div>
-
       {/* Track Order */}
-      {orderId && (
-        <Link to={`/track?id=${orderId}&token=${token}&provider=${provider}`}>
+      {orderId && token && (
+        <Link to={`/track?id=${orderId}&token=${token}`}>
           <Button variant="outline" className="w-full h-11">
             <ExternalLink className="w-4 h-4 mr-2" />
             Track Order Status
