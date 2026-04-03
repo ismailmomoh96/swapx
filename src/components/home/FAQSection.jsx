@@ -4,8 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const faqs = [
   {
-    q: 'How does SwiftSwap work?',
-    a: 'SwiftSwap connects your swap request to the best available liquidity providers. You specify what you want to send and receive, we give you a deposit address, and once your funds arrive, the swap executes automatically — no middlemen, no accounts.',
+    q: 'How does SwapX work?',
+    a: 'SwapX connects your swap request to the best available liquidity providers. You specify what you want to send and receive, we give you a deposit address, and once your funds arrive, the swap executes automatically — no middlemen, no accounts.',
   },
   {
     q: 'Is there a minimum or maximum swap amount?',
@@ -21,11 +21,11 @@ const faqs = [
   },
   {
     q: 'Do I need an account or KYC?',
-    a: 'Absolutely not. SwiftSwap requires zero registration, no email, no identity verification. Just enter your wallet address, send the funds, and receive your swap.',
+    a: 'Absolutely not. SwapX requires zero registration, no email, no identity verification. Just enter your wallet address, send the funds, and receive your swap.',
   },
   {
     q: 'Is my transaction private?',
-    a: 'SwiftSwap does not store personal data or associate swaps with identities. Transactions are logged only by order ID for tracking purposes. We do not share or sell any information.',
+    a: 'SwapX does not store personal data or associate swaps with identities. Transactions are logged only by order ID for tracking purposes. We do not share or sell any information.',
   },
   {
     q: 'What if I send the wrong amount?',
@@ -52,7 +52,7 @@ export default function FAQSection() {
           <h2 className="text-2xl md:text-3xl font-space font-bold gradient-text mb-3">
             Frequently Asked Questions
           </h2>
-          <p className="text-muted-foreground">Everything you need to know about SwiftSwap.</p>
+          <p className="text-muted-foreground">Everything you need to know about SwapX.</p>
         </motion.div>
 
         <div className="space-y-2">

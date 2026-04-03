@@ -46,7 +46,7 @@ export default function TrustBadges() {
             Built for Trust
           </h2>
           <p className="text-muted-foreground">
-            SwiftSwap operates on principles of transparency and security.
+            SwapX operates on principles of transparency and security.
           </p>
         </motion.div>
 
