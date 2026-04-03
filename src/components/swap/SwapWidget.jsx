@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowUpDown, ArrowRight, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowUpDown, ArrowRight, Loader2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import CoinSelector from './CoinSelector';
 import RateInfo from './RateInfo';
 
-const RATE_REFRESH_INTERVAL = 12000;
+const PROFIT_PERCENT = 0.01; // 1% margin
+const RATE_REFRESH_MS = 12000;
 
 export default function SwapWidget({ onOrderCreated }) {
   const [coins, setCoins] = useState([]);
@@ -14,19 +15,28 @@ export default function SwapWidget({ onOrderCreated }) {
   const [toCcy, setToCcy] = useState('ETH');
   const [fromAmount, setFromAmount] = useState('');
   const [toAmount, setToAmount] = useState('');
-  const [rateType, setRateType] = useState('float');
-  const [rate, setRate] = useState(null);
-  const [limits, setLimits] = useState(null);
+  const [ffType, setFfType] = useState('float');
+
+  // Dual-provider state
+  const [primaryRate, setPrimaryRate] = useState(null);   // ChangeNOW
+  const [fallbackRate, setFallbackRate] = useState(null); // FixedFloat
+  const [limits, setLimits] = useState(null);             // { primary, fallback }
+  const [activeProvider, setActiveProvider] = useState('changenow');
+  const [usingFallback, setUsingFallback] = useState(false);
+  const [betterRateAvailable, setBetterRateAvailable] = useState(false);
+
   const [rateLoading, setRateLoading] = useState(false);
+  const [limitsLoading, setLimitsLoading] = useState(false);
   const [error, setError] = useState('');
   const [step, setStep] = useState(1);
   const [toAddress, setToAddress] = useState('');
   const [refundAddress, setRefundAddress] = useState('');
   const [creating, setCreating] = useState(false);
-  const refreshTimer = useRef(null);
-  const lastFetchRef = useRef(null);
 
-  // Load currencies
+  const refreshTimer = useRef(null);
+  const lastRateKey = useRef(null);
+
+  // Load currencies from FixedFloat (has logo images)
   useEffect(() => {
     base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
       .then(res => {
@@ -41,97 +51,141 @@ export default function SwapWidget({ onOrderCreated }) {
       });
   }, []);
 
+  // Fetch limits for both providers when pair/type changes
   const fetchLimits = useCallback(async (fc, tc) => {
-    if (!fc || !tc) return;
+    setLimitsLoading(true);
+    setLimits(null);
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'getRate',
-        params: { fromCcy: fc, toCcy: tc, amount: 1, type: rateType }
+      const res = await base44.functions.invoke('swapOrchestrator', {
+        action: 'getDualLimits',
+        params: { fromCcy: fc, toCcy: tc, ffType },
       });
-      const d = res.data;
-      if (d?.code === 0 && d?.data?.from) {
-        setLimits({ min: d.data.from.min, max: d.data.from.max, currency: fc });
-      }
-    } catch {}
-  }, [rateType]);
+      setLimits(res.data);
+    } catch {
+      setLimits(null);
+    } finally {
+      setLimitsLoading(false);
+    }
+  }, [ffType]);
 
+  useEffect(() => {
+    fetchLimits(fromCcy, toCcy);
+  }, [fromCcy, toCcy, ffType, fetchLimits]);
+
+  // Fetch dual rates
   const fetchRate = useCallback(async (fc, tc, amt) => {
     if (!fc || !tc || !amt || isNaN(parseFloat(amt))) return;
-    const key = `${fc}${tc}${amt}${rateType}`;
-    if (lastFetchRef.current === key) return;
-    lastFetchRef.current = key;
+    const key = `${fc}${tc}${amt}${ffType}`;
+    if (lastRateKey.current === key) return;
+    lastRateKey.current = key;
     setRateLoading(true);
     setError('');
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'getRate',
-        params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: rateType }
+      const res = await base44.functions.invoke('swapOrchestrator', {
+        action: 'getDualRate',
+        params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), ffType },
       });
-      const d = res.data;
-      if (d?.code === 0 && d?.data) {
-        setRate(d.data);
-        setLimits({ min: d.data.from.min, max: d.data.from.max, currency: fc });
-        setToAmount(String(d.data.to?.amount || ''));
-        setError('');
-      } else if (d?.msg) {
-        setError(d.msg);
-        setRate(null);
+      const { primary, fallback } = res.data;
+      setPrimaryRate(primary);
+      setFallbackRate(fallback);
+
+      // Update limits from rate response if available
+      if (primary || fallback) {
+        setLimits(prev => ({
+          primary: primary ? { provider: 'changenow', min: primary.minAmount, max: primary.maxAmount } : prev?.primary,
+          fallback: fallback ? { provider: 'fixedfloat', min: fallback.minAmount, max: fallback.maxAmount } : prev?.fallback,
+        }));
+      }
+
+      // Determine which provider to use
+      if (primary?.toAmount) {
+        setUsingFallback(false);
+        setActiveProvider('changenow');
+        const output = primary.toAmount * (1 - PROFIT_PERCENT);
+        setToAmount(output.toFixed(8).replace(/\.?0+$/, ''));
+
+        // Check if fallback offers significantly better rate (>0.5%)
+        if (fallback?.toAmount && fallback.toAmount > primary.toAmount * 1.005) {
+          setBetterRateAvailable(true);
+        } else {
+          setBetterRateAvailable(false);
+        }
+      } else if (fallback?.toAmount) {
+        setUsingFallback(true);
+        setActiveProvider('fixedfloat');
+        const output = fallback.toAmount * (1 - PROFIT_PERCENT);
+        setToAmount(output.toFixed(8).replace(/\.?0+$/, ''));
+        setBetterRateAvailable(false);
+      } else {
+        setError('No rate available for this pair');
         setToAmount('');
       }
     } catch {
-      setError('Failed to fetch rate. Please try again.');
+      setError('Failed to fetch rates. Please try again.');
+      setToAmount('');
     } finally {
       setRateLoading(false);
     }
-  }, [rateType]);
-
-  // Fetch limits on currency pair / rate type change
-  useEffect(() => {
-    setLimits(null);
-    fetchLimits(fromCcy, toCcy);
-  }, [fromCcy, toCcy, rateType, fetchLimits]);
+  }, [ffType]);
 
   // Debounced rate fetch
   useEffect(() => {
     if (!fromAmount || isNaN(parseFloat(fromAmount))) {
       setToAmount('');
-      setRate(null);
+      setPrimaryRate(null);
+      setFallbackRate(null);
+      setBetterRateAvailable(false);
       return;
     }
     const t = setTimeout(() => fetchRate(fromCcy, toCcy, fromAmount), 500);
     return () => clearTimeout(t);
-  }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
+  }, [fromCcy, toCcy, fromAmount, ffType, fetchRate]);
 
-  // Auto-refresh rates
+  // Auto-refresh
   useEffect(() => {
     if (refreshTimer.current) clearInterval(refreshTimer.current);
     refreshTimer.current = setInterval(() => {
       if (fromAmount) {
-        lastFetchRef.current = null;
+        lastRateKey.current = null;
         fetchRate(fromCcy, toCcy, fromAmount);
       }
-    }, RATE_REFRESH_INTERVAL);
+    }, RATE_REFRESH_MS);
     return () => clearInterval(refreshTimer.current);
-  }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
+  }, [fromCcy, toCcy, fromAmount, ffType, fetchRate]);
 
   const handleSwapCurrencies = () => {
     setFromCcy(toCcy);
     setToCcy(fromCcy);
     setFromAmount(toAmount);
     setToAmount('');
-    setRate(null);
-    lastFetchRef.current = null;
+    setPrimaryRate(null);
+    setFallbackRate(null);
+    lastRateKey.current = null;
   };
 
   const validateAmount = () => {
     if (!fromAmount || isNaN(parseFloat(fromAmount))) return 'Please enter an amount';
-    const min = rate?.from?.min ?? limits?.min;
-    const max = rate?.from?.max ?? limits?.max;
-    if (min && parseFloat(fromAmount) < parseFloat(min)) {
-      return `Minimum amount: ${min} ${fromCcy}`;
+    const amt = parseFloat(fromAmount);
+
+    // Check ChangeNOW limits first
+    const cnMin = limits?.primary?.min;
+    const cnMax = limits?.primary?.max;
+    if (cnMin && amt < cnMin) {
+      // Check if FixedFloat supports it
+      const ffMin = limits?.fallback?.min;
+      const ffMax = limits?.fallback?.max;
+      if (ffMin && amt >= ffMin && (!ffMax || amt <= ffMax)) {
+        // Switch to fallback silently — valid
+        return '';
+      }
+      return `Minimum amount: ${cnMin} ${fromCcy}`;
     }
-    if (max && parseFloat(fromAmount) > parseFloat(max)) {
-      return `Maximum amount: ${max} ${fromCcy}`;
+    if (cnMax && amt > cnMax) {
+      const ffMax = limits?.fallback?.max;
+      if (ffMax && amt <= ffMax) {
+        return '';
+      }
+      return `Maximum amount: ${cnMax} ${fromCcy}`;
     }
     return '';
   };
@@ -139,7 +193,7 @@ export default function SwapWidget({ onOrderCreated }) {
   const handleContinue = () => {
     const err = validateAmount();
     if (err) { setError(err); return; }
-    if (!rate) { setError('Please wait for rate calculation'); return; }
+    if (!primaryRate && !fallbackRate) { setError('Please wait for rate calculation'); return; }
     setStep(2);
   };
 
@@ -148,37 +202,83 @@ export default function SwapWidget({ onOrderCreated }) {
     setCreating(true);
     setError('');
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
+      const res = await base44.functions.invoke('swapOrchestrator', {
         action: 'createOrder',
-        params: { fromCcy, toCcy, amount: parseFloat(fromAmount), type: rateType, toAddress, refundAddress }
+        params: {
+          fromCcy,
+          toCcy,
+          amount: parseFloat(fromAmount),
+          toAddress,
+          refundAddress,
+          ffType,
+          preferredProvider: activeProvider,
+        },
       });
-      const d = res.data;
-      if (d?.code === 0 && d?.data) {
-        // Save to DB
+      const result = res.data;
+      if (result?.error) {
+        setError('Swap temporarily unavailable, try again later');
+        return;
+      }
+
+      // Normalize order data by provider
+      let orderData;
+      if (result.provider === 'changenow') {
+        const d = result.data;
+        orderData = {
+          id: d.id,
+          provider: 'changenow',
+          from: { address: d.payinAddress, amount: parseFloat(fromAmount), currency: fromCcy },
+          to: { address: toAddress, amount: parseFloat(toAmount), currency: toCcy },
+          token: d.id,
+        };
         await base44.entities.SwapOrder.create({
-          order_id: d.data.id,
-          token: d.data.token,
+          order_id: d.id,
+          token: d.id,
           from_currency: fromCcy,
           to_currency: toCcy,
           from_amount: parseFloat(fromAmount),
           to_amount: parseFloat(toAmount),
-          rate_type: rateType,
-          deposit_address: d.data.from?.address,
+          rate_type: 'float',
+          deposit_address: d.payinAddress,
           recipient_address: toAddress,
           refund_address: refundAddress,
           status: 'NEW',
-          expires_at: d.data.time?.expiration ? new Date(d.data.time.expiration * 1000).toISOString() : null,
         });
-        onOrderCreated(d.data);
       } else {
-        setError(d?.msg || 'Failed to create order');
+        const d = result.data;
+        orderData = {
+          id: d.id,
+          provider: 'fixedfloat',
+          from: { address: d.from?.address, amount: parseFloat(fromAmount), currency: fromCcy },
+          to: { address: toAddress, amount: parseFloat(toAmount), currency: toCcy },
+          token: d.token,
+        };
+        await base44.entities.SwapOrder.create({
+          order_id: d.id,
+          token: d.token,
+          from_currency: fromCcy,
+          to_currency: toCcy,
+          from_amount: parseFloat(fromAmount),
+          to_amount: parseFloat(toAmount),
+          rate_type: ffType,
+          deposit_address: d.from?.address,
+          recipient_address: toAddress,
+          refund_address: refundAddress,
+          status: 'NEW',
+          expires_at: d.time?.expiration ? new Date(d.time.expiration * 1000).toISOString() : null,
+        });
       }
+
+      onOrderCreated(orderData);
     } catch {
-      setError('Order creation failed. Please try again.');
+      setError('Swap temporarily unavailable, try again later');
     } finally {
       setCreating(false);
     }
   };
+
+  // Active limits for display
+  const displayLimits = usingFallback ? limits?.fallback : (limits?.primary || limits?.fallback);
 
   return (
     <div className="w-full">
@@ -187,9 +287,9 @@ export default function SwapWidget({ onOrderCreated }) {
         {['float', 'fixed'].map(type => (
           <button
             key={type}
-            onClick={() => { setRateType(type); setRate(null); setToAmount(''); lastFetchRef.current = null; }}
+            onClick={() => { setFfType(type); setPrimaryRate(null); setFallbackRate(null); setToAmount(''); lastRateKey.current = null; }}
             className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all duration-200 ${
-              rateType === type
+              ffType === type
                 ? 'bg-primary text-primary-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -203,18 +303,20 @@ export default function SwapWidget({ onOrderCreated }) {
         <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
           {/* From */}
           <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-            <CoinSelector coins={coins} selected={fromCcy} onSelect={setFromCcy} label="You send" />
+            <CoinSelector coins={coins} selected={fromCcy} onSelect={(c) => { setFromCcy(c); lastRateKey.current = null; }} label="You send" />
             <div className="mt-3">
               <input
                 type="number"
                 value={fromAmount}
-                onChange={e => { setFromAmount(e.target.value); lastFetchRef.current = null; }}
+                onChange={e => { setFromAmount(e.target.value); lastRateKey.current = null; }}
                 placeholder="0.00"
                 className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
               />
-              {limits && (
+              {displayLimits && (
                 <p className="text-xs text-muted-foreground mt-1">
-                  Min: <span className="text-foreground/70">{limits.min}</span> — Max: <span className="text-foreground/70">{limits.max}</span> {fromCcy}
+                  Min: <span className="text-foreground/70">{displayLimits.min}</span>
+                  {displayLimits.max ? <> — Max: <span className="text-foreground/70">{displayLimits.max}</span></> : null}
+                  {' '}{fromCcy}
                 </p>
               )}
             </div>
@@ -232,7 +334,7 @@ export default function SwapWidget({ onOrderCreated }) {
 
           {/* To */}
           <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-            <CoinSelector coins={coins} selected={toCcy} onSelect={setToCcy} label="You receive" />
+            <CoinSelector coins={coins} selected={toCcy} onSelect={(c) => { setToCcy(c); lastRateKey.current = null; }} label="You receive" />
             <div className="mt-3 flex items-center gap-2">
               {rateLoading ? (
                 <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
@@ -244,7 +346,27 @@ export default function SwapWidget({ onOrderCreated }) {
             </div>
           </div>
 
-          <RateInfo rate={rate} loading={rateLoading} fromCcy={fromCcy} toCcy={toCcy} rateType={rateType} />
+          <RateInfo
+            primaryRate={primaryRate}
+            fallbackRate={fallbackRate}
+            loading={rateLoading}
+            fromCcy={fromCcy}
+            toCcy={toCcy}
+            ffType={ffType}
+            usingFallback={usingFallback}
+          />
+
+          {/* Provider badge */}
+          <div className="mt-2 flex items-center justify-between">
+            <span className={`text-xs px-2 py-1 rounded-full border ${usingFallback ? 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10' : 'text-primary border-primary/30 bg-primary/10'}`}>
+              {usingFallback ? '⚠️ Powered by FixedFloat (fallback)' : '✓ Powered by ChangeNOW'}
+            </span>
+            {betterRateAvailable && !usingFallback && (
+              <span className="text-xs text-yellow-400 flex items-center gap-1">
+                <Info className="w-3 h-3" /> Better rate available
+              </span>
+            )}
+          </div>
 
           {error && (
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 text-sm text-destructive text-center">
@@ -254,7 +376,7 @@ export default function SwapWidget({ onOrderCreated }) {
 
           <Button
             onClick={handleContinue}
-            disabled={!fromAmount || rateLoading || !rate}
+            disabled={!fromAmount || rateLoading || (!primaryRate && !fallbackRate)}
             className="w-full mt-4 h-12 text-base font-semibold glow-cyan"
           >
             Continue <ArrowRight className="ml-2 w-4 h-4" />
@@ -273,6 +395,13 @@ export default function SwapWidget({ onOrderCreated }) {
               <p className="text-2xl font-space font-bold text-primary">{toAmount}</p>
               <p className="text-sm text-muted-foreground">{toCcy}</p>
             </div>
+          </div>
+
+          {/* Provider */}
+          <div className={`text-xs px-3 py-2 rounded-xl border text-center ${usingFallback ? 'text-yellow-400 border-yellow-400/30 bg-yellow-400/5' : 'text-primary border-primary/30 bg-primary/5'}`}>
+            {usingFallback
+              ? '⚠️ Using alternative provider (FixedFloat) for this swap'
+              : '✓ Powered by ChangeNOW'}
           </div>
 
           {/* Recipient Address */}
