@@ -11,8 +11,9 @@ const RATE_REFRESH_MS = 12000;
 
 export default function SwapWidget({ onOrderCreated }) {
   const [coins, setCoins] = useState([]);
-  const [fromCcy, setFromCcy] = useState('BTC');
-  const [toCcy, setToCcy] = useState('ETH');
+  const [coinsLoading, setCoinsLoading] = useState(true);
+  const [fromCcy, setFromCcy] = useState('USDT');
+  const [toCcy, setToCcy] = useState('BTC');
   const [fromAmount, setFromAmount] = useState('');
   const [toAmount, setToAmount] = useState('');
 
@@ -33,13 +34,16 @@ export default function SwapWidget({ onOrderCreated }) {
 
   // Load currencies from ChangeNOW
   useEffect(() => {
-    base44.functions.invoke('changenow', { action: 'getCurrencies', params: {} })
+    setCoinsLoading(true);
+    base44.functions.invoke('swapOrchestrator', { action: 'getCurrencies', params: {} })
       .then(res => {
         const data = res.data;
         if (Array.isArray(data)) {
           setCoins(data);
         }
-      });
+      })
+      .catch(() => setCoins([]))
+      .finally(() => setCoinsLoading(false));
   }, []);
 
   // Fetch limits from ChangeNOW
@@ -197,6 +201,14 @@ export default function SwapWidget({ onOrderCreated }) {
       setCreating(false);
     }
   };
+
+  if (coinsLoading) {
+    return (
+      <div className="w-full flex items-center justify-center py-12">
+        <Loader2 className="w-6 h-6 text-primary animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="w-full">
