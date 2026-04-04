@@ -12,7 +12,7 @@ const badges = [
   {
     icon: UserX,
     title: 'No Registration',
-    desc: 'No registration required. Create an account for faster tracking and order history.',
+    desc: 'Swap instantly without an account. Create an account to track your orders and history.',
     color: 'text-accent',
     bg: 'bg-accent/10',
   },

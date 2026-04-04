@@ -88,7 +88,7 @@ export default function Home() {
                 {[
                   { label: 'Currencies', value: '100+' },
                   { label: 'Avg. Time', value: '~5 min' },
-                  { label: 'Registration', value: 'Optional' },
+                  { label: 'Account', value: 'Optional' },
                 ].map(stat => (
                   <div key={stat.label} className="glass rounded-xl p-4 border border-border text-center">
                     <p className="text-xl font-space font-bold gradient-text">{stat.value}</p>
@@ -108,10 +108,10 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-border py-8 px-4 text-center space-y-2">
         <p className="text-xs text-muted-foreground">
-          © 2025 SwapX. Non-custodial crypto exchange. No registration required. Create an account for faster tracking and order history.
+          © 2025 SwapX. Non-custodial crypto exchange.
         </p>
         <p className="text-xs text-muted-foreground/50">
-          By using SwapX you agree that you are solely responsible for your transactions.
+          Swap instantly without an account. Create an account to track your orders and history.
         </p>
         <div className="flex items-center justify-center gap-3 pt-1">
           <a href="/terms" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Terms of Service</a>
