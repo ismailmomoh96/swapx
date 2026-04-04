@@ -11,6 +11,7 @@ import Home from '@/pages/Home';
 import TrackOrder from '@/pages/TrackOrder';
 import FAQ from '@/pages/FAQ';
 import Admin from '@/pages/Admin';
+import MyOrders from '@/pages/MyOrders';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -54,6 +55,7 @@ const AuthenticatedApp = () => {
         <Route path="/track" element={<TrackOrder />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/my-orders" element={<MyOrders />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>

@@ -10,6 +10,10 @@
       "type": "string",
       "description": "FixedFloat order token for tracking"
     },
+    "user_id": {
+      "type": "string",
+      "description": "User email if logged in, null for anonymous"
+    },
     "from_currency": {
       "type": "string"
     },

@@ -32,7 +32,18 @@ export default function TrackOrder() {
   const timerRef = useRef(null);
 
   const fetchOrder = async (id, tok) => {
-    if (!id || !tok) return;
+    if (!id) return;
+    // If no token provided, try to look it up from local DB
+    if (!tok) {
+      const saved = await base44.entities.SwapOrder.filter({ order_id: id });
+      if (saved?.length > 0 && saved[0].token) {
+        tok = saved[0].token;
+        setToken(tok);
+      } else {
+        setError('Order token is required. Check your confirmation email or order details.');
+        return;
+      }
+    }
     setLoading(true);
     setError('');
     try {
@@ -105,7 +116,7 @@ export default function TrackOrder() {
             Back to Swap
           </Link>
           <h1 className="text-3xl font-space font-bold gradient-text">Track Order</h1>
-          <p className="text-muted-foreground mt-1">Enter your Order ID and Token to check status</p>
+          <p className="text-muted-foreground mt-1">Track your order instantly using your Order ID. No account required.</p>
         </motion.div>
 
         {/* Search Form */}
@@ -123,10 +134,13 @@ export default function TrackOrder() {
                 onChange={e => setOrderId(e.target.value)}
                 placeholder="e.g. ABC123"
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
+                onKeyDown={e => e.key === 'Enter' && handleSearch()}
               />
             </div>
             <div>
-              <label className="text-xs text-muted-foreground font-medium mb-1.5 block">Order Token</label>
+              <label className="text-xs text-muted-foreground font-medium mb-1.5 block">
+                Order Token <span className="text-muted-foreground/50">(optional if created on this site)</span>
+              </label>
               <input
                 value={token}
                 onChange={e => setToken(e.target.value)}
@@ -134,7 +148,7 @@ export default function TrackOrder() {
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
               />
             </div>
-            <Button onClick={handleSearch} disabled={loading || !orderId || !token} className="w-full h-11">
+            <Button onClick={handleSearch} disabled={loading || !orderId} className="w-full h-11">
               {loading ? <RefreshCw className="w-4 h-4 animate-spin mr-2" /> : <Search className="w-4 h-4 mr-2" />}
               {loading ? 'Searching...' : 'Check Status'}
             </Button>

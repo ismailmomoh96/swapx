@@ -15,6 +15,7 @@ export default function Navbar({ theme, toggleTheme }) {
     { label: 'Swap', path: '/' },
     { label: 'Track Order', path: '/track' },
     { label: 'FAQ', path: '/faq' },
+    ...(isAuthenticated ? [{ label: 'My Orders', path: '/my-orders' }] : []),
   ];
 
   const isActive = (path) => location.pathname === path;

@@ -3,12 +3,14 @@ import { ArrowUpDown, ArrowRight, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import CoinSelector from './CoinSelector';
 import RateInfo from './RateInfo';
 
 const RATE_REFRESH_INTERVAL = 12000;
 
 export default function SwapWidget({ onOrderCreated }) {
+  const { user } = useAuth();
   const [coins, setCoins] = useState([]);
   const [fromCcy, setFromCcy] = useState('BTC');
   const [toCcy, setToCcy] = useState('ETH');
@@ -154,21 +156,24 @@ export default function SwapWidget({ onOrderCreated }) {
       });
       const d = res.data;
       if (d?.code === 0 && d?.data) {
-        // Save to DB
-        await base44.entities.SwapOrder.create({
-          order_id: d.data.id,
-          token: d.data.token,
-          from_currency: fromCcy,
-          to_currency: toCcy,
-          from_amount: parseFloat(fromAmount),
-          to_amount: parseFloat(toAmount),
-          rate_type: rateType,
-          deposit_address: d.data.from?.address,
-          recipient_address: toAddress,
-          refund_address: refundAddress,
-          status: 'NEW',
-          expires_at: d.data.time?.expiration ? new Date(d.data.time.expiration * 1000).toISOString() : null,
-        });
+        // Save to DB (only if user is logged in, to preserve their history)
+        if (user) {
+          await base44.entities.SwapOrder.create({
+            order_id: d.data.id,
+            token: d.data.token,
+            user_id: user.email,
+            from_currency: fromCcy,
+            to_currency: toCcy,
+            from_amount: parseFloat(fromAmount),
+            to_amount: parseFloat(toAmount),
+            rate_type: rateType,
+            deposit_address: d.data.from?.address,
+            recipient_address: toAddress,
+            refund_address: refundAddress,
+            status: 'NEW',
+            expires_at: d.data.time?.expiration ? new Date(d.data.time.expiration * 1000).toISOString() : null,
+          });
+        }
         onOrderCreated(d.data);
       } else {
         setError(d?.msg || 'Failed to create order');
