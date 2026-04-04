@@ -6,6 +6,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
     <title>SwapX - Instant Crypto Swaps</title>
+    <!-- 
+      Pre-render language bootstrap:
+      Read saved language from localStorage and set the googtrans cookie
+      BEFORE the page renders to prevent any flicker or auto-language switching.
+    -->
+    <script>
+      (function() {
+        var saved = localStorage.getItem('swapx_lang');
+        var lang = (saved && saved !== 'en') ? saved : null;
+        var exp = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
+        if (lang) {
+          // Set cookie so GT picks up the right language on init
+          document.cookie = 'googtrans=/en/' + lang + '; expires=' + exp + '; path=/';
+          document.cookie = 'googtrans=/en/' + lang + '; expires=' + exp + '; path=/; domain=' + location.hostname;
+        } else {
+          // Clear any stale googtrans cookies → force English
+          document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+          document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=' + location.hostname + ';';
+        }
+      })();
+    </script>
+    <style>
+      /* Hide Google Translate banner/toolbar globally before React even mounts */
+      .goog-te-banner-frame, .goog-te-balloon-frame { display: none !important; }
+      body { top: 0 !important; }
+      .skiptranslate { display: none !important; }
+      #goog-gt-tt { display: none !important; }
+      .goog-tooltip, .goog-tooltip-card { display: none !important; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

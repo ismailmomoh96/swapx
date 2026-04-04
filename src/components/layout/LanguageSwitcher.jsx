@@ -12,38 +12,22 @@ const TOP_LANGUAGES = [
 
 const STORAGE_KEY = 'swapx_lang';
 
-// Inject CSS to hide the Google Translate toolbar/banner
-function injectHideStyles() {
-  if (document.getElementById('gt-hide-style')) return;
-  const style = document.createElement('style');
-  style.id = 'gt-hide-style';
-  style.innerHTML = `
-    .goog-te-banner-frame, .goog-te-balloon-frame { display: none !important; }
-    body { top: 0 !important; }
-    .goog-te-gadget { display: none !important; }
-    .skiptranslate { display: none !important; }
-    #goog-gt-tt { display: none !important; }
-    .goog-tooltip { display: none !important; }
-  `;
-  document.head.appendChild(style);
-}
-
+// Load GT script once, call onReady when the widget is initialized
 function loadGoogleTranslate(onReady) {
-  if (window._gtLoaded) { onReady(); return; }
+  if (window._gtReady) { onReady(); return; }
+  if (window._gtLoading) { window._gtCallbacks = window._gtCallbacks || []; window._gtCallbacks.push(onReady); return; }
 
-  injectHideStyles();
-
-  // Clear any auto-set googtrans cookies before initializing
-  document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-  document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${location.hostname}`;
-
+  window._gtLoading = true;
   window.googleTranslateElementInit = () => {
     new window.google.translate.TranslateElement(
-      { pageLanguage: 'en', autoDisplay: false, includedLanguages: '' },
+      { pageLanguage: 'en', autoDisplay: false },
       'google_translate_element'
     );
-    window._gtLoaded = true;
+    window._gtReady = true;
+    window._gtLoading = false;
     onReady();
+    (window._gtCallbacks || []).forEach(cb => cb());
+    window._gtCallbacks = [];
   };
 
   const script = document.createElement('script');
@@ -52,24 +36,32 @@ function loadGoogleTranslate(onReady) {
   document.head.appendChild(script);
 }
 
-function applyLanguage(langCode) {
-  // Use the doGTranslate method exposed by the GT widget
+// Switch language via the hidden GT select element
+function applyLanguage(code) {
   const tryApply = () => {
     const select = document.querySelector('.goog-te-combo');
-    if (select) {
-      select.value = langCode === 'en' ? '' : langCode;
-      select.dispatchEvent(new Event('change'));
-      return true;
-    }
-    return false;
+    if (!select) return false;
+    select.value = code === 'en' ? '' : code;
+    select.dispatchEvent(new Event('change'));
+    return true;
   };
-
   if (!tryApply()) {
-    // Retry a few times if widget isn't ready yet
     let attempts = 0;
     const interval = setInterval(() => {
-      if (tryApply() || ++attempts > 10) clearInterval(interval);
-    }, 300);
+      if (tryApply() || ++attempts > 15) clearInterval(interval);
+    }, 200);
+  }
+}
+
+// Set cookie for a given lang (used when switching)
+function setLangCookie(code) {
+  const exp = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
+  if (code && code !== 'en') {
+    document.cookie = `googtrans=/en/${code}; expires=${exp}; path=/`;
+    document.cookie = `googtrans=/en/${code}; expires=${exp}; path=/; domain=${location.hostname}`;
+  } else {
+    document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${location.hostname};`;
   }
 }
 
@@ -77,30 +69,15 @@ export default function LanguageSwitcher() {
   const [open, setOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [gtReady, setGtReady] = useState(false);
-  // Only use saved lang if it was explicitly set by the user (not auto-detected)
-  const [active, setActive] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved || 'en';
-  });
+  const [active, setActive] = useState(() => localStorage.getItem(STORAGE_KEY) || 'en');
   const ref = useRef(null);
 
-  // Load Google Translate on mount — only restore if user previously chose a language
+  // Load GT on mount; since index.html already set the cookie, GT will auto-render in the correct language
   useEffect(() => {
-    loadGoogleTranslate(() => {
-      setGtReady(true);
-      const saved = localStorage.getItem(STORAGE_KEY);
-      // Only apply if user explicitly saved a non-English language
-      if (saved && saved !== 'en') {
-        setTimeout(() => applyLanguage(saved), 600);
-      } else {
-        // Ensure English / no translation is active
-        localStorage.removeItem(STORAGE_KEY);
-        setActive('en');
-      }
-    });
+    loadGoogleTranslate(() => setGtReady(true));
   }, []);
 
-  // Close dropdown on outside click
+  // Close on outside click
   useEffect(() => {
     const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', handler);
@@ -109,24 +86,25 @@ export default function LanguageSwitcher() {
 
   const handleSelect = (code) => {
     setActive(code);
+    setOpen(false);
+
     if (code === 'en') {
       localStorage.removeItem(STORAGE_KEY);
-      // Clear googtrans cookies and reload to restore English
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${location.hostname}`;
+      setLangCookie(null);
+      // Reload to cleanly restore English (GT has no clean "reset" API)
       location.reload();
     } else {
       localStorage.setItem(STORAGE_KEY, code);
+      setLangCookie(code);
       applyLanguage(code);
     }
-    setOpen(false);
   };
 
   const activeLang = TOP_LANGUAGES.find(l => l.code === active);
 
   return (
     <>
-      {/* Hidden GT container — must be in DOM for the widget to work */}
+      {/* Hidden GT mount point — required for the widget to attach */}
       <div id="google_translate_element" style={{ display: 'none' }} />
 
       <div className="relative" ref={ref}>
@@ -183,7 +161,7 @@ export default function LanguageSwitcher() {
                     {!gtReady ? (
                       <p className="text-xs text-muted-foreground">Loading…</p>
                     ) : (
-                      <GoogleTranslateSelect onSelect={(code) => handleSelect(code)} />
+                      <GoogleTranslateSelect onSelect={handleSelect} />
                     )}
                   </div>
                 )}
@@ -196,17 +174,17 @@ export default function LanguageSwitcher() {
   );
 }
 
-// Renders the native GT <select> in a styled wrapper
 function GoogleTranslateSelect({ onSelect }) {
   const [langs, setLangs] = useState([]);
 
   useEffect(() => {
     const sel = document.querySelector('.goog-te-combo');
     if (!sel) return;
-    const options = Array.from(sel.options)
-      .filter(o => o.value)
-      .map(o => ({ code: o.value, label: o.text }));
-    setLangs(options);
+    setLangs(
+      Array.from(sel.options)
+        .filter(o => o.value)
+        .map(o => ({ code: o.value, label: o.text }))
+    );
   }, []);
 
   if (!langs.length) return <p className="text-xs text-muted-foreground">No languages found</p>;
