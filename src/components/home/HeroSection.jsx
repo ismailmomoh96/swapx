@@ -35,25 +35,16 @@ export default function HeroSection() {
             <span className="gradient-text">Instantly & Privately</span>
           </motion.h1>
 
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="text-base md:text-lg text-muted-foreground mb-5 max-w-xl"
-          >
-            Exchange any cryptocurrency at the best rates. No signup, no KYC, no hassle.
-          </motion.p>
-
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.28 }}
-            className="mb-8 max-w-sm mx-auto flex flex-col items-center gap-1"
+            transition={{ delay: 0.2 }}
+            className="mb-8 max-w-sm mx-auto flex flex-col items-center gap-1.5"
           >
-            <p className="text-sm font-semibold text-foreground/90 tracking-wide">
+            <p className="text-base md:text-lg font-semibold text-foreground/90">
               Swap instantly without an account.
             </p>
-            <p className="text-xs text-muted-foreground/70 leading-relaxed">
+            <p className="text-sm text-muted-foreground/70 leading-relaxed">
               Want to track orders?{' '}
               <Link
                 to="/"
