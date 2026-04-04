@@ -23,7 +23,7 @@ export default function SwapWidget({ onOrderCreated }) {
   const [error, setError] = useState('');
   const [step, setStep] = useState(1);
   const [toAddress, setToAddress] = useState('');
-  const [refundAddress, setRefundAddress] = useState('');
+  const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
   const refreshTimer = useRef(null);
   const lastFetchRef = useRef(null);
@@ -152,28 +152,27 @@ export default function SwapWidget({ onOrderCreated }) {
     try {
       const res = await base44.functions.invoke('fixedfloat', {
         action: 'createOrder',
-        params: { fromCcy, toCcy, amount: parseFloat(fromAmount), type: rateType, toAddress, refundAddress }
+        params: { fromCcy, toCcy, amount: parseFloat(fromAmount), type: rateType, toAddress }
       });
       const d = res.data;
       if (d?.code === 0 && d?.data) {
-        // Save to DB (only if user is logged in, to preserve their history)
-        if (user) {
-          await base44.entities.SwapOrder.create({
-            order_id: d.data.id,
-            token: d.data.token,
-            user_id: user.email,
-            from_currency: fromCcy,
-            to_currency: toCcy,
-            from_amount: parseFloat(fromAmount),
-            to_amount: parseFloat(toAmount),
-            rate_type: rateType,
-            deposit_address: d.data.from?.address,
-            recipient_address: toAddress,
-            refund_address: refundAddress,
-            status: 'NEW',
-            expires_at: d.data.time?.expiration ? new Date(d.data.time.expiration * 1000).toISOString() : null,
-          });
-        }
+        // Save to DB always (to enable order tracking), include email if provided
+        const orderData = {
+          order_id: d.data.id,
+          token: d.data.token,
+          user_id: user?.email || null,
+          from_currency: fromCcy,
+          to_currency: toCcy,
+          from_amount: parseFloat(fromAmount),
+          to_amount: parseFloat(toAmount),
+          rate_type: rateType,
+          deposit_address: d.data.from?.address,
+          recipient_address: toAddress,
+          status: 'NEW',
+          expires_at: d.data.time?.expiration ? new Date(d.data.time.expiration * 1000).toISOString() : null,
+        };
+        if (email.trim()) orderData.email = email.trim();
+        await base44.entities.SwapOrder.create(orderData);
         onOrderCreated(d.data);
       } else {
         setError(d?.msg || 'Failed to create order');
@@ -293,17 +292,19 @@ export default function SwapWidget({ onOrderCreated }) {
             />
           </div>
 
-          {/* Refund Address */}
+          {/* Email (optional) */}
           <div>
             <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-              Refund {fromCcy} Address <span className="text-muted-foreground/50">(optional)</span>
+              Email <span className="text-muted-foreground/50">(optional)</span>
             </label>
             <input
-              value={refundAddress}
-              onChange={e => setRefundAddress(e.target.value)}
-              placeholder={`Enter refund address for ${fromCcy}`}
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="Enter your email for order updates (optional)"
               className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
             />
+            <p className="text-xs text-muted-foreground mt-1.5">Optional: receive updates about your transaction</p>
           </div>
 
           {error && (

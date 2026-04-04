@@ -14,6 +14,10 @@
       "type": "string",
       "description": "User email if logged in, null for anonymous"
     },
+    "email": {
+      "type": "string",
+      "description": "Optional email for order updates"
+    },
     "from_currency": {
       "type": "string"
     },
@@ -38,9 +42,6 @@
       "type": "string"
     },
     "recipient_address": {
-      "type": "string"
-    },
-    "refund_address": {
       "type": "string"
     },
     "status": {
