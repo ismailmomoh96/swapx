@@ -50,7 +50,10 @@ export default function HeroSection() {
                 to="/"
                 onClick={() => { import('@/api/base44Client').then(m => m.base44.auth.redirectToLogin(window.location.href)); }}
                 className="text-primary/80 hover:text-primary underline-offset-2 hover:underline transition-colors cursor-pointer"
-              >Create an account</Link> to manage your history.
+              >
+                Create an account
+              </Link>{' '}
+              to manage your history.
             </p>
           </motion.div>
 
