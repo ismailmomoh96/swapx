@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
       amount: parseFloat(amount),
       direction: 'from',
       type: type || 'float',
+      refcode: 'd8a7z5wb',
     });
     return Response.json(data);
   }
@@ -53,6 +54,7 @@ Deno.serve(async (req) => {
       direction: 'from',
       type: type || 'float',
       toAddress,
+      refcode: 'd8a7z5wb',
     };
     if (refundAddress) orderParams.refundAddress = refundAddress;
     const data = await ffRequest('/create', orderParams);
