@@ -39,7 +39,7 @@ export default function HeroSection() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="mb-8 max-w-sm mx-auto flex flex-col items-center gap-1.5"
+            className="mb-8 max-w-md mx-auto flex flex-col items-center gap-1.5"
           >
             <p className="text-base md:text-lg font-semibold text-foreground/90">
               Swap instantly without an account.
@@ -52,8 +52,9 @@ export default function HeroSection() {
                 className="text-primary/80 hover:text-primary underline-offset-2 hover:underline transition-colors cursor-pointer"
               >
                 Create an account
-              </Link>{' '}
-              to manage your history.
+              </Link>
+              {' '}to manage your{' '}
+              <span className="whitespace-nowrap">history.</span>
             </p>
           </motion.div>
 
