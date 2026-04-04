@@ -41,7 +41,7 @@ export default function HeroSection() {
             className="text-base md:text-lg text-muted-foreground mb-8 max-w-xl"
           >
             Exchange any cryptocurrency at the best rates. No signup, no KYC, no hassle.
-            Your keys, your coins — always.
+            Create an account for faster tracking and order history. Your keys, your coins — always.
           </motion.p>
 
           {/* Supported Coins */}
