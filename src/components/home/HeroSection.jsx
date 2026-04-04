@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Globe } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const SUPPORTED_COINS = ['BTC', 'ETH', 'SOL', 'XMR', 'LTC', 'USDT', 'BNB', 'DOGE'];
 
@@ -34,18 +35,34 @@ export default function HeroSection() {
             <span className="gradient-text">Instantly & Privately</span>
           </motion.h1>
 
-          <motion.div
+          <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="mb-8 max-w-xl space-y-1.5 text-center"
+            className="text-base md:text-lg text-muted-foreground mb-5 max-w-xl"
           >
-            <p className="text-base md:text-lg text-muted-foreground">
-              Exchange any cryptocurrency at the best rates. No signup, no KYC, no hassle.
+            Exchange any cryptocurrency at the best rates. No signup, no KYC, no hassle.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.28 }}
+            className="mb-8 max-w-sm mx-auto flex flex-col items-center gap-1"
+          >
+            <p className="text-sm font-semibold text-foreground/90 tracking-wide">
+              Swap instantly without an account.
             </p>
-            <p className="text-sm text-muted-foreground/80">
-              Swap instantly without an account.{' '}
-              <span className="text-primary/90">Create an account to track your orders and history.</span>
+            <p className="text-xs text-muted-foreground/70 leading-relaxed">
+              Want to track orders?{' '}
+              <Link
+                to="/"
+                onClick={() => { import('@/api/base44Client').then(m => m.base44.auth.redirectToLogin(window.location.href)); }}
+                className="text-primary/80 hover:text-primary underline-offset-2 hover:underline transition-colors cursor-pointer"
+              >
+                Create an account
+              </Link>{' '}
+              to manage your history.
             </p>
           </motion.div>
 
