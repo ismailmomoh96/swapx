@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Zap, Menu, X, Sun, Moon, BarChart3 } from 'lucide-react';
+import { Zap, Menu, X, Sun, Moon, BarChart3, LogIn, LogOut, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuth } from '@/lib/AuthContext';
+import { base44 } from '@/api/base44Client';
 
 export default function Navbar({ theme, toggleTheme }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const links = [
     { label: 'Swap', path: '/' },
@@ -46,14 +49,47 @@ export default function Navbar({ theme, toggleTheme }) {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2">
-          <Link to="/admin" className="hidden md:flex">
-            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
-              <BarChart3 className="w-4 h-4" />
-            </Button>
-          </Link>
+          {isAuthenticated && user?.role === 'admin' && (
+            <Link to="/admin" className="hidden md:flex">
+              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
+                <BarChart3 className="w-4 h-4" />
+              </Button>
+            </Link>
+          )}
           <Button variant="ghost" size="icon" onClick={toggleTheme} className="text-muted-foreground hover:text-foreground">
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </Button>
+          {isAuthenticated ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => logout()}
+              className="hidden md:flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
+            </Button>
+          ) : (
+            <div className="hidden md:flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => base44.auth.redirectToLogin(window.location.href)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <LogIn className="w-4 h-4 mr-1.5" />
+                Login
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => base44.auth.redirectToLogin(window.location.href)}
+                className="font-medium"
+              >
+                <UserPlus className="w-4 h-4 mr-1.5" />
+                Sign Up
+              </Button>
+            </div>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -87,9 +123,36 @@ export default function Navbar({ theme, toggleTheme }) {
                   {link.label}
                 </Link>
               ))}
-              <Link to="/admin" onClick={() => setMobileOpen(false)} className="px-4 py-3 rounded-lg text-sm text-muted-foreground">
-                Admin
-              </Link>
+              {isAuthenticated && user?.role === 'admin' && (
+                <Link to="/admin" onClick={() => setMobileOpen(false)} className="px-4 py-3 rounded-lg text-sm text-muted-foreground">
+                  Admin
+                </Link>
+              )}
+              <div className="border-t border-border mt-2 pt-2">
+                {isAuthenticated ? (
+                  <button
+                    onClick={() => { setMobileOpen(false); logout(); }}
+                    className="w-full text-left px-4 py-3 rounded-lg text-sm text-muted-foreground hover:text-foreground flex items-center gap-2"
+                  >
+                    <LogOut className="w-4 h-4" /> Logout
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(window.location.href); }}
+                      className="w-full text-left px-4 py-3 rounded-lg text-sm text-muted-foreground hover:text-foreground flex items-center gap-2"
+                    >
+                      <LogIn className="w-4 h-4" /> Login
+                    </button>
+                    <button
+                      onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(window.location.href); }}
+                      className="w-full text-left px-4 py-3 rounded-lg text-sm text-primary font-medium flex items-center gap-2"
+                    >
+                      <UserPlus className="w-4 h-4" /> Sign Up
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </motion.div>
         )}

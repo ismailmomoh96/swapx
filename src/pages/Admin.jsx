@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 
 const STATUS_COLORS = {
   NEW: 'text-yellow-400 bg-yellow-400/10',
@@ -19,10 +20,9 @@ export default function Admin() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [maintenance, setMaintenance] = useState(false);
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
 
   useEffect(() => {
-    base44.auth.me().then(u => setUser(u)).catch(() => {});
     loadOrders();
   }, []);
 
