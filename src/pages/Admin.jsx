@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
-import { BarChart3, RefreshCw, ArrowLeft, TrendingUp, Activity, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { BarChart3, RefreshCw, ArrowLeft, TrendingUp, Activity, AlertTriangle, CheckCircle2, Search, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import OrderDetailModal from '@/components/admin/OrderDetailModal';
 
 const STATUS_COLORS = {
   NEW: 'text-yellow-400 bg-yellow-400/10',
@@ -16,22 +17,62 @@ const STATUS_COLORS = {
   EMERGENCY: 'text-red-400 bg-red-400/10',
 };
 
+const ALL_STATUSES = ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW', 'DONE', 'EXPIRED', 'EMERGENCY'];
+const PAGE_SIZE = 20;
+
 export default function Admin() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [maintenance, setMaintenance] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterPair, setFilterPair] = useState('');
+  const [filterDate, setFilterDate] = useState('');
+  const [page, setPage] = useState(1);
   const { user } = useAuth();
 
-  useEffect(() => {
-    loadOrders();
-  }, []);
+  useEffect(() => { loadOrders(); }, []);
 
   const loadOrders = async () => {
     setLoading(true);
-    const data = await base44.entities.SwapOrder.list('-created_date', 50);
+    const data = await base44.entities.SwapOrder.list('-created_date', 500);
     setOrders(data || []);
     setLoading(false);
   };
+
+  const handleStatusUpdate = (id, newStatus) => {
+    setOrders(prev => prev.map(o => o.id === id ? { ...o, status: newStatus } : o));
+  };
+
+  // Unique currency pairs for filter
+  const pairs = useMemo(() => {
+    const set = new Set(orders.map(o => `${o.from_currency}/${o.to_currency}`));
+    return Array.from(set).sort();
+  }, [orders]);
+
+  // Filtered + searched orders
+  const filtered = useMemo(() => {
+    return orders.filter(o => {
+      if (search && !o.order_id?.toLowerCase().includes(search.toLowerCase())) return false;
+      if (filterStatus && o.status !== filterStatus) return false;
+      if (filterPair) {
+        const [fc, tc] = filterPair.split('/');
+        if (o.from_currency !== fc || o.to_currency !== tc) return false;
+      }
+      if (filterDate) {
+        const orderDate = o.created_date ? new Date(o.created_date).toISOString().slice(0, 10) : '';
+        if (orderDate !== filterDate) return false;
+      }
+      return true;
+    });
+  }, [orders, search, filterStatus, filterPair, filterDate]);
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Reset page on filter change
+  useEffect(() => { setPage(1); }, [search, filterStatus, filterPair, filterDate]);
 
   const stats = {
     total: orders.length,
@@ -55,15 +96,15 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen pt-24 pb-16 px-4">
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
           <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4">
             <ArrowLeft className="w-4 h-4" />Back to Swap
           </Link>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h1 className="text-3xl font-space font-bold gradient-text">Admin Dashboard</h1>
-              <p className="text-muted-foreground mt-1">Monitor transactions and system status</p>
+              <p className="text-muted-foreground mt-1">Monitor and manage all transactions</p>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -100,6 +141,67 @@ export default function Admin() {
           ))}
         </div>
 
+        {/* Search & Filters */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="glass rounded-2xl border border-border p-4 mb-4"
+        >
+          <div className="flex flex-wrap gap-3 items-center">
+            {/* Search */}
+            <div className="relative flex-1 min-w-48">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search by Order ID..."
+                className="w-full bg-secondary border border-border rounded-xl pl-9 pr-4 py-2 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
+              />
+            </div>
+
+            {/* Status filter */}
+            <select
+              value={filterStatus}
+              onChange={e => setFilterStatus(e.target.value)}
+              className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors text-foreground"
+            >
+              <option value="">All Statuses</option>
+              {ALL_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+
+            {/* Pair filter */}
+            <select
+              value={filterPair}
+              onChange={e => setFilterPair(e.target.value)}
+              className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors text-foreground"
+            >
+              <option value="">All Pairs</option>
+              {pairs.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+
+            {/* Date filter */}
+            <input
+              type="date"
+              value={filterDate}
+              onChange={e => setFilterDate(e.target.value)}
+              className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm outline-none focus:border-primary/50 transition-colors text-foreground"
+            />
+
+            {(search || filterStatus || filterPair || filterDate) && (
+              <button
+                onClick={() => { setSearch(''); setFilterStatus(''); setFilterPair(''); setFilterDate(''); }}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-xl bg-secondary border border-border"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground mt-2">
+            Showing {filtered.length} of {orders.length} orders
+          </p>
+        </motion.div>
+
         {/* Orders Table */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -107,31 +209,34 @@ export default function Admin() {
           transition={{ delay: 0.2 }}
           className="glass rounded-2xl border border-border overflow-hidden"
         >
-          <div className="p-5 border-b border-border">
-            <h2 className="font-space font-semibold text-foreground">Transaction Log</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">{orders.length} total orders</p>
-          </div>
-
           {loading ? (
             <div className="p-8 flex items-center justify-center">
               <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
             </div>
-          ) : orders.length === 0 ? (
-            <div className="p-8 text-center text-muted-foreground">No orders yet</div>
+          ) : paginated.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">No orders match your filters</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-border">
-                    {['Order ID', 'Pair', 'Amount', 'Rate', 'Status', 'Date'].map(h => (
+                    {['Order ID', 'Pair', 'Amount', 'Rate', 'Status', 'User', 'Date'].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {orders.map(order => (
-                    <tr key={order.id} className="hover:bg-secondary/30 transition-colors">
-                      <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{order.order_id?.slice(0,8)}...</td>
+                  {paginated.map(order => (
+                    <tr
+                      key={order.id}
+                      className="hover:bg-secondary/30 transition-colors cursor-pointer"
+                      onClick={() => setSelectedOrder(order)}
+                    >
+                      <td className="px-4 py-3">
+                        <span className="text-xs font-mono text-primary hover:underline">
+                          {order.order_id?.slice(0, 8)}...
+                        </span>
+                      </td>
                       <td className="px-4 py-3 text-sm font-medium text-foreground">
                         {order.from_currency} → {order.to_currency}
                       </td>
@@ -142,6 +247,9 @@ export default function Admin() {
                           {order.status}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground max-w-28 truncate">
+                        {order.user_id || 'Anon'}
+                      </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {order.created_date ? new Date(order.created_date).toLocaleDateString() : '—'}
                       </td>
@@ -151,8 +259,34 @@ export default function Admin() {
               </table>
             </div>
           )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+              <p className="text-xs text-muted-foreground">
+                Page {page} of {totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+                  Previous
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </motion.div>
       </div>
+
+      {/* Order Detail Modal */}
+      {selectedOrder && (
+        <OrderDetailModal
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          onStatusUpdate={handleStatusUpdate}
+        />
+      )}
     </div>
   );
 }
