@@ -33,9 +33,13 @@ function loadGoogleTranslate(onReady) {
 
   injectHideStyles();
 
+  // Clear any auto-set googtrans cookies before initializing
+  document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+  document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${location.hostname}`;
+
   window.googleTranslateElementInit = () => {
     new window.google.translate.TranslateElement(
-      { pageLanguage: 'en', autoDisplay: false },
+      { pageLanguage: 'en', autoDisplay: false, includedLanguages: '' },
       'google_translate_element'
     );
     window._gtLoaded = true;
@@ -73,16 +77,25 @@ export default function LanguageSwitcher() {
   const [open, setOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [gtReady, setGtReady] = useState(false);
-  const [active, setActive] = useState(() => localStorage.getItem(STORAGE_KEY) || 'en');
+  // Only use saved lang if it was explicitly set by the user (not auto-detected)
+  const [active, setActive] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved || 'en';
+  });
   const ref = useRef(null);
 
-  // Load Google Translate on mount and restore saved language
+  // Load Google Translate on mount — only restore if user previously chose a language
   useEffect(() => {
     loadGoogleTranslate(() => {
       setGtReady(true);
       const saved = localStorage.getItem(STORAGE_KEY);
+      // Only apply if user explicitly saved a non-English language
       if (saved && saved !== 'en') {
-        setTimeout(() => applyLanguage(saved), 500);
+        setTimeout(() => applyLanguage(saved), 600);
+      } else {
+        // Ensure English / no translation is active
+        localStorage.removeItem(STORAGE_KEY);
+        setActive('en');
       }
     });
   }, []);
@@ -96,8 +109,16 @@ export default function LanguageSwitcher() {
 
   const handleSelect = (code) => {
     setActive(code);
-    localStorage.setItem(STORAGE_KEY, code);
-    applyLanguage(code);
+    if (code === 'en') {
+      localStorage.removeItem(STORAGE_KEY);
+      // Clear googtrans cookies and reload to restore English
+      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${location.hostname}`;
+      location.reload();
+    } else {
+      localStorage.setItem(STORAGE_KEY, code);
+      applyLanguage(code);
+    }
     setOpen(false);
   };
 
