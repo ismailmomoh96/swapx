@@ -24,28 +24,30 @@ export default function TrackOrder() {
   const params = new URLSearchParams(location.search);
 
   const [orderId, setOrderId] = useState(params.get('id') || '');
-  const [token, setToken] = useState(params.get('token') || '');
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const timerRef = useRef(null);
 
-  const fetchOrder = async (id, tok) => {
+  const fetchOrder = async (id) => {
     if (!id) return;
-    // If no token provided, try to look it up from local DB
-    if (!tok) {
-      const saved = await base44.entities.SwapOrder.filter({ order_id: id });
-      if (saved?.length > 0 && saved[0].token) {
-        tok = saved[0].token;
-        setToken(tok);
-      } else {
-        setError('Order token is required. Check your confirmation email or order details.');
-        return;
-      }
-    }
     setLoading(true);
     setError('');
+
+    // Look up token from local DB
+    let tok = null;
+    const saved = await base44.entities.SwapOrder.filter({ order_id: id });
+    if (saved?.length > 0 && saved[0].token) {
+      tok = saved[0].token;
+    }
+
+    if (!tok) {
+      setError('Order not found. Make sure you entered the correct Order ID.');
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await base44.functions.invoke('fixedfloat', {
         action: 'getOrder',
@@ -57,9 +59,8 @@ export default function TrackOrder() {
         const mappedStatus = STATUS_MAP[apiOrder.status] || apiOrder.status;
 
         // Update local DB record
-        const orders = await base44.entities.SwapOrder.filter({ order_id: id });
-        if (orders?.length > 0) {
-          await base44.entities.SwapOrder.update(orders[0].id, {
+        if (saved?.length > 0) {
+          await base44.entities.SwapOrder.update(saved[0].id, {
             status: mappedStatus,
             from_tx_hash: apiOrder.from?.txid || '',
             to_tx_hash: apiOrder.to?.txid || '',
@@ -91,8 +92,8 @@ export default function TrackOrder() {
 
   // Auto-load from URL params
   useEffect(() => {
-    if (params.get('id') && params.get('token')) {
-      fetchOrder(params.get('id'), params.get('token'));
+    if (params.get('id')) {
+      fetchOrder(params.get('id'));
     }
   }, []);
 
@@ -100,12 +101,12 @@ export default function TrackOrder() {
   useEffect(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     if (order && !['DONE', 'EXPIRED', 'EMERGENCY'].includes(order.status)) {
-      timerRef.current = setInterval(() => fetchOrder(orderId, token), REFRESH_INTERVAL);
+      timerRef.current = setInterval(() => fetchOrder(orderId), REFRESH_INTERVAL);
     }
     return () => clearInterval(timerRef.current);
-  }, [order, orderId, token]);
+  }, [order, orderId]);
 
-  const handleSearch = () => fetchOrder(orderId, token);
+  const handleSearch = () => fetchOrder(orderId);
 
   return (
     <div className="min-h-screen pt-24 pb-16 px-4">
@@ -132,20 +133,9 @@ export default function TrackOrder() {
               <input
                 value={orderId}
                 onChange={e => setOrderId(e.target.value)}
-                placeholder="e.g. ABC123"
+                placeholder="Enter your Order ID"
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
                 onKeyDown={e => e.key === 'Enter' && handleSearch()}
-              />
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground font-medium mb-1.5 block">
-                Order Token <span className="text-muted-foreground/50">(optional if created on this site)</span>
-              </label>
-              <input
-                value={token}
-                onChange={e => setToken(e.target.value)}
-                placeholder="Your order token"
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
               />
             </div>
             <Button onClick={handleSearch} disabled={loading || !orderId} className="w-full h-11">
@@ -169,7 +159,7 @@ export default function TrackOrder() {
                 <p className="text-xs text-muted-foreground">
                   Last updated: {lastUpdated.toLocaleTimeString()}
                 </p>
-                <button onClick={() => fetchOrder(orderId, token)} className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
+                <button onClick={() => fetchOrder(orderId)} className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
                   <RefreshCw className="w-3 h-3" /> Refresh
                 </button>
               </div>
