@@ -145,10 +145,13 @@ export default function OrderDetailModal({ order, onClose, onStatusUpdate }) {
             </div>
 
             {/* Compliance Data */}
-            {(order?.ip_address || order?.user_agent || order?.language) && (
+            {(order?.ip_address || order?.user_agent || order?.language || order?.country) && (
               <div className="space-y-0 divide-y divide-border/50">
-                <p className="text-xs font-semibold text-muted-foreground pb-2">Compliance Data</p>
+                <p className="text-xs font-semibold text-muted-foreground pb-2">Compliance & Geo Data</p>
                 {order?.ip_address && <Row label="IP Address" value={order.ip_address} />}
+                {order?.country && <Row label="Country" value={order.country} />}
+                {order?.region && <Row label="Region" value={order.region} />}
+                {order?.city && <Row label="City" value={order.city} />}
                 {order?.language && <Row label="Language" value={order.language} />}
                 {order?.user_agent && <Row label="User Agent" value={order.user_agent} />}
               </div>

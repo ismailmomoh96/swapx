@@ -71,6 +71,18 @@
       "type": "string",
       "description": "Client IP address at time of order creation"
     },
+    "country": {
+      "type": "string",
+      "description": "Country resolved from IP geolocation"
+    },
+    "region": {
+      "type": "string",
+      "description": "Region/state resolved from IP geolocation"
+    },
+    "city": {
+      "type": "string",
+      "description": "City resolved from IP geolocation"
+    },
     "user_agent": {
       "type": "string",
       "description": "Client user-agent string at time of order creation"

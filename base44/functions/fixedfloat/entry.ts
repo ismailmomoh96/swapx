@@ -9,7 +9,7 @@ function sign(body) {
   return createHmac('sha256', API_SECRET).update(body).digest('hex');
 }
 
-async function ffRequest(endpoint, params = {}) {
+async function ffRequest(endpoint, params) {
   const body = JSON.stringify(params);
   const signature = sign(body);
   const res = await fetch(`${BASE_URL}${endpoint}`, {
@@ -28,6 +28,24 @@ function getClientIP(req) {
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0].trim();
   return req.headers.get('x-real-ip') || 'unknown';
+}
+
+async function getGeoData(ip) {
+  if (!ip || ip === 'unknown') return {};
+  try {
+    const res = await fetch(`https://ipapi.co/${ip}/json/`, {
+      headers: { 'User-Agent': 'SwapX/1.0' },
+    });
+    if (!res.ok) return {};
+    const data = await res.json();
+    return {
+      country: data.country_name || null,
+      region: data.region || null,
+      city: data.city || null,
+    };
+  } catch {
+    return {};
+  }
 }
 
 Deno.serve(async (req) => {
@@ -53,7 +71,7 @@ Deno.serve(async (req) => {
 
   if (action === 'createOrder') {
     const base44 = createClientFromRequest(req);
-    const { fromCcy, toCcy, amount, type, toAddress, refundAddress, userAgent, language, userId, email, fromAmount, toAmount, depositAddress, expiresAt } = params;
+    const { fromCcy, toCcy, amount, type, toAddress, refundAddress, userAgent, language, userId, email, fromAmount, toAmount } = params;
 
     const ip_address = getClientIP(req);
 
@@ -68,9 +86,15 @@ Deno.serve(async (req) => {
     };
     if (refundAddress) orderParams.refundAddress = refundAddress;
 
-    const data = await ffRequest('/create', orderParams);
+    // Run order creation and geo lookup in parallel; geo failure never blocks the order
+    const [orderResult, geoResult] = await Promise.allSettled([
+      ffRequest('/create', orderParams),
+      getGeoData(ip_address),
+    ]);
 
-    // Save order with compliance data regardless of outcome
+    const data = orderResult.status === 'fulfilled' ? orderResult.value : { code: -1, msg: 'Order request failed' };
+    const geo = geoResult.status === 'fulfilled' ? geoResult.value : {};
+
     if (data?.code === 0 && data?.data) {
       const orderRecord = {
         order_id: data.data.id,
@@ -81,11 +105,14 @@ Deno.serve(async (req) => {
         from_amount: parseFloat(fromAmount || amount),
         to_amount: parseFloat(toAmount || 0),
         rate_type: type || 'float',
-        deposit_address: data.data.from?.address || depositAddress || null,
+        deposit_address: data.data.from?.address || null,
         recipient_address: toAddress,
         status: 'NEW',
         expires_at: data.data.time?.expiration ? new Date(data.data.time.expiration * 1000).toISOString() : null,
         ip_address,
+        country: geo.country || null,
+        region: geo.region || null,
+        city: geo.city || null,
         user_agent: userAgent || null,
         language: language || null,
       };
