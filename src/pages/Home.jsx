@@ -83,15 +83,15 @@ export default function Home() {
               </div>
 
               {/* Stats */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {[
                   { label: 'Currencies', value: '100+' },
                   { label: 'Avg. Time', value: '~5 min' },
-                  { label: 'Account', value: 'Optional' },
+                  { label: 'Optional', value: 'Account' },
                 ].map(stat => (
-                  <div key={stat.label} className="glass rounded-xl p-4 border border-border text-center">
-                    <p className="text-xl font-space font-bold gradient-text">{stat.value}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{stat.label}</p>
+                  <div key={stat.label} className="glass rounded-xl px-2 py-4 sm:p-4 border border-border text-center flex flex-col items-center justify-center">
+                    <p className="text-lg sm:text-xl font-space font-bold gradient-text leading-tight">{stat.value}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-tight">{stat.label}</p>
                   </div>
                 ))}
               </div>
