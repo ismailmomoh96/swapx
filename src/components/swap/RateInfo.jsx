@@ -61,13 +61,16 @@ export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
                 <span className="text-lg font-semibold text-muted-foreground">{toCcy}</span>
               </div>
             ) : floatRange ? (
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-3xl font-space font-bold text-foreground leading-none">
-                  {formatAmount(floatRange.low, rate?.to?.precision || 6)}
-                  <span className="text-muted-foreground mx-2">–</span>
-                  {formatAmount(floatRange.high, rate?.to?.precision || 6)}
-                </span>
-                <span className="text-lg font-semibold text-muted-foreground">{toCcy}</span>
+              <div className="flex flex-col gap-1">
+                <p className="text-xs text-muted-foreground">Estimated range</p>
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-xs text-muted-foreground">
+                    {formatAmount(floatRange.low, rate?.to?.precision || 6)}
+                    <span className="mx-1.5">–</span>
+                    {formatAmount(floatRange.high, rate?.to?.precision || 6)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{toCcy}</span>
+                </div>
               </div>
             ) : (
               <div className="flex items-baseline gap-2">
