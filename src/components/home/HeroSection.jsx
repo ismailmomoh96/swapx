@@ -18,9 +18,9 @@ export default function HeroSection() {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 text-xs font-medium text-primary mb-6"
+            className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-3 py-1.5 text-[10px] xs:text-xs font-medium text-primary mb-6 whitespace-nowrap"
           >
-            <Globe className="w-3 h-3" />
+            <Globe className="w-3 h-3 flex-shrink-0" />
             Instant cross-chain swaps — no account required
           </motion.div>
 
