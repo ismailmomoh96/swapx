@@ -5,7 +5,6 @@ import OrderDeposit from '@/components/swap/OrderDeposit';
 import HeroSection from '@/components/home/HeroSection';
 import TrustBadges from '@/components/home/TrustBadges';
 import FAQSection from '@/components/home/FAQSection';
-import RecentSwaps from '@/components/home/RecentSwaps';
 
 export default function Home() {
   const [createdOrder, setCreatedOrder] = useState(null);
@@ -102,7 +101,6 @@ export default function Home() {
       </section>
 
       <TrustBadges />
-      <RecentSwaps />
       <FAQSection />
 
       {/* Footer */}
