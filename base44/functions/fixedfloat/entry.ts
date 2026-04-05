@@ -75,14 +75,18 @@ Deno.serve(async (req) => {
 
     const ip_address = getClientIP(req);
 
+    const rateType = type || 'float';
+    const afftax = rateType === 'fixed' ? 1.2 : 0.8;
+
     const orderParams = {
       fromCcy,
       toCcy,
       amount: parseFloat(amount),
       direction: 'from',
-      type: type || 'float',
+      type: rateType,
       toAddress,
       refcode: 'd8a7z5wb',
+      afftax,
     };
     if (refundAddress) orderParams.refundAddress = refundAddress;
 
