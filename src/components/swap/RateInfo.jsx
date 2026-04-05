@@ -55,10 +55,10 @@ export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
           <>
             {rateType === 'fixed' ? (
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-4xl font-space font-bold leading-none" style={{ color: '#F59E0B' }}>
+                <span className="text-xs" style={{ color: '#F59E0B' }}>
                   {toAmountFormatted}
                 </span>
-                <span className="text-lg font-semibold" style={{ color: '#F59E0B' }}>{toCcy}</span>
+                <span className="text-xs" style={{ color: '#F59E0B' }}>{toCcy}</span>
               </div>
             ) : floatRange ? (
               <div className="flex flex-col gap-1">
