@@ -51,7 +51,38 @@ export default function OrderStatus({ order }) {
   const status = order.status;
   const currentStep = STATUS_ORDER[status] ?? 0;
   const isComplete = status === 'DONE';
-  const isError = status === 'EXPIRED' || status === 'EMERGENCY';
+  const isExpired = status === 'EXPIRED';
+  const isEmergency = status === 'EMERGENCY';
+  const isError = isExpired || isEmergency;
+  const isAwaiting = status === 'PENDING' || status === 'NEW';
+  const isProcessing = status === 'EXCHANGE' || status === 'WITHDRAW';
+
+  const statusConfig = {
+    title: isComplete ? 'Completed'
+      : isExpired ? 'Order Expired'
+      : isEmergency ? 'Action Required'
+      : isAwaiting ? 'Awaiting Deposit'
+      : isProcessing ? 'Processing'
+      : 'In Progress...',
+    desc: isComplete ? 'Your swap has been successfully completed.'
+      : isExpired ? 'This order has expired. Please create a new swap.'
+      : isEmergency ? 'There is an issue with this order. Please contact support.'
+      : isAwaiting ? "We're waiting for your transaction to be sent."
+      : isProcessing ? 'Your swap is currently being processed.'
+      : 'Auto-refreshing every 15 seconds',
+    bgClass: isComplete ? 'bg-green-400/5 border-green-400/20'
+      : isExpired ? 'bg-secondary border-border'
+      : isEmergency ? 'bg-destructive/5 border-destructive/20'
+      : isAwaiting ? 'bg-blue-400/5 border-blue-400/20'
+      : isProcessing ? 'bg-yellow-400/5 border-yellow-400/20'
+      : 'bg-primary/5 border-primary/20',
+    icon: isComplete ? <CheckCircle2 className="w-8 h-8 text-green-400" />
+      : isExpired ? <Clock className="w-8 h-8 text-muted-foreground" />
+      : isEmergency ? <AlertTriangle className="w-8 h-8 text-destructive" />
+      : isAwaiting ? <Clock className="w-8 h-8 text-blue-400" />
+      : isProcessing ? <Loader2 className="w-8 h-8 text-yellow-400 animate-spin" />
+      : <Loader2 className="w-8 h-8 text-primary animate-spin" />,
+  };
 
   return (
     <motion.div
@@ -60,21 +91,15 @@ export default function OrderStatus({ order }) {
       className="space-y-6"
     >
       {/* Status Header */}
-      <div className={`rounded-2xl p-5 border ${isComplete ? 'bg-green-400/5 border-green-400/20' : isError ? 'bg-destructive/5 border-destructive/20' : 'bg-primary/5 border-primary/20'}`}>
+      <div className={`rounded-2xl p-5 border ${statusConfig.bgClass}`}>
         <div className="flex items-center gap-3">
-          {isComplete ? (
-            <CheckCircle2 className="w-8 h-8 text-green-400" />
-          ) : isError ? (
-            <AlertTriangle className="w-8 h-8 text-destructive" />
-          ) : (
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          )}
+          {statusConfig.icon}
           <div>
             <p className="font-space font-bold text-lg text-foreground">
-              {isComplete ? 'Swap Complete!' : isError ? 'Order Issue' : 'In Progress...'}
+              {statusConfig.title}
             </p>
             <p className="text-sm text-muted-foreground">
-              {isError ? 'Your funds are safe. Please contact support with your Order ID.' : isComplete ? 'Your funds have been sent to your wallet.' : 'Auto-refreshing every 15 seconds'}
+              {statusConfig.desc}
             </p>
           </div>
         </div>
