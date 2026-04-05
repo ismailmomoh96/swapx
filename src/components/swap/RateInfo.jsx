@@ -1,52 +1,139 @@
-import { Clock, TrendingUp, Zap, RefreshCw } from 'lucide-react';
+import { Shield, Zap, TrendingUp, RefreshCw, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
 
+const TRUST_BADGES = [
+  { icon: Star, label: 'Best Rate' },
+  { icon: Shield, label: 'Secure' },
+  { icon: Zap, label: 'Fast Execution' },
+];
+
+function formatAmount(amount, precision = 8) {
+  if (!amount) return null;
+  const num = parseFloat(amount);
+  if (isNaN(num)) return null;
+  // Remove trailing zeros but keep meaningful decimals
+  return num.toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: precision,
+  });
+}
+
+function getFloatRange(amount) {
+  const num = parseFloat(amount);
+  if (isNaN(num)) return null;
+  // ±0.5% range for floating display
+  const low = num * 0.995;
+  const high = num * 1.005;
+  return { low, high };
+}
+
 export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
-  if (!rate && !loading) return null;
+  const toAmount = rate?.to?.amount;
+  const toAmountFormatted = formatAmount(toAmount, rate?.to?.precision || 8);
+  const floatRange = rateType === 'float' && toAmount ? getFloatRange(toAmount) : null;
 
   return (
     <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: 'auto' }}
-      className="mt-3 space-y-2"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="mt-4 rounded-2xl border border-border overflow-hidden"
+      style={{ background: 'hsl(var(--card) / 0.6)' }}
     >
-      {loading ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <RefreshCw className="w-3 h-3 animate-spin" />
-          <span>Fetching rates...</span>
-        </div>
-      ) : rate ? (
-        <div className="bg-secondary/50 rounded-xl p-3 space-y-2">
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <TrendingUp className="w-3 h-3 text-primary" />
-              <span className="text-muted-foreground">Rate:</span>
-              <span className="text-foreground font-medium">
-                1 {fromCcy} ≈ {rate.from?.rate ? parseFloat(rate.from.rate).toFixed(6) : '—'} {toCcy}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-accent" />
-              <span className="text-muted-foreground">~3–5 min</span>
-            </div>
-            {rate.from?.min != null && (
-              <div className="flex items-center gap-1.5 col-span-2">
-                <Zap className="w-3 h-3 text-yellow-400" />
-                <span className="text-muted-foreground">Min:</span>
-                <span className="text-foreground font-medium">{rate.from.min} {fromCcy}</span>
-                <span className="text-muted-foreground ml-2">Max:</span>
-                <span className="text-foreground font-medium">{rate.from.max} {fromCcy}</span>
+      {/* Top section — "You will receive" */}
+      <div className="px-5 pt-5 pb-4">
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+          You will receive
+        </p>
+
+        {loading ? (
+          <div className="flex items-center gap-3 h-12">
+            <RefreshCw className="w-5 h-5 text-muted-foreground animate-spin" />
+            <span className="text-sm text-muted-foreground">Calculating best rate…</span>
+          </div>
+        ) : toAmountFormatted ? (
+          <>
+            {rateType === 'fixed' ? (
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="text-4xl font-space font-bold text-foreground leading-none">
+                  {toAmountFormatted}
+                </span>
+                <span className="text-lg font-semibold text-muted-foreground">{toCcy}</span>
+              </div>
+            ) : floatRange ? (
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="text-3xl font-space font-bold text-foreground leading-none">
+                  {formatAmount(floatRange.low, rate?.to?.precision || 6)}
+                  <span className="text-muted-foreground mx-2">–</span>
+                  {formatAmount(floatRange.high, rate?.to?.precision || 6)}
+                </span>
+                <span className="text-lg font-semibold text-muted-foreground">{toCcy}</span>
+              </div>
+            ) : (
+              <div className="flex items-baseline gap-2">
+                <span className="text-4xl font-space font-bold text-foreground leading-none">
+                  {toAmountFormatted}
+                </span>
+                <span className="text-lg font-semibold text-muted-foreground">{toCcy}</span>
               </div>
             )}
+
+            <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))' }}>
+              Amount may update slightly while your transaction confirms
+            </p>
+          </>
+        ) : (
+          <div className="h-12 flex items-center">
+            <span className="text-3xl font-space font-bold text-muted-foreground/30">—</span>
           </div>
-          {rateType === 'float' && (
-            <p className="text-xs text-yellow-400/80">⚡ Floating rate — final amount may vary slightly</p>
-          )}
-          {rateType === 'fixed' && (
-            <p className="text-xs text-primary/80">🔒 Fixed rate — guaranteed output amount</p>
+        )}
+      </div>
+
+      {/* Divider */}
+      <div className="mx-5 border-t border-border" />
+
+      {/* Rate type info row */}
+      <div className="px-5 py-3 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          {rateType === 'fixed' ? (
+            <>
+              <span className="text-xs font-semibold text-foreground">Guaranteed amount</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
+                Includes all fees
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-xs font-semibold text-foreground">Best market rate</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                Lower fee
+              </span>
+            </>
           )}
         </div>
-      ) : null}
+        <span className="text-xs text-muted-foreground">All fees included in rate</span>
+      </div>
+
+      {/* Divider */}
+      <div className="mx-5 border-t border-border" />
+
+      {/* Trust badges */}
+      <div className="px-5 py-3 flex items-center gap-3 flex-wrap">
+        {TRUST_BADGES.map(({ icon: Icon, label }) => (
+          <div key={label} className="flex items-center gap-1.5">
+            <Icon className="w-3 h-3 text-primary" />
+            <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+          </div>
+        ))}
+        {rate?.from?.rate && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <TrendingUp className="w-3 h-3 text-muted-foreground" />
+            <span className="text-[11px] text-muted-foreground font-mono">
+              1 {fromCcy} ≈ {parseFloat(rate.from.rate).toFixed(6)} {toCcy}
+            </span>
+          </div>
+        )}
+      </div>
     </motion.div>
   );
 }
