@@ -152,27 +152,22 @@ export default function SwapWidget({ onOrderCreated }) {
     try {
       const res = await base44.functions.invoke('fixedfloat', {
         action: 'createOrder',
-        params: { fromCcy, toCcy, amount: parseFloat(fromAmount), type: rateType, toAddress }
+        params: {
+          fromCcy,
+          toCcy,
+          amount: parseFloat(fromAmount),
+          type: rateType,
+          toAddress,
+          fromAmount,
+          toAmount,
+          userId: user?.email || null,
+          email: email.trim() || null,
+          userAgent: navigator.userAgent,
+          language: navigator.language,
+        }
       });
       const d = res.data;
       if (d?.code === 0 && d?.data) {
-        // Save to DB always (to enable order tracking), include email if provided
-        const orderData = {
-          order_id: d.data.id,
-          token: d.data.token,
-          user_id: user?.email || null,
-          from_currency: fromCcy,
-          to_currency: toCcy,
-          from_amount: parseFloat(fromAmount),
-          to_amount: parseFloat(toAmount),
-          rate_type: rateType,
-          deposit_address: d.data.from?.address,
-          recipient_address: toAddress,
-          status: 'NEW',
-          expires_at: d.data.time?.expiration ? new Date(d.data.time.expiration * 1000).toISOString() : null,
-        };
-        if (email.trim()) orderData.email = email.trim();
-        await base44.entities.SwapOrder.create(orderData);
         onOrderCreated(d.data);
       } else {
         setError(d?.msg || 'Failed to create order');

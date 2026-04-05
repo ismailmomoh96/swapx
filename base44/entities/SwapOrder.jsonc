@@ -66,6 +66,18 @@
     "expires_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "ip_address": {
+      "type": "string",
+      "description": "Client IP address at time of order creation"
+    },
+    "user_agent": {
+      "type": "string",
+      "description": "Client user-agent string at time of order creation"
+    },
+    "language": {
+      "type": "string",
+      "description": "Client browser language at time of order creation"
     }
   },
   "required": [

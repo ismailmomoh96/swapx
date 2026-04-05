@@ -24,6 +24,12 @@ async function ffRequest(endpoint, params = {}) {
   return res.json();
 }
 
+function getClientIP(req) {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return req.headers.get('x-real-ip') || 'unknown';
+}
+
 Deno.serve(async (req) => {
   const { action, params } = await req.json();
 
@@ -46,7 +52,11 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'createOrder') {
-    const { fromCcy, toCcy, amount, type, toAddress, refundAddress } = params;
+    const base44 = createClientFromRequest(req);
+    const { fromCcy, toCcy, amount, type, toAddress, refundAddress, userAgent, language, userId, email, fromAmount, toAmount, depositAddress, expiresAt } = params;
+
+    const ip_address = getClientIP(req);
+
     const orderParams = {
       fromCcy,
       toCcy,
@@ -57,7 +67,32 @@ Deno.serve(async (req) => {
       refcode: 'd8a7z5wb',
     };
     if (refundAddress) orderParams.refundAddress = refundAddress;
+
     const data = await ffRequest('/create', orderParams);
+
+    // Save order with compliance data regardless of outcome
+    if (data?.code === 0 && data?.data) {
+      const orderRecord = {
+        order_id: data.data.id,
+        token: data.data.token,
+        user_id: userId || null,
+        from_currency: fromCcy,
+        to_currency: toCcy,
+        from_amount: parseFloat(fromAmount || amount),
+        to_amount: parseFloat(toAmount || 0),
+        rate_type: type || 'float',
+        deposit_address: data.data.from?.address || depositAddress || null,
+        recipient_address: toAddress,
+        status: 'NEW',
+        expires_at: data.data.time?.expiration ? new Date(data.data.time.expiration * 1000).toISOString() : null,
+        ip_address,
+        user_agent: userAgent || null,
+        language: language || null,
+      };
+      if (email) orderRecord.email = email;
+      await base44.asServiceRole.entities.SwapOrder.create(orderRecord);
+    }
+
     return Response.json(data);
   }
 

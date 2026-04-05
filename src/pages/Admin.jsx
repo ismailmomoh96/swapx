@@ -220,8 +220,8 @@ export default function Admin() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-border">
-                    {['Order ID', 'Pair', 'Amount', 'Rate', 'Status', 'User', 'Date'].map(h => (
-                      <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
+                    {['Order ID', 'Pair', 'Amount', 'Status', 'IP Address', 'Language', 'User', 'Date'].map(h => (
+                     <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -241,11 +241,16 @@ export default function Admin() {
                         {order.from_currency} → {order.to_currency}
                       </td>
                       <td className="px-4 py-3 text-sm text-foreground">{order.from_amount} {order.from_currency}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground capitalize">{order.rate_type}</td>
                       <td className="px-4 py-3">
                         <span className={`text-xs px-2 py-1 rounded-lg font-medium ${STATUS_COLORS[order.status] || 'text-muted-foreground bg-secondary'}`}>
                           {order.status}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs font-mono text-muted-foreground">
+                        {order.ip_address || '—'}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {order.language || '—'}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground max-w-28 truncate">
                         {order.user_id || 'Anon'}

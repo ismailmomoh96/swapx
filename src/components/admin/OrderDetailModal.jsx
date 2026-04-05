@@ -144,6 +144,16 @@ export default function OrderDetailModal({ order, onClose, onStatusUpdate }) {
               {order?.email && <Row label="Email" value={order.email} />}
             </div>
 
+            {/* Compliance Data */}
+            {(order?.ip_address || order?.user_agent || order?.language) && (
+              <div className="space-y-0 divide-y divide-border/50">
+                <p className="text-xs font-semibold text-muted-foreground pb-2">Compliance Data</p>
+                {order?.ip_address && <Row label="IP Address" value={order.ip_address} />}
+                {order?.language && <Row label="Language" value={order.language} />}
+                {order?.user_agent && <Row label="User Agent" value={order.user_agent} />}
+              </div>
+            )}
+
             {/* Addresses */}
             <div className="space-y-3">
               <CopyField label="Deposit Address (send to)" value={order?.deposit_address} />
