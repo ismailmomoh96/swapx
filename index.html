@@ -5,7 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="https://base44.com/logo_v2.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
-    <title>SwapX - Instant Crypto Swaps</title>
+    <title>SwapX — Instant Crypto Exchange | No Account Required</title>
+    <meta name="description" content="Swap Bitcoin, Ethereum, Solana and 100+ cryptocurrencies instantly. No account needed. Best floating and fixed rates with fast, private, non-custodial exchanges." />
+    <meta name="keywords" content="crypto swap, instant crypto exchange, bitcoin swap, ethereum exchange, no KYC crypto, non-custodial swap, SwapX" />
+    <meta property="og:title" content="SwapX — Instant Crypto Exchange" />
+    <meta property="og:description" content="Swap 100+ cryptocurrencies instantly. No account required. Fast, private, non-custodial." />
+    <meta property="og:type" content="website" />
     <!-- 
       Pre-render language bootstrap:
       Read saved language from localStorage and set the googtrans cookie
@@ -37,6 +42,37 @@
     </style>
   </head>
   <body>
+    <!-- SEO static content — visible before React mounts, replaced once app loads -->
+    <div id="seo-static" style="font-family:Inter,sans-serif;background:#0a0f1e;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1.5rem;text-align:center;box-sizing:border-box;">
+      <h1 style="font-size:clamp(1.75rem,5vw,3rem);font-weight:800;margin:0 0 1rem;background:linear-gradient(135deg,#00e5ff,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">SwapX — Instant Crypto Exchange</h1>
+      <p style="font-size:clamp(0.95rem,2.5vw,1.15rem);color:#94a3b8;max-width:560px;line-height:1.7;margin:0 0 0.75rem;">
+        Swap cryptocurrencies instantly with no account required. Get the best rates on 100+ coins using floating or fixed-rate exchanges — fast, private, and non-custodial.
+      </p>
+      <p style="font-size:0.85rem;color:#64748b;max-width:480px;line-height:1.6;margin:0 0 1.75rem;">
+        Supports BTC, ETH, SOL, XMR, LTC, USDT, BNB, DOGE and 100+ more cryptocurrencies across all major networks.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:0.5rem;justify-content:center;margin-bottom:2rem;">
+        {['BTC','ETH','SOL','XMR','LTC','USDT','BNB','DOGE'].map(c =>
+          `<span style="font-size:0.75rem;background:#1e2a3a;border:1px solid #2d3f52;color:#94a3b8;padding:0.3rem 0.65rem;border-radius:0.5rem;">${c}</span>`
+        ).join('')}
+      </div>
+      <a href="/" style="display:inline-block;background:linear-gradient(135deg,#00e5ff,#06b6d4);color:#0a0f1e;font-weight:700;font-size:1rem;padding:0.85rem 2.25rem;border-radius:0.75rem;text-decoration:none;box-shadow:0 0 20px rgba(0,229,255,0.3);">Start Swapping</a>
+      <script>
+        // Remove SEO block once React has mounted
+        document.addEventListener('DOMContentLoaded', function() {
+          var el = document.getElementById('seo-static');
+          if (el) {
+            var observer = new MutationObserver(function() {
+              if (document.getElementById('root') && document.getElementById('root').children.length > 0) {
+                el.style.display = 'none';
+                observer.disconnect();
+              }
+            });
+            observer.observe(document.getElementById('root'), { childList: true });
+          }
+        });
+      </script>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     <!--Start of Tawk.to Script-->
