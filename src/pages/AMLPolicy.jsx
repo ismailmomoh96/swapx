@@ -85,17 +85,15 @@ Failure to comply with these obligations may result in immediate suspension of a
   {
     id: '8',
     title: '8. Data Retention',
-    content: `SwapX collects and retains certain technical data including:
+    content: `For compliance and audit purposes, SwapX collects and retains certain technical data at the time of each transaction. This data may include:
 
-— IP address
-— User agent
-— Browser language
-— Approximate geolocation (country, region, city)
-— Transaction metadata
+— IP address of the user at the time of order creation
+— User agent string (browser and device information)
+— Browser language preference
+— Approximate geographic location derived from IP address (country, region, city)
+— Transaction metadata (currencies, amounts, timestamps)
 
-This data is stored securely and retained for a minimum period of one (1) year from the date of the transaction for compliance and fraud prevention purposes.
-
-Data may be disclosed to competent authorities upon lawful request.`,
+This data is stored securely for a minimum period of one (1) year from the date of the transaction and may be disclosed to law enforcement, regulatory authorities, or legal counsel in the event of a lawful request or investigation. For more information on how we handle your personal data, please review our Privacy Policy.`,
   },
   {
     id: '9',
