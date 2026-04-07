@@ -26,7 +26,7 @@ const badges = [
   {
     icon: Lock,
     title: 'Private & Secure',
-    desc: 'No personal data stored. Every swap is fully anonymous.',
+    desc: 'SwapX does not require registration. Limited technical data may be logged for security, compliance, and fraud prevention.',
     color: 'text-green-400',
     bg: 'bg-green-400/10',
   },
