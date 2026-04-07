@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     const ip_address = getClientIP(req);
 
     const rateType = type || 'float';
-    const afftax = rateType === 'fixed' ? 0.012 : 0.008;
+    const afftax = rateType === 'fixed' ? 1.0 : 0.5;
 
     const orderParams = {
       fromCcy,
