@@ -47,8 +47,6 @@ export default function LegalLayout({ icon, title, subtitle, lastUpdated, childr
           <span className="text-border">|</span>
           <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
           <span className="text-border">|</span>
-          <Link to="/aml" className="hover:text-foreground transition-colors">AML Policy</Link>
-          <span className="text-border">|</span>
           <Link to="/" className="hover:text-foreground transition-colors">Back to SwapX</Link>
         </div>
       </div>
