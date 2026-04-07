@@ -42,12 +42,14 @@ export default function LegalLayout({ icon, title, subtitle, lastUpdated, childr
         </div>
 
         {/* Footer Links */}
-        <div className="mt-8 text-center text-xs text-muted-foreground flex flex-wrap items-center justify-center gap-3">
-          <Link to="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link>
-          <span className="text-border">|</span>
-          <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
-          <span className="text-border">|</span>
-          <Link to="/" className="hover:text-foreground transition-colors">Back to SwapX</Link>
+        <div className="mt-8 text-center text-xs text-muted-foreground flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <Link to="/terms" className="hover:text-foreground transition-colors whitespace-nowrap">Terms of Service</Link>
+          <span className="text-border">·</span>
+          <Link to="/privacy" className="hover:text-foreground transition-colors whitespace-nowrap">Privacy Policy</Link>
+          <span className="text-border">·</span>
+          <Link to="/aml" className="hover:text-foreground transition-colors whitespace-nowrap">AML Policy</Link>
+          <span className="text-border hidden sm:inline">·</span>
+          <a href="mailto:support@swapx.pro" className="hover:text-foreground transition-colors whitespace-nowrap w-full sm:w-auto text-center sm:text-left">support@swapx.pro</a>
         </div>
       </div>
     </div>

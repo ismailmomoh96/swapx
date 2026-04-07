@@ -111,10 +111,14 @@ export default function Home() {
         <p className="text-xs text-muted-foreground/50">
           Swap instantly without an account. Create an account to track your orders and history.
         </p>
-        <div className="flex items-center justify-center gap-3 pt-1">
-          <a href="/terms" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Terms of Service</a>
-          <span className="text-border text-xs">|</span>
-          <a href="/privacy" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Privacy Policy</a>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-1">
+          <a href="/terms" className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">Terms of Service</a>
+          <span className="text-border text-xs">·</span>
+          <a href="/privacy" className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">Privacy Policy</a>
+          <span className="text-border text-xs">·</span>
+          <a href="/aml" className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap">AML Policy</a>
+          <span className="text-border text-xs hidden sm:inline">·</span>
+          <a href="mailto:support@swapx.pro" className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap w-full sm:w-auto text-center">support@swapx.pro</a>
         </div>
       </footer>
     </div>
