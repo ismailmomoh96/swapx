@@ -64,6 +64,13 @@
       </div>
       <a href="/" style="display:inline-block;background:linear-gradient(135deg,#00e5ff,#06b6d4);color:#0a0f1e;font-weight:700;font-size:1rem;padding:0.85rem 2.25rem;border-radius:0.75rem;text-decoration:none;box-shadow:0 0 20px rgba(0,229,255,0.3);">Start Swapping</a>
       <script>
+        // Only show SEO block on homepage; hide immediately on other routes
+        (function() {
+          var el = document.getElementById('seo-static');
+          if (el && window.location.pathname !== '/') {
+            el.style.display = 'none';
+          }
+        })();
         // Remove SEO block once React has mounted
         document.addEventListener('DOMContentLoaded', function() {
           var el = document.getElementById('seo-static');
