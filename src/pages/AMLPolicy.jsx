@@ -22,56 +22,65 @@ All cryptocurrency swaps are processed through independent third-party liquidity
     title: '3. Prohibited Activities',
     content: `The use of SwapX for any of the following activities is strictly prohibited:
 
-— Money laundering in any form
-— Fraud, theft, or misrepresentation
-— Terrorist financing
-— Processing of stolen or illegally obtained funds
-— Violations of applicable law
-— Sanctions violations (OFAC, EU, UN, etc.)
-— Transactions on behalf of sanctioned individuals or jurisdictions
+— Money laundering in any form, including layering, placement, or integration of illicit funds
+— Fraud, theft, or misrepresentation of any kind
+— Terrorist financing or funding of any designated terrorist organisation
+— Processing of stolen, misappropriated, or otherwise illegally obtained funds
+— Any activity that violates applicable local, national, or international law
+— Violations of economic sanctions imposed by any government, regulatory body, or international authority (including OFAC, EU, UN)
+— Transactions on behalf of sanctioned individuals, entities, or jurisdictions
 
-Users found engaging in prohibited activity may be reported to relevant authorities.`,
+Users found engaging in any prohibited activity may be reported to the relevant authorities without prior notice.`,
   },
   {
     id: '4',
     title: '4. Transaction Monitoring',
-    content: `SwapX may monitor transactions for suspicious or unusual activity, including:
+    content: `SwapX may monitor transactions facilitated through the platform for signs of suspicious or unusual activity. This monitoring may include, but is not limited to:
 
-— Transaction patterns and frequency
-— Wallet address risk checks
-— High-risk jurisdiction detection
+— Analysis of transaction patterns, volumes, and frequency
+— Cross-referencing of wallet addresses with known risk databases and blockchain analytics tools
+— Detection of transactions involving sanctioned addresses or high-risk jurisdictions
 
-SwapX reserves the right to delay, decline, or suspend suspicious transactions.`,
+SwapX reserves the right to flag, delay, or decline to facilitate any transaction that appears suspicious or that may violate this policy.`,
   },
   {
     id: '5',
     title: '5. Third-Party Compliance',
-    content: `All swap transactions are executed by third-party liquidity providers. These providers maintain their own AML and KYC requirements.
+    content: `All swap transactions facilitated through SwapX are executed by external third-party liquidity providers. These providers operate independently and maintain their own AML and KYC (Know Your Customer) compliance programs.
 
-SwapX does not control third-party compliance decisions. Transactions may be delayed, rejected, or frozen by providers based on their policies.`,
+By using SwapX, you acknowledge that:
+
+— Third-party providers may enforce their own AML and KYC requirements
+— A provider may request identity verification or additional information before processing a transaction
+— SwapX has no control over the compliance decisions or policies of third-party providers
+— Transactions may be delayed, refused, or reversed by a third-party provider for compliance reasons
+
+SwapX is not responsible for any consequences arising from a third-party provider's compliance actions.`,
   },
   {
     id: '6',
     title: '6. Suspicious Activity',
-    content: `SwapX reserves the right to:
+    content: `SwapX reserves the right to take the following actions in response to suspected suspicious, fraudulent, or non-compliant activity:
 
-— Suspend or cancel transactions
-— Restrict platform access
-— Request additional information
-— Report suspicious activity to authorities
+— Suspend or cancel a transaction at any stage
+— Block or restrict access to the platform
+— Request additional information or documentation from the user
+— Report suspected money laundering, fraud, or other illegal activity to relevant law enforcement or regulatory authorities, as required by applicable law
 
-SwapX will cooperate with lawful investigations.`,
+SwapX will cooperate fully with any lawful investigation, court order, or regulatory inquiry relating to transactions conducted through the platform.`,
   },
   {
     id: '7',
     title: '7. User Responsibility',
-    content: `By using SwapX you confirm:
+    content: `By using SwapX, you represent, warrant, and agree that:
 
-— Funds are legally obtained
-— You are not sanctioned
-— You comply with AML laws
-— You provide accurate information
-— You are not bypassing compliance controls`,
+— All funds you use on the platform are legally obtained and are not derived from any illegal activity
+— You will comply with all applicable local, national, and international laws and regulations, including AML and CTF requirements
+— You will provide accurate, truthful, and complete information when using the platform
+— You are not acting on behalf of a sanctioned individual, entity, or jurisdiction
+— You will not attempt to circumvent any monitoring, detection, or compliance measures implemented by SwapX or its third-party providers
+
+Failure to comply with these obligations may result in immediate suspension of access and referral to the appropriate authorities.`,
   },
   {
     id: '8',
