@@ -1,8 +1,39 @@
 import { useState, useEffect } from 'react';
-import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
+import { Copy, ExternalLink, CheckCircle2, Clock, QrCode, Coins } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+
+// Normalize variant codes (USDTTRC, USDTERC, USDTBEP → USDT) for icon lookup
+function normalizeCcy(code) {
+  if (!code) return '';
+  return code.replace(/(TRC|ERC|BEP|BSC|SOL|POL|ARB|TON|AVAX|OP|NEAR|ALGO|ATOM|CRO|FTM|HECO|KLAY|ONE|CELO)$/i, '');
+}
+
+function CoinLogo({ code, size = 'md' }) {
+  const [errored, setErrored] = useState(false);
+  const base = normalizeCcy(code)?.toLowerCase();
+  const dim = size === 'sm' ? 'w-5 h-5' : 'w-7 h-7';
+  const textSize = size === 'sm' ? 'text-[9px]' : 'text-xs';
+  const initials = code?.slice(0, 2)?.toUpperCase() || '?';
+
+  if (!code || errored) {
+    return (
+      <div className={`${dim} rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0`}>
+        <span className={`${textSize} font-bold text-primary`}>{initials}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={`https://ff.io/img/coins/${base}.svg`}
+      alt={code}
+      className={`${dim} rounded-full flex-shrink-0 bg-secondary`}
+      onError={() => setErrored(true)}
+    />
+  );
+}
 
 function QRCodeDisplay({ value, size = 140 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -81,7 +112,10 @@ export default function OrderDeposit({ order }) {
       {/* Deposit Address */}
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
-          <p className="text-xs text-muted-foreground font-medium">Deposit Address ({fromCcy})</p>
+          <div className="flex items-center gap-1.5">
+            <CoinLogo code={fromCcy} size="sm" />
+            <p className="text-xs text-muted-foreground font-medium">Deposit Address ({fromCcy})</p>
+          </div>
           <CountdownTimer expiresAt={expiresAt} />
         </div>
         <div className="flex items-center gap-2">
@@ -103,7 +137,10 @@ export default function OrderDeposit({ order }) {
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
-          <p className="text-xl font-space font-bold text-foreground">{depositAmount} <span className="text-primary">{fromCcy}</span></p>
+          <div className="flex items-center gap-2">
+            <CoinLogo code={fromCcy} />
+            <p className="text-xl font-space font-bold text-foreground">{depositAmount} <span className="text-primary">{fromCcy}</span></p>
+          </div>
           <button
             onClick={() => copy(String(depositAmount), 'amt')}
             className="p-2 rounded-lg hover:bg-primary/10 transition-colors"
@@ -136,7 +173,10 @@ export default function OrderDeposit({ order }) {
       {/* Receiving Address */}
       {order?.to?.address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
-          <p className="text-xs text-muted-foreground mb-1.5">Receiving Address ({toCcy})</p>
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <CoinLogo code={toCcy} size="sm" />
+            <p className="text-xs text-muted-foreground">Receiving Address ({toCcy})</p>
+          </div>
           <div className="flex items-center gap-2">
             <p className="text-xs font-mono text-foreground break-all flex-1">{order.to.address}</p>
             <button onClick={() => copy(order.to.address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
