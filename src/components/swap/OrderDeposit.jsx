@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
-import CoinIcon from '@/components/swap/CoinIcon';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
@@ -82,10 +81,7 @@ export default function OrderDeposit({ order }) {
       {/* Deposit Address */}
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-1.5">
-            <CoinIcon currency={fromCcy} size={14} />
-            <p className="text-xs text-muted-foreground font-medium">Send Address</p>
-          </div>
+          <p className="text-xs text-muted-foreground font-medium">Deposit Address ({fromCcy})</p>
           <CountdownTimer expiresAt={expiresAt} />
         </div>
         <div className="flex items-center gap-2">
@@ -140,10 +136,7 @@ export default function OrderDeposit({ order }) {
       {/* Receiving Address */}
       {order?.to?.address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
-          <div className="flex items-center gap-1.5 mb-1.5">
-            <CoinIcon currency={toCcy} size={14} />
-            <p className="text-xs text-muted-foreground">Receive Address</p>
-          </div>
+          <p className="text-xs text-muted-foreground mb-1.5">Receiving Address ({toCcy})</p>
           <div className="flex items-center gap-2">
             <p className="text-xs font-mono text-foreground break-all flex-1">{order.to.address}</p>
             <button onClick={() => copy(order.to.address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">

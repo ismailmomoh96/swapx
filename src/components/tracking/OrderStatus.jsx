@@ -1,7 +1,6 @@
 import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, Copy, CheckCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import CoinIcon from '@/components/swap/CoinIcon';
 
 function QRCodeDisplay({ value, size = 130 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -12,7 +11,7 @@ function QRCodeDisplay({ value, size = 130 }) {
   );
 }
 
-function CopyRow({ label, value, currency }) {
+function CopyRow({ label, value }) {
   const [copied, setCopied] = useState(false);
   if (!value) return null;
   const copy = () => {
@@ -22,10 +21,7 @@ function CopyRow({ label, value, currency }) {
   };
   return (
     <div className="bg-secondary/50 rounded-xl p-3 border border-border">
-      <div className="flex items-center gap-1.5 mb-1.5">
-        {currency && <CoinIcon currency={currency} size={14} />}
-        <p className="text-xs text-muted-foreground font-medium">{label}</p>
-      </div>
+      <p className="text-xs text-muted-foreground font-medium mb-1.5">{label}</p>
       <div className="flex items-center gap-2">
         <p className="text-xs font-mono text-foreground break-all flex-1">{value}</p>
         <button onClick={copy} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
@@ -188,9 +184,9 @@ export default function OrderStatus({ order }) {
       {order.deposit_address && !isError && (
         <div className="space-y-3">
           <QRCodeDisplay value={order.deposit_address} />
-          <CopyRow label="Send Address" value={order.deposit_address} currency={order.from_currency} />
+          <CopyRow label="Deposit Address" value={order.deposit_address} />
           {order.recipient_address && (
-            <CopyRow label="Receive Address" value={order.recipient_address} currency={order.to_currency} />
+            <CopyRow label="Receiving Address" value={order.recipient_address} />
           )}
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
