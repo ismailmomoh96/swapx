@@ -35,9 +35,9 @@ export default function SwapWidget({ onOrderCreated }) {
         const data = res.data;
         if (data?.data) {
           const mapped = (Array.isArray(data.data) ? data.data : Object.values(data.data)).map(c => ({
-            ...c,
-            image: c.logo,
-          }));
+  ...c,
+  logo: c.logo,
+}));
           setCoins(mapped);
         }
       });
