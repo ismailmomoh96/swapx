@@ -41,6 +41,20 @@ function CountdownTimer({ expiresAt }) {
 }
 
 export default function OrderDeposit({ order, coins = [] }) {
+  const [localCoins, setLocalCoins] = useState([]);
+
+useEffect(() => {
+  base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
+    .then(res => {
+      const data = res.data;
+      if (data?.data) {
+        const mapped = Array.isArray(data.data)
+          ? data.data
+          : Object.values(data.data);
+        setLocalCoins(mapped);
+      }
+    });
+}, []);
   const [copied, setCopied] = useState('');
 
   const copy = (text, key) => {
@@ -59,11 +73,11 @@ const token = order?.token;
 const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
 // Look up logo URLs from the coins list (same data as CoinSelector)
-const fromCoin = coins?.find(
+const fromCoin = (coins.length ? coins : localCoins)?.find(
   c => c.code?.toLowerCase() === fromCcy?.toLowerCase()
 );
 
-const toCoin = coins?.find(
+const toCoin = (coins.length ? coins : localCoins)?.find(
   c => c.code?.toLowerCase() === toCcy?.toLowerCase()
 );
 
