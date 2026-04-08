@@ -3,7 +3,7 @@ import { useState } from 'react';
 // Strip network suffixes so USDTTRC/USDTERC etc. resolve to USDT for FF CDN fallback
 function normalizeCcy(code) {
   if (!code) return '';
-  return code.replace(/(TRC|ERC|BEP|BSC|SOL|POL|ARB|TON|AVAX|OP|NEAR|ALGO|ATOM|CRO|FTM|HECO|KLAY|ONE|CELO)$/i, '');
+  return code.replace(/(TRC20|ERC20|BEP20|TRC|ERC|BEP|BSC|SOL|POL|ARB|TON|AVAX|OP|NEAR|ALGO|ATOM|CRO|FTM|HECO|KLAY|ONE|CELO)$/i, '');
 }
 
 /**
@@ -19,9 +19,11 @@ export default function CoinLogo({ code, logo, size = 'md' }) {
   const initials = normalizeCcy(code)?.slice(0, 2)?.toUpperCase() || '?';
 
   // Try supplied logo URL first, then FF CDN
-  const src = !errored
-    ? (logo || `https://ff.io/img/coins/${normalizeCcy(code)?.toLowerCase()}.svg`)
-    : null;
+  const normalized = normalizeCcy(code);
+
+const src = !errored
+  ? (logo || `https://ff.io/img/coins/${normalized?.toLowerCase()}.svg`)
+  : null;
 
   if (!code || !src) {
     return (
