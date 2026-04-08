@@ -59,8 +59,13 @@ export default function OrderDeposit({ order, coins = [] }) {
   const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
   // Look up logo URLs from the coins list (same data as CoinSelector)
-  const fromCoin = coins.find(c => c.code === fromCcy);
-  const toCoin = coins.find(c => c.code === toCcy);
+const fromCoin = coins.find(
+  c => c.code?.toLowerCase() === (fromCcy || '').toLowerCase()
+);
+
+const toCoin = coins.find(
+  c => c.code?.toLowerCase() === (toCcy || '').toLowerCase()
+);
 
   return (
     <motion.div
