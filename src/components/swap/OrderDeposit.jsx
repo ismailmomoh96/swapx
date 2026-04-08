@@ -49,21 +49,21 @@ export default function OrderDeposit({ order, coins = [] }) {
     setTimeout(() => setCopied(''), 2000);
   };
 
-  const depositAddress = order?.from?.address;
-const fromCcy = order?.from?.code;
-const toCcy = order?.to?.code;
+ const depositAddress = order?.from?.address;
+const fromCcy = order?.from?.code || order?.from?.currency;
+const toCcy = order?.to?.code || order?.to?.currency;
 const toAmount = order?.to?.amount;
   const orderId = order?.id;
   const token = order?.token;
   const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
   // Look up logo URLs from the coins list (same data as CoinSelector)
-const fromCoin = coins.find(
-  c => c.code?.toLowerCase() === (fromCcy || '').toLowerCase()
+const fromCoin = coins?.find(
+  c => (c.code || '').toLowerCase() === (fromCcy || '').toLowerCase()
 );
 
-const toCoin = coins.find(
-  c => c.code?.toLowerCase() === (toCcy || '').toLowerCase()
+const toCoin = coins?.find(
+  c => (c.code || '').toLowerCase() === (toCcy || '').toLowerCase()
 );
 
   return (
