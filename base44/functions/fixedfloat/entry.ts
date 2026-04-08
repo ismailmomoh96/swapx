@@ -90,38 +90,38 @@ Deno.serve(async (req) => {
     };
     if (refundAddress) orderParams.refundAddress = refundAddress;
 
-    // Run order creation and geo lookup in parallel; geo failure never blocks the order
-    const [orderResult, geoResult] = await Promise.allSettled([
-      ffRequest('/create', orderParams),
-      getGeoData(ip_address),
-    ]);
-
-    const data = orderResult.status === 'fulfilled' ? orderResult.value : { code: -1, msg: 'Order request failed' };
-    const geo = geoResult.status === 'fulfilled' ? geoResult.value : {};
+    // Create order on FixedFloat — this is the only blocking call
+    const data = await ffRequest('/create', orderParams);
 
     if (data?.code === 0 && data?.data) {
-      const orderRecord = {
-        order_id: data.data.id,
-        token: data.data.token,
-        user_id: userId || null,
-        from_currency: fromCcy,
-        to_currency: toCcy,
-        from_amount: parseFloat(fromAmount || amount),
-        to_amount: parseFloat(toAmount || 0),
-        rate_type: type || 'float',
-        deposit_address: data.data.from?.address || null,
-        recipient_address: toAddress,
-        status: 'NEW',
-        expires_at: data.data.time?.expiration ? new Date(data.data.time.expiration * 1000).toISOString() : null,
-        ip_address,
-        country: geo.country || null,
-        region: geo.region || null,
-        city: geo.city || null,
-        user_agent: userAgent || null,
-        language: language || null,
+      // Fire geo lookup + DB write in background — never blocks the response
+      const saveRecord = async () => {
+        const geo = await getGeoData(ip_address);
+        const orderRecord = {
+          order_id: data.data.id,
+          token: data.data.token,
+          user_id: userId || null,
+          from_currency: fromCcy,
+          to_currency: toCcy,
+          from_amount: parseFloat(fromAmount || amount),
+          to_amount: parseFloat(toAmount || 0),
+          rate_type: type || 'float',
+          deposit_address: data.data.from?.address || null,
+          recipient_address: toAddress,
+          status: 'NEW',
+          expires_at: data.data.time?.expiration ? new Date(data.data.time.expiration * 1000).toISOString() : null,
+          ip_address,
+          country: geo.country || null,
+          region: geo.region || null,
+          city: geo.city || null,
+          user_agent: userAgent || null,
+          language: language || null,
+        };
+        if (email) orderRecord.email = email;
+        await base44.asServiceRole.entities.SwapOrder.create(orderRecord);
       };
-      if (email) orderRecord.email = email;
-      await base44.asServiceRole.entities.SwapOrder.create(orderRecord);
+      // Non-blocking: respond immediately, persist in background
+      saveRecord().catch(() => {});
     }
 
     return Response.json(data);

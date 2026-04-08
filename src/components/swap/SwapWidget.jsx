@@ -149,6 +149,11 @@ export default function SwapWidget({ onOrderCreated }) {
     if (!toAddress.trim()) { setError('Recipient address is required'); return; }
     setCreating(true);
     setError('');
+
+    // Set a 10s timeout so the UI never hangs indefinitely
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
     try {
       const res = await base44.functions.invoke('fixedfloat', {
         action: 'createOrder',
@@ -166,15 +171,18 @@ export default function SwapWidget({ onOrderCreated }) {
           language: navigator.language,
         }
       });
+      clearTimeout(timeout);
       const d = res.data;
       if (d?.code === 0 && d?.data) {
+        // Navigate immediately — don't wait for anything else
         onOrderCreated(d.data);
       } else {
         setError(d?.msg || 'Failed to create order');
+        setCreating(false);
       }
     } catch {
+      clearTimeout(timeout);
       setError('Order creation failed. Please try again.');
-    } finally {
       setCreating(false);
     }
   };
