@@ -92,7 +92,7 @@ const toCoin = coins?.find(
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
-            <CoinLogo code={fromCcy} logo={fromCoin?.logo} size="sm" />
+            <CoinLogo code={fromCcy} logo={fromCoin?.logo || fromCoin?.image} size="sm" />
             <p className="text-xs text-muted-foreground font-medium">Send Address ({fromCcy})</p>
           </div>
           <CountdownTimer expiresAt={expiresAt} />
@@ -117,7 +117,7 @@ const toCoin = coins?.find(
         <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CoinLogo code={fromCcy} logo={fromCoin?.logo} />
+            <CoinLogo code={fromCcy} logo={fromCoin?.logo || fromCoin?.image} />
             <p className="text-xl font-space font-bold text-foreground">{depositAmount} <span className="text-primary">{fromCcy}</span></p>
           </div>
           <button
@@ -132,7 +132,7 @@ const toCoin = coins?.find(
           </button>
         </div>
         <div className="flex items-center gap-2 mt-1">
-          <CoinLogo code={toCcy} logo={toCoin?.logo} size="sm" />
+          <CoinLogo code={toCcy} logo={toCoin?.logo || toCoin?.image} size="sm" />
           <p className="text-xs text-muted-foreground">You will receive ≈{toAmount} {toCcy}</p>
         </div>
       </div>
@@ -156,7 +156,7 @@ const toCoin = coins?.find(
       {order?.to?.address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <CoinLogo code={toCcy} logo={toCoin?.logo} size="sm" />
+            <CoinLogo code={toCcy} logo={toCoin?.logo || toCoin?.image} size="sm" />
             <p className="text-xs text-muted-foreground">Receive Address ({toCcy})</p>
           </div>
           <div className="flex items-center gap-2">
