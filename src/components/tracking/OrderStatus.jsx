@@ -1,7 +1,15 @@
 import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, Copy, CheckCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import QRToggle from '@/components/shared/QRToggle';
+
+function QRCodeDisplay({ value, size = 130 }) {
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
+  return (
+    <div className="flex items-center justify-center p-3 bg-secondary rounded-xl border border-border">
+      <img src={qrUrl} alt="QR Code" className="w-32 h-32 rounded-lg" />
+    </div>
+  );
+}
 
 function CopyRow({ label, value }) {
   const [copied, setCopied] = useState(false);
@@ -67,13 +75,9 @@ function TxHash({ hash, network }) {
   );
 }
 
-const fmt = (v) => v != null ? parseFloat(parseFloat(v).toFixed(4)).toString() : v;
-
 export default function OrderStatus({ order }) {
   if (!order) return null;
 
-  const fromCcy = order.from_currency || '';
-  const toCcy = order.to_currency || '';
   const status = order.status;
   const currentStep = STATUS_ORDER[status] ?? 0;
   const isComplete = status === 'DONE';
@@ -164,13 +168,13 @@ export default function OrderStatus({ order }) {
           {order.from_tx_hash && (
             <div>
               <p className="text-xs text-muted-foreground mb-1 font-medium">Incoming Transaction</p>
-              <TxHash hash={order.from_tx_hash} network={fromCcy} />
+              <TxHash hash={order.from_tx_hash} network={order.from_currency} />
             </div>
           )}
           {order.to_tx_hash && (
             <div>
               <p className="text-xs text-muted-foreground mb-1 font-medium">Outgoing Transaction</p>
-              <TxHash hash={order.to_tx_hash} network={toCcy} />
+              <TxHash hash={order.to_tx_hash} network={order.to_currency} />
             </div>
           )}
         </div>
@@ -179,21 +183,21 @@ export default function OrderStatus({ order }) {
       {/* Deposit Details — show while awaiting or processing */}
       {order.deposit_address && !isError && (
         <div className="space-y-3">
-          <QRToggle address={order.deposit_address} amount={order.from_amount} />
-          <CopyRow label={`Send ${fromCcy} Address`} value={order.deposit_address} />
+          <QRCodeDisplay value={order.deposit_address} />
+          <CopyRow label="Deposit Address" value={order.deposit_address} />
           {order.recipient_address && (
-            <CopyRow label={`Receive ${toCcy} Address`} value={order.recipient_address} />
+            <CopyRow label="Receiving Address" value={order.recipient_address} />
           )}
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">Send at least</p>
-              <p className="text-sm font-space font-bold text-foreground">{fmt(order.from_amount)} <span className="text-primary">{fromCcy}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{order.from_amount} <span className="text-primary">{order.from_currency}</span></p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">You will receive</p>
-              <p className="text-sm font-space font-bold text-foreground">{fmt(order.to_amount)} <span className="text-primary">{toCcy}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{order.to_amount} <span className="text-primary">{order.to_currency}</span></p>
             </div>
-            <p className="text-[11px] text-yellow-500 pt-1">Exact amount recommended for fastest processing.</p>
+            <p className="text-[11px] text-muted-foreground/70 pt-1">Exact amount recommended for fastest processing.</p>
           </div>
         </div>
       )}
@@ -203,11 +207,11 @@ export default function OrderStatus({ order }) {
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Sending</p>
-            <p className="font-semibold text-foreground">{fmt(order.from_amount)} {fromCcy}</p>
+            <p className="font-semibold text-foreground">{order.from_amount} {order.from_currency}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Receiving</p>
-            <p className="font-semibold text-primary">{fmt(order.to_amount)} {toCcy}</p>
+            <p className="font-semibold text-primary">{order.to_amount} {order.to_currency}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Rate Type</p>
