@@ -175,7 +175,7 @@ export default function SwapWidget({ onOrderCreated }) {
       const d = res.data;
       if (d?.code === 0 && d?.data) {
         // Navigate immediately — don't wait for anything else
-        onOrderCreated(d.data);
+        onOrderCreated(d.data, coins);
       } else {
         setError(d?.msg || 'Failed to create order');
         setCreating(false);

@@ -8,6 +8,7 @@ import FAQSection from '@/components/home/FAQSection';
 
 export default function Home() {
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [orderCoins, setOrderCoins] = useState([]);
 
   return (
     <div className="min-h-screen">
@@ -36,7 +37,7 @@ export default function Home() {
               <AnimatePresence mode="wait">
                 {createdOrder ? (
                   <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <OrderDeposit order={createdOrder} />
+                    <OrderDeposit order={createdOrder} coins={orderCoins} />
                     <button
                       onClick={() => setCreatedOrder(null)}
                       className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
@@ -46,7 +47,7 @@ export default function Home() {
                   </motion.div>
                 ) : (
                   <motion.div key="swap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <SwapWidget onOrderCreated={setCreatedOrder} />
+                    <SwapWidget onOrderCreated={(order, coins) => { setCreatedOrder(order); setOrderCoins(coins); }} />
                   </motion.div>
                 )}
               </AnimatePresence>
