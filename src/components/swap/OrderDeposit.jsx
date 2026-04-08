@@ -70,8 +70,9 @@ export default function OrderDeposit({ order }) {
         </div>
         <h3 className="text-lg font-space font-bold text-foreground">Send Your Funds</h3>
         <p className="text-sm text-muted-foreground">
-          Send exactly <span className="text-primary font-semibold">{depositAmount} {fromCcy}</span> to the address below
+          Send at least <span className="text-primary font-semibold">{depositAmount} {fromCcy}</span> to the address below
         </p>
+        <p className="text-xs text-muted-foreground/70 mt-1">Exact amount recommended for fastest processing.</p>
       </div>
 
       {/* QR Code */}
@@ -100,7 +101,7 @@ export default function OrderDeposit({ order }) {
 
       {/* Amount */}
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
-        <p className="text-xs text-muted-foreground font-medium mb-2">Exact Amount to Send</p>
+        <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
           <p className="text-xl font-space font-bold text-foreground">{depositAmount} <span className="text-primary">{fromCcy}</span></p>
           <button
@@ -127,6 +128,19 @@ export default function OrderDeposit({ order }) {
           <div className="flex gap-2">
             <button onClick={() => copy(orderId, 'id')} className="p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
               {copied === 'id' ? <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Receiving Address */}
+      {order?.to?.address && (
+        <div className="bg-secondary/30 rounded-xl p-3 border border-border">
+          <p className="text-xs text-muted-foreground mb-1.5">Receiving Address ({toCcy})</p>
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-mono text-foreground break-all flex-1">{order.to.address}</p>
+            <button onClick={() => copy(order.to.address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+              {copied === 'recv' ? <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
             </button>
           </div>
         </div>

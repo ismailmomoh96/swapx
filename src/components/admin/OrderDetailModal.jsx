@@ -167,7 +167,7 @@ export default function OrderDetailModal({ order, onClose, onStatusUpdate }) {
 
             {/* Track externally */}
             <a
-              href={`https://fixedfloat.com/exchange/${order?.order_id}?token=${order?.token}`}
+              href={`https://ff.io/order/${order?.order_id}`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-primary/10 border border-primary/20 text-primary text-sm font-medium hover:bg-primary/20 transition-colors"
