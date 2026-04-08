@@ -29,19 +29,20 @@ export default function SwapWidget({ onOrderCreated }) {
   const lastFetchRef = useRef(null);
 
   // Load currencies
-  useEffect(() => {
-    base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
-      .then(res => {
-        const data = res.data;
-        if (data?.data) {
-          const mapped = (Array.isArray(data.data) ? data.data : Object.values(data.data)).map(c => ({
-  ...c,
-  logo: c.logo,
-}));
-          setCoins(mapped);
-        }
-      });
-  }, []);
+ useEffect(() => {
+  base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
+    .then(res => {
+      const data = res.data;
+
+      if (data?.data) {
+        const mapped = Array.isArray(data.data)
+          ? data.data
+          : Object.values(data.data);
+
+        setCoins(mapped);
+      }
+    });
+}, []);
 
   const fetchLimits = useCallback(async (fc, tc) => {
     if (!fc || !tc) return;
