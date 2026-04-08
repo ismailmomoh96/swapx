@@ -78,6 +78,7 @@ export default function TrackOrder() {
           from_tx_hash: apiOrder.from?.txid,
           to_tx_hash: apiOrder.to?.txid,
           deposit_address: apiOrder.from?.address,
+          recipient_address: saved?.[0]?.recipient_address || null,
         });
         setLastUpdated(new Date());
       } else {

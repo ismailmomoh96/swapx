@@ -2,6 +2,36 @@ import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, 
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
+function QRCodeDisplay({ value, size = 130 }) {
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
+  return (
+    <div className="flex items-center justify-center p-3 bg-secondary rounded-xl border border-border">
+      <img src={qrUrl} alt="QR Code" className="w-32 h-32 rounded-lg" />
+    </div>
+  );
+}
+
+function CopyRow({ label, value }) {
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  const copy = () => {
+    navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div className="bg-secondary/50 rounded-xl p-3 border border-border">
+      <p className="text-xs text-muted-foreground font-medium mb-1.5">{label}</p>
+      <div className="flex items-center gap-2">
+        <p className="text-xs font-mono text-foreground break-all flex-1">{value}</p>
+        <button onClick={copy} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+          {copied ? <CheckCheck className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const STEPS = [
   { key: 'NEW', label: 'Order Created', desc: 'Waiting for your deposit' },
   { key: 'PENDING', label: 'Awaiting Deposit', desc: 'We are watching for your transaction' },
@@ -147,6 +177,28 @@ export default function OrderStatus({ order }) {
               <TxHash hash={order.to_tx_hash} network={order.to_currency} />
             </div>
           )}
+        </div>
+      )}
+
+      {/* Deposit Details — show while awaiting or processing */}
+      {order.deposit_address && !isError && (
+        <div className="space-y-3">
+          <QRCodeDisplay value={order.deposit_address} />
+          <CopyRow label="Deposit Address" value={order.deposit_address} />
+          {order.recipient_address && (
+            <CopyRow label="Receiving Address" value={order.recipient_address} />
+          )}
+          <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">Send at least</p>
+              <p className="text-sm font-space font-bold text-foreground">{order.from_amount} <span className="text-primary">{order.from_currency}</span></p>
+            </div>
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">You will receive</p>
+              <p className="text-sm font-space font-bold text-foreground">{order.to_amount} <span className="text-primary">{order.to_currency}</span></p>
+            </div>
+            <p className="text-[11px] text-muted-foreground/70 pt-1">Exact amount recommended for fastest processing.</p>
+          </div>
         </div>
       )}
 
