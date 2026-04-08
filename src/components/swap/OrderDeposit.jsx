@@ -41,20 +41,6 @@ function CountdownTimer({ expiresAt }) {
 }
 
 export default function OrderDeposit({ order, coins = [] }) {
-  const [localCoins, setLocalCoins] = useState([]);
-
-useEffect(() => {
-  base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
-    .then(res => {
-      const data = res.data;
-      if (data?.data) {
-        const mapped = Array.isArray(data.data)
-          ? data.data
-          : Object.values(data.data);
-        setLocalCoins(mapped);
-      }
-    });
-}, []);
   const [copied, setCopied] = useState('');
 
   const copy = (text, key) => {
