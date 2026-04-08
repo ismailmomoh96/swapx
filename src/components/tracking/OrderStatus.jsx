@@ -184,9 +184,9 @@ export default function OrderStatus({ order }) {
       {order.deposit_address && !isError && (
         <div className="space-y-3">
           <QRCodeDisplay value={order.deposit_address} />
-          <CopyRow label="Deposit Address" value={order.deposit_address} />
+          <CopyRow label={`Deposit Address (${order.from_currency})`} value={order.deposit_address} />
           {order.recipient_address && (
-            <CopyRow label="Receiving Address" value={order.recipient_address} />
+            <CopyRow label={`Receiving Address (${order.to_currency})`} value={order.recipient_address} />
           )}
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
