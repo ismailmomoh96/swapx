@@ -197,7 +197,7 @@ export default function OrderStatus({ order }) {
               <p className="text-xs text-muted-foreground">You will receive</p>
               <p className="text-sm font-space font-bold text-foreground">{order.to_amount} <span className="text-primary">{order.to_currency}</span></p>
             </div>
-            <p className="text-[11px] text-muted-foreground/70 pt-1">Exact amount recommended for fastest processing.</p>
+            <p className="text-[11px] text-yellow-500 pt-1">Exact amount recommended for fastest processing.</p>
           </div>
         </div>
       )}
