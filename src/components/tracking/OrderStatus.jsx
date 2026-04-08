@@ -1,15 +1,7 @@
 import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, Copy, CheckCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-
-function QRCodeDisplay({ value, size = 130 }) {
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
-  return (
-    <div className="flex items-center justify-center p-3 bg-secondary rounded-xl border border-border">
-      <img src={qrUrl} alt="QR Code" className="w-32 h-32 rounded-lg" />
-    </div>
-  );
-}
+import QRToggle from '@/components/shared/QRToggle';
 
 function CopyRow({ label, value }) {
   const [copied, setCopied] = useState(false);
@@ -183,7 +175,7 @@ export default function OrderStatus({ order }) {
       {/* Deposit Details — show while awaiting or processing */}
       {order.deposit_address && !isError && (
         <div className="space-y-3">
-          <QRCodeDisplay value={order.deposit_address} />
+          <QRToggle address={order.deposit_address} amount={order.from_amount} />
           <CopyRow label="Deposit Address" value={order.deposit_address} />
           {order.recipient_address && (
             <CopyRow label="Receiving Address" value={order.recipient_address} />

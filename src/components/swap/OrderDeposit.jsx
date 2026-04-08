@@ -3,15 +3,7 @@ import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-
-function QRCodeDisplay({ value, size = 140 }) {
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
-  return (
-    <div className="flex items-center justify-center p-3 bg-secondary rounded-xl border border-border">
-      <img src={qrUrl} alt="QR Code" className="w-32 h-32 rounded-lg" />
-    </div>
-  );
-}
+import QRToggle from '@/components/shared/QRToggle';
 
 function CountdownTimer({ expiresAt }) {
   const [timeLeft, setTimeLeft] = useState('');
@@ -76,7 +68,7 @@ export default function OrderDeposit({ order }) {
       </div>
 
       {/* QR Code */}
-      {depositAddress && <QRCodeDisplay value={depositAddress} />}
+      {depositAddress && <QRToggle address={depositAddress} amount={depositAmount} />}
 
       {/* Deposit Address */}
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
