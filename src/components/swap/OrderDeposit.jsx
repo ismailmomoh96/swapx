@@ -74,11 +74,11 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
 // Look up logo URLs from the coins list (same data as CoinSelector)
 const fromCoin = ((coins && coins.length) ? coins : localCoins).find(
-  c => c.code?.toLowerCase() === fromCcy?.toLowerCase()
+  c => (c?.code || '').toLowerCase() === (fromCcy || '').toLowerCase()
 );
 
 const toCoin = ((coins && coins.length) ? coins : localCoins).find(
-  c => c.code?.toLowerCase() === toCcy?.toLowerCase()
+  c => (c?.code || '').toLowerCase() === (toCcy || '').toLowerCase()
 );
 
   return (
