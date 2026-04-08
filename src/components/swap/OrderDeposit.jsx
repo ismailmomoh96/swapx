@@ -45,6 +45,8 @@ export default function OrderDeposit({ order }) {
   const fromCcy = order?.from?.currency;
   const toCcy = order?.to?.currency;
   const toAmount = order?.to?.amount;
+
+  const fmt = (v) => v != null ? parseFloat(parseFloat(v).toFixed(4)).toString() : v;
   const orderId = order?.id;
   const token = order?.token;
   const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
@@ -62,7 +64,7 @@ export default function OrderDeposit({ order }) {
         </div>
         <h3 className="text-lg font-space font-bold text-foreground">Send Your Funds</h3>
         <p className="text-sm text-muted-foreground">
-          Send at least <span className="text-primary font-semibold">{depositAmount} {fromCcy}</span> to the address below
+          Send at least <span className="text-primary font-semibold">{fmt(depositAmount)} {fromCcy}</span> to the address below
         </p>
         <p className="text-xs text-muted-foreground/70 mt-1">Exact amount recommended for fastest processing.</p>
       </div>
@@ -73,7 +75,7 @@ export default function OrderDeposit({ order }) {
       {/* Deposit Address */}
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
-          <p className="text-xs text-muted-foreground font-medium">Deposit Address ({fromCcy})</p>
+          <p className="text-xs text-muted-foreground font-medium">Send {fromCcy} Address</p>
           <CountdownTimer expiresAt={expiresAt} />
         </div>
         <div className="flex items-center gap-2">
@@ -95,7 +97,7 @@ export default function OrderDeposit({ order }) {
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
-          <p className="text-xl font-space font-bold text-foreground">{depositAmount} <span className="text-primary">{fromCcy}</span></p>
+          <p className="text-xl font-space font-bold text-foreground">{fmt(depositAmount)} <span className="text-primary">{fromCcy}</span></p>
           <button
             onClick={() => copy(String(depositAmount), 'amt')}
             className="p-2 rounded-lg hover:bg-primary/10 transition-colors"
@@ -107,7 +109,7 @@ export default function OrderDeposit({ order }) {
             )}
           </button>
         </div>
-        <p className="text-xs text-muted-foreground mt-1">You will receive ≈{toAmount} {toCcy}</p>
+        <p className="text-xs text-muted-foreground mt-1">You will receive ≈{fmt(toAmount)} {toCcy}</p>
       </div>
 
       {/* Order ID */}
@@ -128,7 +130,7 @@ export default function OrderDeposit({ order }) {
       {/* Receiving Address */}
       {order?.to?.address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
-          <p className="text-xs text-muted-foreground mb-1.5">Receiving Address ({toCcy})</p>
+          <p className="text-xs text-muted-foreground mb-1.5">Receive {toCcy} Address</p>
           <div className="flex items-center gap-2">
             <p className="text-xs font-mono text-foreground break-all flex-1">{order.to.address}</p>
             <button onClick={() => copy(order.to.address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">

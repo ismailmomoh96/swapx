@@ -9,6 +9,8 @@ import RateInfo from './RateInfo';
 
 const RATE_REFRESH_INTERVAL = 12000;
 
+const fmt = (v) => v != null ? parseFloat(parseFloat(v).toFixed(4)).toString() : v;
+
 export default function SwapWidget({ onOrderCreated }) {
   const { user } = useAuth();
   const [coins, setCoins] = useState([]);
@@ -270,12 +272,12 @@ export default function SwapWidget({ onOrderCreated }) {
           {/* Summary */}
           <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
             <div className="text-center">
-              <p className="text-2xl font-space font-bold text-foreground">{fromAmount}</p>
+              <p className="text-2xl font-space font-bold text-foreground">{fmt(fromAmount)}</p>
               <p className="text-sm text-muted-foreground">{fromCcy}</p>
             </div>
             <ArrowRight className="w-5 h-5 text-primary" />
             <div className="text-center">
-              <p className="text-2xl font-space font-bold text-primary">{toAmount}</p>
+              <p className="text-2xl font-space font-bold text-primary">{fmt(toAmount)}</p>
               <p className="text-sm text-muted-foreground">{toCcy}</p>
             </div>
           </div>

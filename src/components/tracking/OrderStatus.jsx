@@ -67,6 +67,8 @@ function TxHash({ hash, network }) {
   );
 }
 
+const fmt = (v) => v != null ? parseFloat(parseFloat(v).toFixed(4)).toString() : v;
+
 export default function OrderStatus({ order }) {
   if (!order) return null;
 
@@ -176,18 +178,18 @@ export default function OrderStatus({ order }) {
       {order.deposit_address && !isError && (
         <div className="space-y-3">
           <QRToggle address={order.deposit_address} amount={order.from_amount} />
-          <CopyRow label="Deposit Address" value={order.deposit_address} />
+          <CopyRow label={`Send ${order.from_currency} Address`} value={order.deposit_address} />
           {order.recipient_address && (
-            <CopyRow label="Receiving Address" value={order.recipient_address} />
+            <CopyRow label={`Receive ${order.to_currency} Address`} value={order.recipient_address} />
           )}
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">Send at least</p>
-              <p className="text-sm font-space font-bold text-foreground">{order.from_amount} <span className="text-primary">{order.from_currency}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{fmt(order.from_amount)} <span className="text-primary">{order.from_currency}</span></p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">You will receive</p>
-              <p className="text-sm font-space font-bold text-foreground">{order.to_amount} <span className="text-primary">{order.to_currency}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{fmt(order.to_amount)} <span className="text-primary">{order.to_currency}</span></p>
             </div>
             <p className="text-[11px] text-yellow-500 pt-1">Exact amount recommended for fastest processing.</p>
           </div>
@@ -199,11 +201,11 @@ export default function OrderStatus({ order }) {
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Sending</p>
-            <p className="font-semibold text-foreground">{order.from_amount} {order.from_currency}</p>
+            <p className="font-semibold text-foreground">{fmt(order.from_amount)} {order.from_currency}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Receiving</p>
-            <p className="font-semibold text-primary">{order.to_amount} {order.to_currency}</p>
+            <p className="font-semibold text-primary">{fmt(order.to_amount)} {order.to_currency}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Rate Type</p>
