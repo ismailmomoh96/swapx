@@ -23,7 +23,10 @@ async function ffRequest(endpoint, params) {
 }
 
 // Fetch all currencies, then get live rates for a representative set of pairs
-Deno.serve(async (_req) => {
+Deno.serve(async (req) => {
+  // Parse body safely (GET requests or empty bodies won't have JSON)
+  let _body = {};
+  try { _body = await req.json(); } catch { /* no body */ }
   // 1. Get currency list
   const cciesData = await ffRequest('/ccies', {});
   const allCoins = cciesData?.data

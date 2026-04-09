@@ -15,6 +15,7 @@ import MyOrders from '@/pages/MyOrders';
 import TermsOfService from '@/pages/TermsOfService';
 import PrivacyPolicy from '@/pages/PrivacyPolicy';
 import AMLPolicy from '@/pages/AMLPolicy';
+import BestchangeXml from '@/pages/BestchangeXml';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -62,6 +63,7 @@ const AuthenticatedApp = () => {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/aml" element={<AMLPolicy />} />
+        <Route path="/bestchange.xml" element={<BestchangeXml />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>
