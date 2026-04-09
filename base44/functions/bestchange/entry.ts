@@ -22,6 +22,19 @@ async function ffRequest(endpoint, params) {
   return res.json();
 }
 
+// Network-specific stablecoin suffixes to keep as-is in BestChange labels
+const KEEP_NETWORK_SUFFIX = /^(USDT|USDC|BUSD|DAI|TUSD|USDP)(TRC20|ERC20|BEP20|TRC|ERC|BEP|SOL|AVAX|ARB|OP|TON|POL)$/i;
+
+// Convert FF code to BestChange label:
+// - USDTTRC20, USDTERC20, USDTBEP20 → keep as-is (network matters)
+// - everything else → strip network suffix, use base ticker
+function toBestChangeLabel(code) {
+  if (!code) return code;
+  if (KEEP_NETWORK_SUFFIX.test(code)) return code.toUpperCase();
+  // Strip known network suffixes from non-stablecoin codes
+  return code.replace(/(TRC20|ERC20|BEP20|TRC|ERC|BEP|BSC|SOL|POL|ARB|TON|AVAX|OP|NEAR|ALGO|ATOM|FTM|KLAY|ONE|CELO)$/i, '').toUpperCase();
+}
+
 // Fetch all currencies, then get live rates for a representative set of pairs
 Deno.serve(async (_req) => {
   // 1. Get currency list
@@ -93,7 +106,15 @@ Deno.serve(async (_req) => {
       const max = parseFloat(fromData.max) || 0;
       const reserve = parseFloat(toData.max) || 0;
 
-      items.push({ from, to, in: inAmount, out: outAmount, amount: reserve, min, max });
+      items.push({
+        from: toBestChangeLabel(from),
+        to: toBestChangeLabel(to),
+        in: inAmount,
+        out: outAmount,
+        amount: reserve,
+        min,
+        max,
+      });
     }
   }
 
