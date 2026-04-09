@@ -22,89 +22,8 @@ async function ffRequest(endpoint, params) {
   return res.json();
 }
 
-// Fetch all currencies, then get live rates for a representative set of pairs
-Deno.serve(async (req) => {
-  // Parse body safely (GET requests or empty bodies won't have JSON)
-  let _body = {};
-  try { _body = await req.json(); } catch { /* no body */ }
-  // 1. Get currency list
-  const cciesData = await ffRequest('/ccies', {});
-  const allCoins = cciesData?.data
-    ? (Array.isArray(cciesData.data) ? cciesData.data : Object.values(cciesData.data))
-    : [];
-
-  const FALLBACK = `\n  <item>\n    <from>BTC</from>\n    <to>USDT</to>\n    <in>1</in>\n    <out>60000</out>\n    <amount>1000000</amount>\n    <min>0.001</min>\n    <max>10</max>\n  </item>`;
-
-  if (allCoins.length === 0) {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>${FALLBACK}\n</rates>`;
-    return new Response(xml, {
-      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' },
-    });
-  }
-
-  const codes = allCoins.map(c => c.code).filter(Boolean);
-
-  // 2. Build pairs: each coin vs USDT (TRC20) and BTC as anchors
-  const anchors = ['BTC', 'USDTTRC20', 'ETH'];
-  const pairs = [];
-
-  for (const anchor of anchors) {
-    if (!codes.includes(anchor)) continue;
-    for (const code of codes) {
-      if (code === anchor) continue;
-      pairs.push({ from: anchor, to: code });
-      pairs.push({ from: code, to: anchor });
-    }
-  }
-
-  // Deduplicate
-  const seen = new Set();
-  const uniquePairs = pairs.filter(p => {
-    const key = `${p.from}|${p.to}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  // 3. Fetch rates in parallel (batch to avoid overload)
-  const BATCH = 20;
-  const items = [];
-
-  for (let i = 0; i < uniquePairs.length; i += BATCH) {
-    const batch = uniquePairs.slice(i, i + BATCH);
-    const results = await Promise.allSettled(
-      batch.map(({ from, to }) =>
-        ffRequest('/price', {
-          fromCcy: from,
-          toCcy: to,
-          amount: 1,
-          direction: 'from',
-          type: 'float',
-          refcode: 'd8a7z5wb',
-        }).then(d => ({ from, to, d }))
-      )
-    );
-
-    for (const result of results) {
-      if (result.status !== 'fulfilled') continue;
-      const { from, to, d } = result.value;
-      if (d?.code !== 0 || !d?.data) continue;
-
-      const { from: fromData, to: toData } = d.data;
-      if (!fromData || !toData) continue;
-
-      const inAmount = parseFloat(fromData.amount) || 1;
-      const outAmount = parseFloat(toData.amount) || 0;
-      const min = parseFloat(fromData.min) || 0;
-      const max = parseFloat(fromData.max) || 0;
-      const reserve = parseFloat(toData.max) || 0;
-
-      items.push({ from, to, in: inAmount, out: outAmount, amount: reserve, min, max });
-    }
-  }
-
-  // 4. Build XML
-  const xmlItems = items.map(item => `
+function toXmlItem(item) {
+  return `
   <item>
     <from>${item.from}</from>
     <to>${item.to}</to>
@@ -113,10 +32,79 @@ Deno.serve(async (req) => {
     <amount>${item.amount}</amount>
     <min>${item.min}</min>
     <max>${item.max}</max>
-  </item>`).join('');
+  </item>`;
+}
 
-  const xmlItems_final = items.length > 0 ? xmlItems : FALLBACK;
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>${xmlItems_final}\n</rates>`;
+const FALLBACK_ITEM = {
+  from: 'BTC', to: 'USDT',
+  in: 1, out: 60000,
+  amount: 1000000, min: 0.001, max: 10,
+};
+
+Deno.serve(async (req) => {
+  try { await req.json(); } catch { /* no body */ }
+
+  // Always start with fallback
+  const items = [FALLBACK_ITEM];
+
+  // Try to fetch ff.io pairs and append them
+  try {
+    const cciesData = await ffRequest('/ccies', {});
+    const allCoins = cciesData?.data
+      ? (Array.isArray(cciesData.data) ? cciesData.data : Object.values(cciesData.data))
+      : [];
+
+    if (allCoins.length > 0) {
+      const codes = allCoins.map(c => c.code).filter(Boolean);
+      const anchors = ['BTC', 'USDTTRC20', 'ETH'];
+      const pairs = [];
+      const seen = new Set();
+
+      for (const anchor of anchors) {
+        if (!codes.includes(anchor)) continue;
+        for (const code of codes) {
+          if (code === anchor) continue;
+          for (const [f, t] of [[anchor, code], [code, anchor]]) {
+            const key = `${f}|${t}`;
+            if (!seen.has(key)) { seen.add(key); pairs.push({ from: f, to: t }); }
+          }
+        }
+      }
+
+      const BATCH = 20;
+      for (let i = 0; i < pairs.length; i += BATCH) {
+        const batch = pairs.slice(i, i + BATCH);
+        const results = await Promise.allSettled(
+          batch.map(({ from, to }) =>
+            ffRequest('/price', {
+              fromCcy: from, toCcy: to,
+              amount: 1, direction: 'from', type: 'float', refcode: 'd8a7z5wb',
+            }).then(d => ({ from, to, d }))
+          )
+        );
+
+        for (const result of results) {
+          if (result.status !== 'fulfilled') continue;
+          const { from, to, d } = result.value;
+          if (d?.code !== 0 || !d?.data) continue;
+          const { from: fd, to: td } = d.data;
+          if (!fd || !td) continue;
+          items.push({
+            from, to,
+            in: parseFloat(fd.amount) || 1,
+            out: parseFloat(td.amount) || 0,
+            amount: parseFloat(td.max) || 0,
+            min: parseFloat(fd.min) || 0,
+            max: parseFloat(fd.max) || 0,
+          });
+        }
+      }
+    }
+  } catch {
+    // ff.io fetch failed — fallback only, that's fine
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>${items.map(toXmlItem).join('')}\n</rates>`;
 
   return new Response(xml, {
     headers: {
