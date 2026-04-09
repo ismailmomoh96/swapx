@@ -11,7 +11,7 @@ export default function CoinLogo({ code, logo, size = 'md' }) {
   const textSize = size === 'sm' ? 'text-[9px]' : 'text-xs';
   const initials = normalizeCcy(code)?.slice(0, 2)?.toUpperCase() || '?';
 
-  const normalized = normalizeCcy(code || '')?.toLowerCase();
+  const normalized = normalizeCcy(code)?.toLowerCase();
 
   // 1. Use passed logo URL first
   // 2. Fall back to jsdelivr cryptocurrency-icons CDN (confirmed working)
