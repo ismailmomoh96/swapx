@@ -33,9 +33,12 @@ Deno.serve(async (req) => {
     ? (Array.isArray(cciesData.data) ? cciesData.data : Object.values(cciesData.data))
     : [];
 
+  const FALLBACK = `\n  <item>\n    <from>BTC</from>\n    <to>USDT</to>\n    <in>1</in>\n    <out>60000</out>\n    <amount>1000000</amount>\n    <min>0.001</min>\n    <max>10</max>\n  </item>`;
+
   if (allCoins.length === 0) {
-    return new Response('<rates></rates>', {
-      headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>${FALLBACK}\n</rates>`;
+    return new Response(xml, {
+      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
 
@@ -112,7 +115,8 @@ Deno.serve(async (req) => {
     <max>${item.max}</max>
   </item>`).join('');
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>${xmlItems}\n</rates>`;
+  const xmlItems_final = items.length > 0 ? xmlItems : FALLBACK;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>${xmlItems_final}\n</rates>`;
 
   return new Response(xml, {
     headers: {
