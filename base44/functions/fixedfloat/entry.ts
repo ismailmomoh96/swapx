@@ -37,6 +37,12 @@ async function ffRequest(endpoint, params) {
     },
     body,
   });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    const text = await res.text();
+    console.error('[ERROR] FixedFloat non-JSON response:', res.status, text.slice(0, 200));
+    return { code: -1, msg: `FixedFloat API error (HTTP ${res.status}). Please try again later.` };
+  }
   return res.json();
 }
 
