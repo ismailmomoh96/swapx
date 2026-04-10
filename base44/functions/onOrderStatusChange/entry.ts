@@ -7,9 +7,10 @@ Deno.serve(async (req) => {
 
     const { data, old_data } = payload;
 
-    // Only proceed if status actually changed and there's an email
-    if (!data?.email) {
-      return Response.json({ skipped: true, reason: 'No email on order' });
+    // Resolve recipient: optional email field first, fallback to registered user email
+    const recipient = data?.email || data?.user_id || null;
+    if (!recipient) {
+      return Response.json({ skipped: true, reason: 'No email available' });
     }
 
     if (!old_data || data.status === old_data.status) {
@@ -20,7 +21,7 @@ Deno.serve(async (req) => {
     await base44.asServiceRole.functions.invoke('sendOrderStatusEmail', {
       order_id: data.order_id,
       token: data.token,
-      email: data.email,
+      email: recipient,
       status: data.status,
       from_currency: data.from_currency,
       to_currency: data.to_currency,
