@@ -9,6 +9,12 @@ import RateInfo from './RateInfo';
 
 const RATE_REFRESH_INTERVAL = 12000;
 
+// Map FF rate type → normalized label and back
+const RATE_OPTIONS = [
+  { value: 'float',  label: 'Floating', tag: 'Lower fee',   provider: 'fixedfloat' },
+  { value: 'fixed',  label: 'Fixed',    tag: 'Rate Locked', provider: 'changenow'  },
+];
+
 export default function SwapWidget({ onOrderCreated, coins = [] }) {
   const { user } = useAuth();
   const [fromCcy, setFromCcy] = useState('BTC');
@@ -16,6 +22,8 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
   const [fromAmount, setFromAmount] = useState('');
   const [toAmount, setToAmount] = useState('');
   const [rateType, setRateType] = useState('float');
+  const [fixedUnavailable, setFixedUnavailable] = useState(false);
+  const [rateId, setRateId] = useState(null);
   const [rate, setRate] = useState(null);
   const [limits, setLimits] = useState(null);
   const [rateLoading, setRateLoading] = useState(false);
@@ -30,11 +38,11 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
 
 
   const fetchLimits = useCallback(async (fc, tc) => {
-    if (!fc || !tc) return;
+    if (!fc || !tc || rateType === 'fixed') return;
     try {
       const res = await base44.functions.invoke('fixedfloat', {
         action: 'getRate',
-        params: { fromCcy: fc, toCcy: tc, amount: 1, type: rateType }
+        params: { fromCcy: fc, toCcy: tc, amount: 1, type: 'float' }
       });
       const d = res.data;
       if (d?.code === 0 && d?.data?.from) {
@@ -51,20 +59,43 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
     setRateLoading(true);
     setError('');
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'getRate',
-        params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: rateType }
-      });
-      const d = res.data;
-      if (d?.code === 0 && d?.data) {
-        setRate(d.data);
-        setLimits({ min: d.data.from.min, max: d.data.from.max, currency: fc });
-        setToAmount(String(d.data.to?.amount || ''));
-        setError('');
-      } else if (d?.msg) {
-        setError(d.msg);
-        setRate(null);
-        setToAmount('');
+      if (rateType === 'fixed') {
+        const res = await base44.functions.invoke('changenow', {
+          action: 'getRate',
+          params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt) }
+        });
+        const d = res.data;
+        if (d?.code === 0 && d?.data) {
+          setRate(d.data);
+          setRateId(d.data.rateId || null);
+          setToAmount(String(d.data.to?.amount || ''));
+          setFixedUnavailable(false);
+          setError('');
+        } else {
+          setFixedUnavailable(true);
+          setError(d?.msg || 'Fixed rate temporarily unavailable');
+          setRate(null);
+          setToAmount('');
+          // auto-switch to floating
+          setRateType('float');
+          lastFetchRef.current = null;
+        }
+      } else {
+        const res = await base44.functions.invoke('fixedfloat', {
+          action: 'getRate',
+          params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: 'float' }
+        });
+        const d = res.data;
+        if (d?.code === 0 && d?.data) {
+          setRate(d.data);
+          setLimits({ min: d.data.from.min, max: d.data.from.max, currency: fc });
+          setToAmount(String(d.data.to?.amount || ''));
+          setError('');
+        } else if (d?.msg) {
+          setError(d.msg);
+          setRate(null);
+          setToAmount('');
+        }
       }
     } catch {
       setError('Failed to fetch rate. Please try again.');
@@ -76,6 +107,7 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
   // Fetch limits on currency pair / rate type change
   useEffect(() => {
     setLimits(null);
+    setFixedUnavailable(false);
     fetchLimits(fromCcy, toCcy);
   }, [fromCcy, toCcy, rateType, fetchLimits]);
 
@@ -136,31 +168,47 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
     setCreating(true);
     setError('');
 
-    // Set a 10s timeout so the UI never hangs indefinitely
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'createOrder',
-        params: {
-          fromCcy,
-          toCcy,
-          amount: parseFloat(fromAmount),
-          type: rateType,
-          toAddress,
-          fromAmount,
-          toAmount,
-          userId: user?.email || null,
-          email: email.trim() || null,
-          userAgent: navigator.userAgent,
-          language: navigator.language,
-        }
-      });
+      let res;
+      if (rateType === 'fixed') {
+        res = await base44.functions.invoke('changenow', {
+          action: 'createOrder',
+          params: {
+            fromCcy,
+            toCcy,
+            amount: parseFloat(fromAmount),
+            toAddress,
+            rateId: rateId || null,
+            userId: user?.email || null,
+            email: email.trim() || null,
+            userAgent: navigator.userAgent,
+            language: navigator.language,
+          }
+        });
+      } else {
+        res = await base44.functions.invoke('fixedfloat', {
+          action: 'createOrder',
+          params: {
+            fromCcy,
+            toCcy,
+            amount: parseFloat(fromAmount),
+            type: 'float',
+            toAddress,
+            fromAmount,
+            toAmount,
+            userId: user?.email || null,
+            email: email.trim() || null,
+            userAgent: navigator.userAgent,
+            language: navigator.language,
+          }
+        });
+      }
       clearTimeout(timeout);
       const d = res.data;
       if (d?.code === 0 && d?.data) {
-        // Navigate immediately — don't wait for anything else
         onOrderCreated(d.data);
       } else {
         setError(d?.msg || 'Failed to create order');
@@ -177,26 +225,26 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
     <div className="w-full">
       {/* Rate Type Toggle */}
       <div className="flex gap-1 mb-5 bg-secondary/60 rounded-2xl p-1 border border-border">
-        {[
-          { type: 'float', label: 'Floating Rate', tag: 'Lower fee' },
-          { type: 'fixed', label: 'Fixed Rate', tag: 'Guaranteed' },
-        ].map(({ type, label, tag }) => (
+        {RATE_OPTIONS.map(({ value, label, tag }) => (
           <button
-            key={type}
-            onClick={() => { setRateType(type); setRate(null); setToAmount(''); lastFetchRef.current = null; }}
+            key={value}
+            onClick={() => { setRateType(value); setRate(null); setToAmount(''); lastFetchRef.current = null; setFixedUnavailable(false); }}
             className={`flex-1 flex flex-col items-center py-2.5 px-3 rounded-xl text-sm font-medium transition-all duration-200 ${
-              rateType === type
+              rateType === value
                 ? 'bg-card text-foreground shadow-sm border border-border'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             <span className="font-semibold text-sm">{label}</span>
-            <span className={`text-[10px] mt-0.5 font-medium ${rateType === type ? 'text-primary' : 'text-muted-foreground/60'}`}>
+            <span className={`text-[10px] mt-0.5 font-medium ${rateType === value ? 'text-primary' : 'text-muted-foreground/60'}`}>
               {tag}
             </span>
           </button>
         ))}
       </div>
+      {fixedUnavailable && (
+        <p className="text-xs text-yellow-400 text-center mb-3">Fixed rate unavailable for this pair — switched to Floating</p>
+      )}
 
       {step === 1 ? (
         <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>

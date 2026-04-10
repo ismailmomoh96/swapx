@@ -139,6 +139,7 @@ Deno.serve(async (req) => {
           city: geo.city || null,
           user_agent: userAgent || null,
           language: language || null,
+          provider: 'fixedfloat',
         };
         if (email) orderRecord.email = email;
         await base44.asServiceRole.entities.SwapOrder.create(orderRecord);

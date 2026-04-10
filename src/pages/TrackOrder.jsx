@@ -35,37 +35,42 @@ export default function TrackOrder() {
     setLoading(true);
     setError('');
 
-    // Look up token from local DB
-    let tok = null;
     const saved = await base44.entities.SwapOrder.filter({ order_id: id });
-    if (saved?.length > 0 && saved[0].token) {
-      tok = saved[0].token;
-    }
-
-    if (!tok) {
+    if (!saved?.length) {
       setError('Order not found. Make sure you entered the correct Order ID.');
       setLoading(false);
       return;
     }
 
+    const dbRecord = saved[0];
+    const provider = dbRecord.provider || 'fixedfloat';
+
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'getOrder',
-        params: { id, token: tok }
-      });
+      let res;
+      if (provider === 'changenow') {
+        res = await base44.functions.invoke('changenow', {
+          action: 'getOrder',
+          params: { id }
+        });
+      } else {
+        res = await base44.functions.invoke('fixedfloat', {
+          action: 'getOrder',
+          params: { id, token: dbRecord.token }
+        });
+      }
+
       const d = res.data;
       if (d?.code === 0 && d?.data) {
         const apiOrder = d.data;
-        const mappedStatus = STATUS_MAP[apiOrder.status] || apiOrder.status;
+        const mappedStatus = provider === 'changenow'
+          ? (apiOrder.status || 'PENDING')
+          : (STATUS_MAP[apiOrder.status] || apiOrder.status);
 
-        // Update local DB record
-        if (saved?.length > 0) {
-          await base44.entities.SwapOrder.update(saved[0].id, {
-            status: mappedStatus,
-            from_tx_hash: apiOrder.from?.txid || '',
-            to_tx_hash: apiOrder.to?.txid || '',
-          });
-        }
+        await base44.entities.SwapOrder.update(dbRecord.id, {
+          status: mappedStatus,
+          from_tx_hash: apiOrder.from?.txid || '',
+          to_tx_hash: apiOrder.to?.txid || '',
+        });
 
         setOrder({
           order_id: apiOrder.id,
@@ -73,12 +78,13 @@ export default function TrackOrder() {
           to_currency: apiOrder.to?.currency,
           from_amount: apiOrder.from?.amount,
           to_amount: apiOrder.to?.amount,
-          rate_type: apiOrder.type,
+          rate_type: apiOrder.type || dbRecord.rate_type,
+          provider,
           status: mappedStatus,
           from_tx_hash: apiOrder.from?.txid,
           to_tx_hash: apiOrder.to?.txid,
           deposit_address: apiOrder.from?.address,
-          recipient_address: saved?.[0]?.recipient_address || null,
+          recipient_address: dbRecord.recipient_address || null,
         });
         setLastUpdated(new Date());
       } else {
