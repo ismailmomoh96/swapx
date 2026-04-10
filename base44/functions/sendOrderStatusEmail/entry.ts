@@ -1,6 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const STATUS_MESSAGES = {
+  NEW: {
+    subject: '🎉 Order Created – SwapX',
+    headline: 'Your Swap Order is Created!',
+    body: 'Your order has been created successfully. Please send the exact amount shown to the deposit address to begin your swap.',
+  },
   PENDING: {
     subject: '⏳ Payment Received – SwapX Order Update',
     headline: 'Payment Received',
