@@ -81,14 +81,21 @@ Deno.serve(async (req) => {
   if (action === 'getRate') {
     const { fromCcy, toCcy, amount, type } = params;
     const cacheKey = `price:${fromCcy}:${toCcy}:${amount}:${type || 'float'}`;
-    const data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', {
+    const priceParams = {
       fromCcy,
       toCcy,
       amount: parseFloat(amount),
       direction: 'from',
       type: type || 'float',
       refcode: 'd8a7z5wb',
-    }));
+    };
+    let data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', priceParams));
+    // If cached response is a 403, invalidate and retry once
+    if (data?.code === -1 && String(data?.msg).includes('403')) {
+      cache.delete(cacheKey);
+      inFlight.delete(cacheKey);
+      data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', priceParams));
+    }
     return Response.json(data);
   }
 
