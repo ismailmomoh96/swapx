@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const payload = await req.json();
 
-    const { order_id, email, status, from_currency, to_currency, from_amount, to_amount, recipient_address, token } = payload;
+    const { order_id, email, status, from_currency, to_currency, from_amount, to_amount, recipient_address, deposit_address, token } = payload;
 
     if (!email || !status) {
       return Response.json({ skipped: true, reason: 'No email or status' });
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       return Response.json({ skipped: true, reason: `No template for status: ${status}` });
     }
 
-    const trackUrl = `https://${Deno.env.get('BASE44_APP_ID')}.base44.app/track?id=${order_id}&token=${token || ''}`;
+    const trackUrl = `https://swapx.pro/track?id=${order_id}&token=${token || ''}`;
 
     const emailBody = `
 <!DOCTYPE html>
@@ -98,6 +98,14 @@ Deno.serve(async (req) => {
                     <td style="font-size:13px;color:#8b949e;">Status</td>
                     <td style="font-size:13px;color:#e6edf3;text-align:right;">${status}</td>
                   </tr>
+                  ${deposit_address ? `<tr>
+                    <td style="font-size:13px;color:#8b949e;padding-top:8px;">Deposit Address</td>
+                    <td style="font-size:12px;color:#e6edf3;text-align:right;font-family:monospace;word-break:break-all;">${deposit_address}</td>
+                  </tr>` : ''}
+                  ${recipient_address ? `<tr>
+                    <td style="font-size:13px;color:#8b949e;padding-top:8px;">Receive Address</td>
+                    <td style="font-size:12px;color:#e6edf3;text-align:right;font-family:monospace;word-break:break-all;">${recipient_address}</td>
+                  </tr>` : ''}
                 </table>
               </td></tr>
             </table>

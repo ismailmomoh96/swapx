@@ -26,6 +26,7 @@ Deno.serve(async (req) => {
       to_currency: data.to_currency,
       from_amount: data.from_amount,
       to_amount: data.to_amount,
+      deposit_address: data.deposit_address,
       recipient_address: data.recipient_address,
     });
 
