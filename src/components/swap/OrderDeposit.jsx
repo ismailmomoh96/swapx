@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 
 function CoinIcon({ coin, code }) {
   const [imgErr, setImgErr] = useState(false);
-  const logo = coin?.logo || coin?.image;
+  const logo = coin?.logo || coin?.logoUrl || coin?.logo_url || coin?.image;
   if (logo && !imgErr) {
     return <img src={logo} alt={code} className="w-5 h-5 rounded-full flex-shrink-0" onError={() => setImgErr(true)} />;
   }
