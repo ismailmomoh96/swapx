@@ -37,7 +37,13 @@ async function ffRequest(endpoint, params) {
     },
     body,
   });
-  return res.json();
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    console.error(`ffRequest ${endpoint} returned non-JSON (${res.status}):`, text.slice(0, 200));
+    return { code: -1, msg: `FixedFloat API error (${res.status})` };
+  }
 }
 
 function getClientIP(req) {
