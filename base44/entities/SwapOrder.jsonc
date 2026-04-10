@@ -4,20 +4,11 @@
   "properties": {
     "order_id": {
       "type": "string",
-      "description": "Provider order ID"
+      "description": "FixedFloat order ID"
     },
     "token": {
       "type": "string",
-      "description": "FixedFloat order token for tracking (equals order_id for ChangeNOW)"
-    },
-    "provider": {
-      "type": "string",
-      "enum": [
-        "fixedfloat",
-        "changenow"
-      ],
-      "default": "fixedfloat",
-      "description": "Liquidity provider used for this order"
+      "description": "FixedFloat order token for tracking"
     },
     "user_id": {
       "type": "string",
@@ -77,22 +68,28 @@
       "format": "date-time"
     },
     "ip_address": {
-      "type": "string"
+      "type": "string",
+      "description": "Client IP address at time of order creation"
     },
     "country": {
-      "type": "string"
+      "type": "string",
+      "description": "Country resolved from IP geolocation"
     },
     "region": {
-      "type": "string"
+      "type": "string",
+      "description": "Region/state resolved from IP geolocation"
     },
     "city": {
-      "type": "string"
+      "type": "string",
+      "description": "City resolved from IP geolocation"
     },
     "user_agent": {
-      "type": "string"
+      "type": "string",
+      "description": "Client user-agent string at time of order creation"
     },
     "language": {
-      "type": "string"
+      "type": "string",
+      "description": "Client browser language at time of order creation"
     }
   },
   "required": [
