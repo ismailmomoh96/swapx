@@ -69,6 +69,7 @@ export default function TrackOrder() {
 
         setOrder({
           order_id: apiOrder.id,
+          token: tok,
           from_currency: apiOrder.from?.currency,
           to_currency: apiOrder.to?.currency,
           from_amount: apiOrder.from?.amount,
@@ -165,7 +166,7 @@ export default function TrackOrder() {
                 </button>
               </div>
             )}
-            <OrderStatus order={order} />
+            <OrderStatus order={order} onEmergencyResolved={() => fetchOrder(orderId)} />
           </div>
         )}
       </div>

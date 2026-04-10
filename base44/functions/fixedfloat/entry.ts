@@ -150,5 +150,13 @@ Deno.serve(async (req) => {
     return Response.json(data);
   }
 
+  if (action === 'emergency') {
+    const { id, token, choice, address } = params;
+    const emergencyParams = { id, token, choice: choice || 'CONTINUE' };
+    if (address) emergencyParams.address = address;
+    const data = await ffRequest('/emergency', emergencyParams);
+    return Response.json(data);
+  }
+
   return Response.json({ error: 'Unknown action' }, { status: 400 });
 });
