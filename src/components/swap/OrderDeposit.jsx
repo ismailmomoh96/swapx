@@ -96,7 +96,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
         <p className="text-sm text-muted-foreground">
           Send at least <span className="text-primary font-semibold">{depositAmount} {fromCcy}</span> to the address below
         </p>
-        <p className="text-xs text-muted-foreground/70 mt-1">Exact amount recommended for fastest processing.</p>
+        <p className="text-xs text-orange-400 mt-1">Exact amount recommended for fastest processing.</p>
       </div>
 
       {/* QR Code */}
