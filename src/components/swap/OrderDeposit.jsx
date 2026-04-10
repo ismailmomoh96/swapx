@@ -74,6 +74,7 @@ export default function OrderDeposit({ order, coins = [] }) {
     if (!currency || !coins?.length) return null;
     return coins.find(c => c.code?.toLowerCase() === currency.toLowerCase()) || null;
   };
+console.log("ORDER OBJECT:", order);
 console.log("Order from currency:", order?.from?.currency);
 console.log("Order to currency:", order?.to?.currency);
 console.log("First 3 coins:", coins?.slice(0, 3).map(c => c.code));
