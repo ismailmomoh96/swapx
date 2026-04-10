@@ -62,10 +62,10 @@ export default function OrderDeposit({ order, coins = [] }) {
   };
 
   const depositAddress = order?.from?.address;
-  const depositAmount = order?.from?.amount;
-  const fromCcy = order?.from?.currency;
-  const toCcy = order?.to?.currency;
-  const toAmount = order?.to?.amount;
+  const depositAmount = order?.from_amount
+const fromCcy = order?.from_currency;
+const toCcy = order?.to_currency;
+  const toAmount = order?.to_amount
   const orderId = order?.id;
   const token = order?.token;
   const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
