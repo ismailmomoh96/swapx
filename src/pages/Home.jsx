@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
 import { motion, AnimatePresence } from 'framer-motion';
 import SwapWidget from '@/components/swap/SwapWidget';
 import OrderDeposit from '@/components/swap/OrderDeposit';
@@ -8,7 +9,17 @@ import FAQSection from '@/components/home/FAQSection';
 
 export default function Home() {
   const [createdOrder, setCreatedOrder] = useState(null);
-  const [orderCoins, setOrderCoins] = useState([]);
+  const [coins, setCoins] = useState([]);
+
+  useEffect(() => {
+    base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
+      .then(res => {
+        const d = res.data;
+        if (d?.data) {
+          setCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
+        }
+      });
+  }, []);
 
   return (
     <div className="min-h-screen">
@@ -37,7 +48,7 @@ export default function Home() {
               <AnimatePresence mode="wait">
                 {createdOrder ? (
                   <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <OrderDeposit order={createdOrder} coins={orderCoins} />
+                    <OrderDeposit order={createdOrder} coins={coins} />
                     <button
                       onClick={() => setCreatedOrder(null)}
                       className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
@@ -47,7 +58,7 @@ export default function Home() {
                   </motion.div>
                 ) : (
                   <motion.div key="swap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <SwapWidget onOrderCreated={(order, coins) => { setCreatedOrder(order); setOrderCoins(coins); }} />
+                    <SwapWidget coins={coins} onOrderCreated={(order) => { setCreatedOrder(order); }} />
                   </motion.div>
                 )}
               </AnimatePresence>

@@ -9,9 +9,8 @@ import RateInfo from './RateInfo';
 
 const RATE_REFRESH_INTERVAL = 12000;
 
-export default function SwapWidget({ onOrderCreated }) {
+export default function SwapWidget({ onOrderCreated, coins = [] }) {
   const { user } = useAuth();
-  const [coins, setCoins] = useState([]);
   const [fromCcy, setFromCcy] = useState('BTC');
   const [toCcy, setToCcy] = useState('ETH');
   const [fromAmount, setFromAmount] = useState('');
@@ -28,21 +27,7 @@ export default function SwapWidget({ onOrderCreated }) {
   const refreshTimer = useRef(null);
   const lastFetchRef = useRef(null);
 
-  // Load currencies
- useEffect(() => {
-  base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
-    .then(res => {
-      const data = res.data;
 
-      if (data?.data) {
-        const mapped = Array.isArray(data.data)
-          ? data.data
-          : Object.values(data.data);
-
-        setCoins(mapped);
-      }
-    });
-}, []);
 
   const fetchLimits = useCallback(async (fc, tc) => {
     if (!fc || !tc) return;
@@ -176,7 +161,7 @@ export default function SwapWidget({ onOrderCreated }) {
       const d = res.data;
       if (d?.code === 0 && d?.data) {
         // Navigate immediately — don't wait for anything else
-        onOrderCreated(d.data, coins);
+        onOrderCreated(d.data);
       } else {
         setError(d?.msg || 'Failed to create order');
         setCreating(false);

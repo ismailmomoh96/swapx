@@ -3,7 +3,19 @@ import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import CoinLabel from './CoinLabel';
+
+function CoinIcon({ coin, code }) {
+  const [imgErr, setImgErr] = useState(false);
+  const logo = coin?.logo || coin?.image;
+  if (logo && !imgErr) {
+    return <img src={logo} alt={code} className="w-5 h-5 rounded-full flex-shrink-0" onError={() => setImgErr(true)} />;
+  }
+  return (
+    <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-bold text-primary flex-shrink-0">
+      {code?.slice(0, 1)}
+    </div>
+  );
+}
 
 function QRCodeDisplay({ value, size = 140 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -94,7 +106,7 @@ export default function OrderDeposit({ order, coins = [] }) {
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
-            <CoinLabel code={fromCcy} name={fromName} size="sm" />
+            <CoinIcon coin={fromCoin} code={fromCcy} />
             <p className="text-xs text-muted-foreground font-medium">Send Address</p>
           </div>
           <CountdownTimer expiresAt={expiresAt} />
@@ -119,7 +131,7 @@ export default function OrderDeposit({ order, coins = [] }) {
         <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CoinLabel code={fromCcy} name={fromName} />
+            <CoinIcon coin={fromCoin} code={fromCcy} />
             <p className="text-xl font-space font-bold text-foreground">
               {depositAmount} <span className="text-primary">{fromCcy}</span>
             </p>
@@ -136,7 +148,7 @@ export default function OrderDeposit({ order, coins = [] }) {
           </button>
         </div>
         <div className="flex items-center gap-2 mt-2">
-          <CoinLabel code={toCcy} name={toName} size="sm" />
+          <CoinIcon coin={toCoin} code={toCcy} />
           <p className="text-xs text-muted-foreground">You will receive ≈{toAmount} {toCcy}</p>
         </div>
       </div>
@@ -158,7 +170,7 @@ export default function OrderDeposit({ order, coins = [] }) {
       {order?.to?.address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <CoinLabel code={toCcy} name={toName} size="sm" />
+            <CoinIcon coin={toCoin} code={toCcy} />
             <p className="text-xs text-muted-foreground">Receive Address</p>
           </div>
           <div className="flex items-center gap-2">
