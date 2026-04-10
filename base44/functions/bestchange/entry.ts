@@ -4,6 +4,22 @@ const API_KEY = Deno.env.get('FIXEDFLOAT_API_KEY');
 const API_SECRET = Deno.env.get('FIXEDFLOAT_API_SECRET');
 const BASE_URL = 'https://ff.io/api/v2';
 
+// In-memory cache (persists across requests within same warm isolate)
+const cache = new Map();
+const inFlight = new Map();
+
+function cachedFetch(key, ttlMs, fetchFn) {
+  const now = Date.now();
+  const hit = cache.get(key);
+  if (hit && hit.expires > now) return Promise.resolve(hit.data);
+  if (inFlight.has(key)) return inFlight.get(key);
+  const p = fetchFn()
+    .then(data => { cache.set(key, { data, expires: now + ttlMs }); inFlight.delete(key); return data; })
+    .catch(err => { inFlight.delete(key); throw err; });
+  inFlight.set(key, p);
+  return p;
+}
+
 function sign(body) {
   return createHmac('sha256', API_SECRET).update(body).digest('hex');
 }
@@ -24,14 +40,15 @@ async function ffRequest(endpoint, params) {
 
 async function getRateForPair(fromCcy, toCcy) {
   try {
-    const data = await ffRequest('/price', {
+    const cacheKey = `price:${fromCcy}:${toCcy}`;
+    const data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', {
       fromCcy,
       toCcy,
       amount: 1,
       direction: 'from',
       type: 'float',
       refcode: 'd8a7z5wb',
-    });
+    }));
     if (data?.code !== 0 || !data?.data) return null;
     return data.data;
   } catch {
@@ -41,7 +58,7 @@ async function getRateForPair(fromCcy, toCcy) {
 
 Deno.serve(async () => {
   try {
-    const ccyRes = await ffRequest('/ccies', {});
+    const ccyRes = await cachedFetch('ccies', 5 * 60 * 1000, () => ffRequest('/ccies', {}));
 
     if (!ccyRes?.data) {
       return new Response(`FixedFloat error: ${ccyRes?.msg || 'no data'}`, { status: 502 });
