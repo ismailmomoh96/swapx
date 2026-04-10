@@ -1,5 +1,4 @@
-import { CheckCircle2, Clock, Loader2, AlertTriangle, ExternalLink, Copy, CheckCheck } from 'lucide-react';
-import EmergencyPanel from './EmergencyPanel';
+import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, Copy, CheckCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
@@ -76,7 +75,7 @@ function TxHash({ hash, network }) {
   );
 }
 
-export default function OrderStatus({ order, onEmergencyResolved }) {
+export default function OrderStatus({ order }) {
   if (!order) return null;
 
   const status = order.status;
@@ -97,7 +96,7 @@ export default function OrderStatus({ order, onEmergencyResolved }) {
       : 'In Progress...',
     desc: isComplete ? 'Your swap has been successfully completed.'
       : isExpired ? 'This order has expired. Please create a new swap.'
-      : isEmergency ? 'A deposit issue was detected. Choose how to proceed below.'
+      : isEmergency ? 'There is an issue with this order. Please contact support.'
       : isAwaiting ? "We're waiting for your transaction to be sent."
       : isProcessing ? 'Your swap is currently being processed.'
       : 'Auto-refreshing every 15 seconds',
@@ -126,8 +125,12 @@ export default function OrderStatus({ order, onEmergencyResolved }) {
         <div className="flex items-center gap-3">
           {statusConfig.icon}
           <div>
-            <p className="font-space font-bold text-lg text-foreground">{statusConfig.title}</p>
-            <p className="text-sm text-muted-foreground">{statusConfig.desc}</p>
+            <p className="font-space font-bold text-lg text-foreground">
+              {statusConfig.title}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {statusConfig.desc}
+            </p>
           </div>
         </div>
       </div>
@@ -140,7 +143,7 @@ export default function OrderStatus({ order, onEmergencyResolved }) {
             const active = i === currentStep;
             return (
               <div key={step.key} className={`flex items-center gap-4 p-3 rounded-xl transition-colors ${active ? 'bg-primary/10' : ''}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${done || active ? 'bg-primary/20' : 'bg-secondary'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${done ? 'bg-primary/20' : active ? 'bg-primary/20' : 'bg-secondary'}`}>
                   {done ? (
                     <CheckCircle2 className="w-4 h-4 text-primary" />
                   ) : active ? (
@@ -175,11 +178,6 @@ export default function OrderStatus({ order, onEmergencyResolved }) {
             </div>
           )}
         </div>
-      )}
-
-      {/* Emergency Panel */}
-      {isEmergency && (
-        <EmergencyPanel order={order} onResolved={onEmergencyResolved} />
       )}
 
       {/* Deposit Details — show while awaiting or processing */}

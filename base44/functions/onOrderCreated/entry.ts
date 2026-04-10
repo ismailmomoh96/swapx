@@ -7,15 +7,14 @@ Deno.serve(async (req) => {
 
     const { data } = payload;
 
-    const recipient = data?.email || data?.user_id || null;
-    if (!recipient) {
-      return Response.json({ skipped: true, reason: 'No email available' });
+    if (!data?.email) {
+      return Response.json({ skipped: true, reason: 'No email on order' });
     }
 
     await base44.asServiceRole.functions.invoke('sendOrderStatusEmail', {
       order_id: data.order_id,
       token: data.token,
-      email: recipient,
+      email: data.email,
       status: 'NEW',
       from_currency: data.from_currency,
       to_currency: data.to_currency,

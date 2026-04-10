@@ -37,13 +37,7 @@ async function ffRequest(endpoint, params) {
     },
     body,
   });
-  const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    console.error(`ffRequest ${endpoint} returned non-JSON (${res.status}):`, text.slice(0, 200));
-    return { code: -1, msg: `FixedFloat API error (${res.status})` };
-  }
+  return res.json();
 }
 
 function getClientIP(req) {
@@ -81,21 +75,14 @@ Deno.serve(async (req) => {
   if (action === 'getRate') {
     const { fromCcy, toCcy, amount, type } = params;
     const cacheKey = `price:${fromCcy}:${toCcy}:${amount}:${type || 'float'}`;
-    const priceParams = {
+    const data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', {
       fromCcy,
       toCcy,
       amount: parseFloat(amount),
       direction: 'from',
       type: type || 'float',
       refcode: 'd8a7z5wb',
-    };
-    let data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', priceParams));
-    // If cached response is a 403, invalidate and retry once
-    if (data?.code === -1 && String(data?.msg).includes('403')) {
-      cache.delete(cacheKey);
-      inFlight.delete(cacheKey);
-      data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', priceParams));
-    }
+    }));
     return Response.json(data);
   }
 
@@ -160,14 +147,6 @@ Deno.serve(async (req) => {
   if (action === 'getOrder') {
     const { id, token } = params;
     const data = await ffRequest('/order', { id, token });
-    return Response.json(data);
-  }
-
-  if (action === 'emergency') {
-    const { id, token, choice, address } = params;
-    const emergencyParams = { id, token, choice: choice || 'CONTINUE' };
-    if (address) emergencyParams.address = address;
-    const data = await ffRequest('/emergency', emergencyParams);
     return Response.json(data);
   }
 
