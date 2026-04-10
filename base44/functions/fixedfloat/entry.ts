@@ -79,14 +79,15 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'getRate') {
-    const { fromCcy, toCcy, amount, type } = params;
-    const cacheKey = `price:${fromCcy}:${toCcy}:${amount}:${type || 'float'}`;
+    const { fromCcy, toCcy, amount } = params;
+    // FixedFloat is ONLY used for floating rates
+    const cacheKey = `price:${fromCcy}:${toCcy}:${amount}:float`;
     const data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', {
       fromCcy,
       toCcy,
       amount: parseFloat(amount),
       direction: 'from',
-      type: type || 'float',
+      type: 'float',
       refcode: 'd8a7z5wb',
     }));
     return Response.json(data);
@@ -98,15 +99,15 @@ Deno.serve(async (req) => {
 
     const ip_address = getClientIP(req);
 
-    const rateType = type || 'float';
-    const afftax = rateType === 'fixed' ? 1.0 : 0.5;
+    // FixedFloat is ONLY used for floating rates
+    const afftax = 0.5;
 
     const orderParams = {
       fromCcy,
       toCcy,
       amount: parseFloat(amount),
       direction: 'from',
-      type: rateType,
+      type: 'float',
       toAddress,
       refcode: 'd8a7z5wb',
       afftax,
