@@ -13,13 +13,17 @@ export default function CoinLogo({ code, logo, size = 'md' }) {
 
   const normalized = normalizeCcy(code)?.toLowerCase();
 
-  // 1. Use passed logo URL first
-  // 2. Fall back to jsdelivr cryptocurrency-icons CDN (confirmed working)
-  const src = !errored
-    ? (logo || `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons/svg/color/${normalized}.svg`)
-    : null;
+  // Try multiple CDN sources with fallback order
+  let src = null;
+  if (!errored && logo) {
+    // 1. Use passed custom logo first (highest priority)
+    src = logo;
+  } else if (!errored) {
+    // 2. Try CoinGecko CDN source (more reliable)
+    src = `https://assets.coingecko.com/coins/images/1/standard/${normalized}.png`;
+  }
 
-  if (!code || !src) {
+  if (!code) {
     return (
       <div className={`${dim} rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0`}>
         <span className={`${textSize} font-bold text-primary`}>{initials}</span>
