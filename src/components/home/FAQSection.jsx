@@ -17,8 +17,8 @@ const faqs = [
   },
   {
     q: 'How long does a swap take?',
-    a: 'Most swaps complete within 5–30 minutes, depending on blockchain confirmations, network congestion, and liquidity provider processing time. Some networks may take longer.',
-  },
+    a: 'Most swaps complete within 3-10 minutes, depending on blockchain confirmations, network congestion, and liquidity provider processing time. Some networks may take longer.',
+    },
   {
     q: 'Do I need an account or KYC?',
     a: 'No. SwapX is non-custodial and does not require registration. You only provide the destination wallet address. KYC may be required in rare cases if a transaction is flagged by liquidity providers.',
