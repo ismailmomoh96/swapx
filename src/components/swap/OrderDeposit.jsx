@@ -150,7 +150,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
         </div>
         <div className="flex items-center gap-2 mt-2">
           <CoinIcon coin={toCoin} code={toCcy} />
-          <p className="text-xs text-muted-foreground">You will receive ≈{formatAmount(toAmount)} {toCcy}</p>
+          <p className="text-xs text-yellow-400">You will receive ≈{formatAmount(toAmount)} {toCcy}</p>
         </div>
       </div>
 
