@@ -5,35 +5,35 @@ import { motion, AnimatePresence } from 'framer-motion';
 const faqs = [
   {
     q: 'How does SwapX work?',
-    a: 'SwapX connects your swap request to the best available liquidity providers. You specify what you want to send and receive, we give you a deposit address, and once your funds arrive, the swap executes automatically — no middlemen, no accounts.',
+    a: 'SwapX lets you instantly exchange one cryptocurrency for another. Select the coins, enter your payout address, and send your deposit. Once your transaction is confirmed, SwapX processes the swap and sends the converted funds directly to your destination wallet.',
   },
   {
     q: 'Is there a minimum or maximum swap amount?',
-    a: 'Yes, each currency pair has dynamic minimums and maximums that depend on current market conditions. These limits are shown in real-time on the swap form before you proceed.',
+    a: 'Yes. Each swap has a minimum amount based on network fees, liquidity, and processing costs. Sending below the minimum may cause the swap to fail. Maximum amounts depend on available liquidity and may vary by pair.',
   },
   {
     q: "What's the difference between Floating and Fixed rate?",
-    a: 'A Floating rate means the final amount may change slightly with market conditions between when you initiate the swap and when it executes. A Fixed rate locks in the amount you see — you\'re guaranteed to receive exactly what\'s shown, regardless of market movement.',
+    a: 'Floating rate means the final amount may change slightly based on market price movements during the swap.\n\nFixed rate is locked when you create the order. As long as you send the requested amount within the time window, the swap is executed at that rate.',
   },
   {
     q: 'How long does a swap take?',
-    a: 'Most swaps complete within 3–10 minutes, depending on network congestion and confirmation times for the currencies involved. High-throughput chains like SOL or BNB tend to be faster than BTC or ETH.',
+    a: 'Most swaps complete within 5–30 minutes, depending on blockchain confirmations, network congestion, and liquidity provider processing time. Some networks may take longer.',
   },
   {
     q: 'Do I need an account or KYC?',
-    a: 'Absolutely not. SwapX requires zero registration, no email, no identity verification. Just enter your wallet address, send the funds, and receive your swap.',
+    a: 'No. SwapX is non-custodial and does not require registration. You only provide the destination wallet address. KYC may be required in rare cases if a transaction is flagged by liquidity providers.',
   },
   {
     q: 'Is my transaction private?',
-    a: 'SwapX does not store personal data or associate swaps with identities. Transactions are logged only by order ID for tracking purposes. We do not share or sell any information.',
+    a: 'SwapX does not require personal information. Only wallet addresses are used to process swaps. Transactions are still publicly visible on their respective blockchains.',
   },
   {
     q: 'What if I send the wrong amount?',
-    a: 'If you send too little, the order may fail or be returned. If you send too much, some services will return the excess. We strongly recommend using a refund address when creating your order.',
+    a: 'If you send a different amount than expected, the swap will be recalculated based on the received amount. This may change the final payout.',
   },
   {
     q: 'What happens if a swap fails?',
-    a: "In the rare event of a failed swap, your funds will be returned to the refund address you provided. This is why providing a refund address is strongly encouraged. If you didn't provide one, contact support with your order ID.",
+    a: 'If a swap cannot be completed, SwapX will attempt to return funds to the originating transaction address when possible. In some cases, the transaction may require manual processing.',
   },
 ];
 
