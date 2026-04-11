@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowUpDown, ArrowRight, Loader2, RefreshCw } from 'lucide-react';
+import { formatAmount } from '@/utils/format';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
@@ -264,12 +265,12 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
           {/* Summary */}
           <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
             <div className="text-center">
-              <p className="text-2xl font-space font-bold text-foreground">{fromAmount}</p>
+              <p className="text-2xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
               <p className="text-sm text-muted-foreground">{fromCcy}</p>
             </div>
             <ArrowRight className="w-5 h-5 text-primary" />
             <div className="text-center">
-              <p className="text-2xl font-space font-bold text-primary">{toAmount}</p>
+              <p className="text-2xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
               <p className="text-sm text-muted-foreground">{toCcy}</p>
             </div>
           </div>

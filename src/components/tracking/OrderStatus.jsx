@@ -1,4 +1,5 @@
 import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, Copy, CheckCheck } from 'lucide-react';
+import { formatAmount } from '@/utils/format';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
@@ -191,11 +192,11 @@ export default function OrderStatus({ order }) {
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">Send at least</p>
-              <p className="text-sm font-space font-bold text-foreground">{order.from_amount} <span className="text-primary">{order.from_currency}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{formatAmount(order.from_amount)} <span className="text-primary">{order.from_currency}</span></p>
             </div>
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">You will receive</p>
-              <p className="text-sm font-space font-bold text-foreground">{order.to_amount} <span className="text-primary">{order.to_currency}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{formatAmount(order.to_amount)} <span className="text-primary">{order.to_currency}</span></p>
             </div>
             <p className="text-[11px] text-orange-400 pt-1">Exact amount recommended for fastest processing.</p>
           </div>
@@ -207,11 +208,11 @@ export default function OrderStatus({ order }) {
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Sending</p>
-            <p className="font-semibold text-foreground">{order.from_amount} {order.from_currency}</p>
+            <p className="font-semibold text-foreground">{formatAmount(order.from_amount)} {order.from_currency}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Receiving</p>
-            <p className="font-semibold text-primary">{order.to_amount} {order.to_currency}</p>
+            <p className="font-semibold text-primary">{formatAmount(order.to_amount)} {order.to_currency}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Rate Type</p>

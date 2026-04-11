@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAmount } from '@/utils/format';
 import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
@@ -94,7 +95,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
         </div>
         <h3 className="text-lg font-space font-bold text-foreground">Send Your Funds</h3>
         <p className="text-sm text-muted-foreground">
-          Send at least <span className="text-primary font-semibold">{depositAmount} {fromCcy}</span> to the address below
+          Send at least <span className="text-primary font-semibold">{formatAmount(depositAmount)} {fromCcy}</span> to the address below
         </p>
         <p className="text-xs text-orange-400 mt-1">Exact amount recommended for fastest processing.</p>
       </div>
@@ -133,7 +134,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
           <div className="flex items-center gap-2">
             <CoinIcon coin={fromCoin} code={fromCcy} />
             <p className="text-xl font-space font-bold text-foreground">
-              {depositAmount} <span className="text-primary">{fromCcy}</span>
+              {formatAmount(depositAmount)} <span className="text-primary">{fromCcy}</span>
             </p>
           </div>
           <button
@@ -149,7 +150,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
         </div>
         <div className="flex items-center gap-2 mt-2">
           <CoinIcon coin={toCoin} code={toCcy} />
-          <p className="text-xs text-muted-foreground">You will receive ≈{toAmount} {toCcy}</p>
+          <p className="text-xs text-muted-foreground">You will receive ≈{formatAmount(toAmount)} {toCcy}</p>
         </div>
       </div>
 

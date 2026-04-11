@@ -1,4 +1,5 @@
 import { Shield, Zap, TrendingUp, RefreshCw, Star } from 'lucide-react';
+import { formatAmount } from '@/utils/format';
 import { motion } from 'framer-motion';
 
 const TRUST_BADGES = [
@@ -6,17 +7,6 @@ const TRUST_BADGES = [
   { icon: Shield, label: 'Secure' },
   { icon: Zap, label: 'Fast Execution' },
 ];
-
-function formatAmount(amount, precision = 8) {
-  if (!amount) return null;
-  const num = parseFloat(amount);
-  if (isNaN(num)) return null;
-  // Remove trailing zeros but keep meaningful decimals
-  return num.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: precision,
-  });
-}
 
 function getFloatRange(amount) {
   const num = parseFloat(amount);
@@ -29,7 +19,7 @@ function getFloatRange(amount) {
 
 export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
   const toAmount = rate?.to?.amount;
-  const toAmountFormatted = formatAmount(toAmount, rate?.to?.precision || 8);
+  const toAmountFormatted = formatAmount(toAmount);
   const floatRange = rateType === 'float' && toAmount ? getFloatRange(toAmount) : null;
 
   return (
@@ -65,9 +55,9 @@ export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
                 <p className="text-xs text-muted-foreground">Estimated range</p>
                 <div className="flex items-baseline gap-1.5 flex-wrap">
                   <span className="text-xs" style={{ color: '#F59E0B' }}>
-                    {formatAmount(floatRange.low, rate?.to?.precision || 6)}
+                    {formatAmount(floatRange.low)}
                     <span className="mx-1.5">–</span>
-                    {formatAmount(floatRange.high, rate?.to?.precision || 6)}
+                    {formatAmount(floatRange.high)}
                   </span>
                   <span className="text-xs" style={{ color: '#F59E0B' }}>{toCcy}</span>
                 </div>
