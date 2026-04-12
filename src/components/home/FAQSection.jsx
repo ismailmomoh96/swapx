@@ -32,6 +32,10 @@ const faqs = [
     a: 'If you send a different amount than expected, the swap will be recalculated based on the received amount. This may change the final payout.',
   },
   {
+    q: 'Do you support all countries?',
+    a: 'SwapX is available in most regions worldwide. However, due to liquidity provider restrictions and regulatory requirements, the service is not available in certain jurisdictions.\n\nThis currently includes:\n• United States\n• Sanctioned or restricted countries\n\nIf you are located in a restricted region, the swap interface will be disabled. You can still access the website, track existing orders, and contact support.\n\nWe continuously review availability and may expand supported regions in the future.',
+  },
+  {
     q: 'What happens if a swap fails?',
     a: 'If a swap cannot be completed, SwapX will attempt to return funds to the originating transaction address when possible. In some cases, the transaction may require manual processing.',
   },
