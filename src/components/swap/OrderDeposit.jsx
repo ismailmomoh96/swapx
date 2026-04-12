@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
 import { formatAmount } from '@/utils/format';
 import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -53,8 +55,43 @@ function CountdownTimer({ expiresAt }) {
   );
 }
 
+const ACTIVE_STATUSES = new Set(['NEW', 'PENDING']);
+const REDIRECT_STATUSES = new Set(['EXCHANGE', 'WITHDRAW', 'DONE']);
+
 export default function OrderDeposit({ order, coins = [] }) {
   const [copied, setCopied] = useState('');
+  const navigate = useNavigate();
+  const pollRef = useRef(null);
+
+  useEffect(() => {
+    const orderId = order?.id;
+    const token = order?.token;
+    if (!orderId || !token) return;
+
+    // If already in a redirect-worthy status, navigate immediately
+    if (REDIRECT_STATUSES.has(order?.status)) {
+      navigate(`/track?id=${orderId}&token=${token}`);
+      return;
+    }
+
+    // Poll every 10s while in NEW/PENDING
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await base44.functions.invoke('fixedfloat', {
+          action: 'getOrder',
+          params: { id: orderId, token }
+        });
+        const status = res?.data?.data?.status;
+        if (status && REDIRECT_STATUSES.has(status)) {
+          clearInterval(pollRef.current);
+          navigate(`/track?id=${orderId}&token=${token}`);
+        }
+      } catch {}
+    }, 10000);
+
+    return () => clearInterval(pollRef.current);
+  }, [order?.id, order?.token]);
+
 
   const copy = (text, key) => {
     navigator.clipboard.writeText(text);

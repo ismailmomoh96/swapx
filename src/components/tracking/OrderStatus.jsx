@@ -140,8 +140,8 @@ export default function OrderStatus({ order }) {
       {!isError && (
         <div className="space-y-1">
           {STEPS.map((step, i) => {
-            const done = i < currentStep;
-            const active = i === currentStep;
+            const done = isComplete || i < currentStep;
+            const active = !isComplete && i === currentStep;
             return (
               <div key={step.key} className={`flex items-center gap-4 p-3 rounded-xl transition-colors ${active ? 'bg-primary/10' : ''}`}>
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${done ? 'bg-primary/20' : active ? 'bg-primary/20' : 'bg-secondary'}`}>
