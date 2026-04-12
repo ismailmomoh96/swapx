@@ -132,6 +132,20 @@ export default function Home() {
           <span className="text-border text-xs hidden sm:inline">·</span>
           <a href="mailto:support@swapx.pro" className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap w-full sm:w-auto text-center">support@swapx.pro</a>
         </div>
+        <div className="pt-4 border-t border-border mt-2">
+          <p className="text-xs text-muted-foreground mb-3">Monitoring partners</p>
+          <div className="flex items-center justify-center gap-4 flex-wrap">
+            <a
+              href="https://kursoff.biz/exchangers/swapx"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border hover:border-primary/40 hover:bg-secondary/50 transition-all"
+            >
+              <img src="https://kursoff.biz/public/uploads/images/logo_part_kursoff.png" alt="KursOff" className="h-5 w-auto" />
+              <span className="text-xs text-muted-foreground hover:text-foreground transition-colors">KursOff</span>
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   );
