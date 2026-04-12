@@ -7,13 +7,13 @@ import { Link } from 'react-router-dom';
 
 function CoinIcon({ coin, code }) {
   const [imgErr, setImgErr] = useState(false);
-  const logo = coin?.logo || coin?.logoUrl || coin?.logo_url || coin?.image;
+  const logo = coin?.logo;
   if (logo && !imgErr) {
     return <img src={logo} alt={code} className="w-5 h-5 rounded-full flex-shrink-0" onError={() => setImgErr(true)} />;
   }
   return (
     <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-bold text-primary flex-shrink-0">
-      {code?.slice(0, 1)}
+      {code?.slice(0, 2)}
     </div>
   );
 }
@@ -62,22 +62,17 @@ export default function OrderDeposit({ order, coins = [] }) {
     setTimeout(() => setCopied(''), 2000);
   };
 
-const depositAddress = order?.from?.address;
-const depositAmount = order?.from?.amount;
-const fromCcy = order?.from?.currency;
-const toCcy = order?.to?.currency;
-const toAmount = order?.to?.amount;
+const depositAddress = order?.deposit_address;
+const depositAmount = order?.from_amount;
+const fromCcy = order?.from_currency;
+const toCcy = order?.to_currency;
+const toAmount = order?.to_amount;
 const orderId = order?.id;
 const token = order?.token;
 const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
-  const findCoin = (currency) => {
-    if (!currency || !coins?.length) return null;
-    return coins.find(c => c.code?.toLowerCase() === currency.toLowerCase()) || null;
-  };
-
-  const fromCoin = findCoin(fromCcy);
-  const toCoin = findCoin(toCcy);
+  const fromCoin = coins?.find(c => c.code === order?.from_currency) || null;
+  const toCoin = coins?.find(c => c.code === order?.to_currency) || null;
 
   const fromName = fromCoin?.name || fromCcy;
   const toName = toCoin?.name || toCcy;
@@ -168,15 +163,15 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
       )}
 
       {/* Receiving Address */}
-      {order?.to?.address && (
+      {order?.recipient_address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
           <div className="flex items-center gap-1.5 mb-1.5">
             <CoinIcon coin={toCoin} code={toCcy} />
             <p className="text-xs text-muted-foreground">Receive Address</p>
           </div>
           <div className="flex items-center gap-2">
-            <p className="text-xs font-mono text-foreground break-all flex-1">{order.to.address}</p>
-            <button onClick={() => copy(order.to.address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+            <p className="text-xs font-mono text-foreground break-all flex-1">{order.recipient_address}</p>
+            <button onClick={() => copy(order.recipient_address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
               {copied === 'recv' ? <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
             </button>
           </div>
