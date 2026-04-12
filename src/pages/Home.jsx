@@ -7,9 +7,29 @@ import HeroSection from '@/components/home/HeroSection';
 import TrustBadges from '@/components/home/TrustBadges';
 import FAQSection from '@/components/home/FAQSection';
 
+const BLOCKED_COUNTRIES = new Set(['US', 'KP', 'IR', 'SY', 'CU']);
+const BLOCKED_REGIONS = ['crimea'];
+
 export default function Home() {
   const [createdOrder, setCreatedOrder] = useState(null);
   const [coins, setCoins] = useState([]);
+  const [isRestricted, setIsRestricted] = useState(false);
+
+  useEffect(() => {
+    fetch('https://ipapi.co/json/')
+      .then(r => r.json())
+      .then(data => {
+        const country = data.country_code || '';
+        const region = (data.region || '').toLowerCase();
+        if (
+          BLOCKED_COUNTRIES.has(country) ||
+          BLOCKED_REGIONS.some(r => region.includes(r))
+        ) {
+          setIsRestricted(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
@@ -45,23 +65,36 @@ export default function Home() {
                 </p>
               </div>
 
-              <AnimatePresence mode="wait">
-                {createdOrder ? (
-                  <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <OrderDeposit order={createdOrder} coins={coins} />
-                    <button
-                      onClick={() => setCreatedOrder(null)}
-                      className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
-                    >
-                      ← Start a new swap
-                    </button>
-                  </motion.div>
-                ) : (
-                  <motion.div key="swap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <SwapWidget coins={coins} onOrderCreated={(order) => { setCreatedOrder(order); }} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {isRestricted ? (
+                <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto">
+                    <span className="text-2xl">🚫</span>
+                  </div>
+                  <p className="font-space font-bold text-foreground">Service Unavailable in Your Region</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Due to liquidity provider restrictions, SwapX cannot process swaps from your location.
+                  </p>
+                  <p className="text-xs text-muted-foreground/60">You can still track existing orders and contact support.</p>
+                </div>
+              ) : (
+                <AnimatePresence mode="wait">
+                  {createdOrder ? (
+                    <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                      <OrderDeposit order={createdOrder} coins={coins} />
+                      <button
+                        onClick={() => setCreatedOrder(null)}
+                        className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
+                      >
+                        ← Start a new swap
+                      </button>
+                    </motion.div>
+                  ) : (
+                    <motion.div key="swap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                      <SwapWidget coins={coins} onOrderCreated={(order) => { setCreatedOrder(order); }} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              )}
             </motion.div>
 
             {/* Info Panel */}
