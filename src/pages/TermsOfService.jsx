@@ -154,7 +154,14 @@ Nothing in these Terms shall prevent SwapX from seeking injunctive or other equi
   },
   {
     id: '14',
-    title: '14. Updates to Terms',
+    title: '14. Restricted Jurisdictions',
+    content: `SwapX services are not available in certain jurisdictions due to liquidity provider restrictions and regulatory considerations. This includes, but may not be limited to, the United States and other sanctioned regions.
+
+Users from restricted jurisdictions may access the website but will not be able to initiate swaps.`,
+  },
+  {
+    id: '15',
+    title: '15. Updates to Terms',
     content: `SwapX reserves the right to modify, update, or replace these Terms at any time without prior notice. Changes become effective immediately upon posting to the Platform. The "Last Updated" date at the bottom of this page will reflect the most recent revision.
 
 Your continued use of the Platform after any such changes constitutes your acceptance of the revised Terms. We encourage you to review these Terms periodically. If you do not agree to the updated Terms, you must immediately discontinue use of the Platform.`,
