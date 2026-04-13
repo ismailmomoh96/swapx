@@ -108,13 +108,8 @@ const orderId = order?.id;
 const token = order?.token;
 const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
-  const findCoin = (currency) => {
-    if (!currency || !coins?.length) return null;
-    return coins.find(c => c.code?.toLowerCase() === currency.toLowerCase()) || null;
-  };
-
-  const fromCoin = findCoin(fromCcy);
-  const toCoin = findCoin(toCcy);
+  const fromCoin = coins?.find(c => c.code?.toUpperCase().startsWith(fromCcy?.toUpperCase()));
+  const toCoin = coins?.find(c => c.code?.toUpperCase().startsWith(toCcy?.toUpperCase()));
 
   const fromName = fromCoin?.name || fromCcy;
   const toName = toCoin?.name || toCcy;
