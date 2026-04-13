@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { BarChart3, RefreshCw, ArrowLeft, TrendingUp, Activity, AlertTriangle, CheckCircle2, Search, Filter } from 'lucide-react';
+import { BarChart3, RefreshCw, ArrowLeft, TrendingUp, Activity, AlertTriangle, CheckCircle2, Search, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
@@ -113,6 +113,11 @@ export default function Admin() {
               >
                 {maintenance ? '⚠ Maintenance ON' : '✓ Maintenance OFF'}
               </button>
+              <Link to="/referrals">
+                <Button variant="outline" className="gap-2">
+                  <Users className="w-4 h-4" />Referrals
+                </Button>
+              </Link>
               <Button variant="outline" size="icon" onClick={loadOrders} disabled={loading}>
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </Button>

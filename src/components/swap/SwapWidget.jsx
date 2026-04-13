@@ -156,6 +156,7 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
           email: email.trim() || null,
           userAgent: navigator.userAgent,
           language: navigator.language,
+          refSource: localStorage.getItem('swapx_ref') || 'direct',
         }
       });
       clearTimeout(timeout);

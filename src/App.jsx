@@ -15,10 +15,22 @@ import MyOrders from '@/pages/MyOrders';
 import TermsOfService from '@/pages/TermsOfService';
 import PrivacyPolicy from '@/pages/PrivacyPolicy';
 import AMLPolicy from '@/pages/AMLPolicy';
+import Referrals from '@/pages/Referrals';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const [theme, setTheme] = useState('dark');
+
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const ref = urlParams.get('ref');
+    if (ref && !localStorage.getItem('swapx_ref')) {
+      localStorage.setItem('swapx_ref', ref);
+    }
+    if (!localStorage.getItem('swapx_ref')) {
+      localStorage.setItem('swapx_ref', 'direct');
+    }
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -62,6 +74,7 @@ const AuthenticatedApp = () => {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/aml" element={<AMLPolicy />} />
+        <Route path="/referrals" element={<Referrals />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>

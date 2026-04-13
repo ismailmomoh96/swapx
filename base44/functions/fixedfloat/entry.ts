@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
 
   if (action === 'createOrder') {
     const base44 = createClientFromRequest(req);
-    const { fromCcy, toCcy, amount, type, toAddress, refundAddress, userAgent, language, userId, email, fromAmount, toAmount } = params;
+    const { fromCcy, toCcy, amount, type, toAddress, refundAddress, userAgent, language, userId, email, fromAmount, toAmount, refSource } = params;
 
     const ip_address = getClientIP(req);
 
@@ -120,14 +120,20 @@ Deno.serve(async (req) => {
       // Fire geo lookup + DB write in background — never blocks the response
       const saveRecord = async () => {
         const geo = await getGeoData(ip_address);
+        const fromAmt = parseFloat(fromAmount || amount);
+        const toAmt = parseFloat(toAmount || 0);
+        // Estimate USD volume from FixedFloat response (from.usd or fallback to 0)
+        const volumeUsd = parseFloat(data.data.from?.usd || 0);
+        // Profit estimate = afftax% of from amount in USD
+        const profitEstimate = volumeUsd * (afftax / 100);
         const orderRecord = {
           order_id: data.data.id,
           token: data.data.token,
           user_id: userId || null,
           from_currency: fromCcy,
           to_currency: toCcy,
-          from_amount: parseFloat(fromAmount || amount),
-          to_amount: parseFloat(toAmount || 0),
+          from_amount: fromAmt,
+          to_amount: toAmt,
           rate_type: type || 'float',
           deposit_address: data.data.from?.address || null,
           recipient_address: toAddress,
@@ -139,6 +145,9 @@ Deno.serve(async (req) => {
           city: geo.city || null,
           user_agent: userAgent || null,
           language: language || null,
+          ref_source: refSource || 'direct',
+          order_volume_usd: volumeUsd,
+          profit_estimate: profitEstimate,
         };
         if (email) orderRecord.email = email;
         await base44.asServiceRole.entities.SwapOrder.create(orderRecord);

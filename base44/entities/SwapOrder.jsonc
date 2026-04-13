@@ -90,6 +90,18 @@
     "language": {
       "type": "string",
       "description": "Client browser language at time of order creation"
+    },
+    "ref_source": {
+      "type": "string",
+      "description": "Referral source from URL ref param or direct"
+    },
+    "order_volume_usd": {
+      "type": "number",
+      "description": "Estimated USD value of the swap"
+    },
+    "profit_estimate": {
+      "type": "number",
+      "description": "Estimated profit from afftax"
     }
   },
   "required": [
