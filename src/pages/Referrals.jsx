@@ -6,14 +6,31 @@ import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 
-const COMMISSION_PERCENT = 30; // %
+const DEFAULT_COMMISSION = 30;
+
+function getCommission(ref) {
+  const stored = localStorage.getItem(`swapx_commission_${ref}`);
+  return stored !== null ? parseFloat(stored) : DEFAULT_COMMISSION;
+}
+
+function setCommission(ref, val) {
+  localStorage.setItem(`swapx_commission_${ref}`, val);
+}
 
 export default function Referrals() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [commissions, setCommissions] = useState({});
   const { user } = useAuth();
 
   useEffect(() => { loadOrders(); }, []);
+
+  const handleCommissionChange = (ref, val) => {
+    const num = parseFloat(val);
+    if (isNaN(num)) return;
+    setCommission(ref, num);
+    setCommissions(prev => ({ ...prev, [ref]: num }));
+  };
 
   const loadOrders = async () => {
     setLoading(true);
@@ -32,14 +49,17 @@ export default function Referrals() {
       groups[src].profit += order.profit_estimate || 0;
     }
     return Object.values(groups).sort((a, b) => b.volume_usd - a.volume_usd);
-  }, [orders]);
+  }, [orders, commissions]);
 
   const totals = useMemo(() => ({
     orders: referralGroups.reduce((s, g) => s + g.orders, 0),
     volume: referralGroups.reduce((s, g) => s + g.volume_usd, 0),
     profit: referralGroups.reduce((s, g) => s + g.profit, 0),
-    commission: referralGroups.reduce((s, g) => s + g.profit * COMMISSION_PERCENT / 100, 0),
-  }), [referralGroups]);
+    commission: referralGroups.reduce((s, g) => {
+      const pct = commissions[g.ref_source] ?? getCommission(g.ref_source);
+      return s + g.profit * pct / 100;
+    }, 0),
+  }), [referralGroups, commissions]);
 
   if (!user || user.role !== 'admin') {
     return (
@@ -64,7 +84,7 @@ export default function Referrals() {
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h1 className="text-3xl font-space font-bold gradient-text">Referrals Dashboard</h1>
-              <p className="text-muted-foreground mt-1">Commission rate: {COMMISSION_PERCENT}% of estimated profit</p>
+              <p className="text-muted-foreground mt-1">Default commission: {DEFAULT_COMMISSION}% — customize per referral source below</p>
             </div>
             <Button variant="outline" size="icon" onClick={loadOrders} disabled={loading}>
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -101,7 +121,7 @@ export default function Referrals() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-border">
-                    {['Ref Source', 'Total Orders', 'Volume (USD)', 'Profit Est.', 'Commission Owed'].map(h => (
+                    {['Ref Source', 'Total Orders', 'Volume (USD)', 'Profit Est.', 'Commission %', 'Commission Owed'].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
                     ))}
                   </tr>
@@ -117,7 +137,18 @@ export default function Referrals() {
                       <td className="px-4 py-3 text-sm text-foreground">{g.orders}</td>
                       <td className="px-4 py-3 text-sm text-foreground">${g.volume_usd.toFixed(2)}</td>
                       <td className="px-4 py-3 text-sm text-green-400">${g.profit.toFixed(2)}</td>
-                      <td className="px-4 py-3 text-sm text-yellow-400 font-medium">${(g.profit * COMMISSION_PERCENT / 100).toFixed(2)}</td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          defaultValue={commissions[g.ref_source] ?? getCommission(g.ref_source)}
+                          onBlur={e => handleCommissionChange(g.ref_source, e.target.value)}
+                          className="w-16 bg-secondary border border-border rounded-lg px-2 py-1 text-sm text-foreground outline-none focus:border-primary/50 transition-colors"
+                        />
+                        <span className="text-xs text-muted-foreground ml-1">%</span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-yellow-400 font-medium">${(g.profit * (commissions[g.ref_source] ?? getCommission(g.ref_source)) / 100).toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -127,7 +158,7 @@ export default function Referrals() {
         </motion.div>
 
         <p className="text-xs text-muted-foreground text-center mt-4">
-          Payouts are manual. Commission is calculated as {COMMISSION_PERCENT}% of estimated profit per referral source.
+          Payouts are manual. Commission rates are saved per referral source in your browser.
         </p>
       </div>
     </div>
