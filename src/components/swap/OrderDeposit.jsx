@@ -7,18 +7,6 @@ import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 
-function CoinIcon({ coin, code }) {
-  const [imgErr, setImgErr] = useState(false);
-  const logo = coin?.logo || coin?.logo_url || coin?.image;
-  if (logo && !imgErr) {
-    return <img src={logo} alt={code} className="w-5 h-5 rounded-full flex-shrink-0" onError={() => setImgErr(true)} />;
-  }
-  return (
-    <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-bold text-primary flex-shrink-0">
-      {code?.slice(0, 1)}
-    </div>
-  );
-}
 
 function QRCodeDisplay({ value, size = 140 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -58,7 +46,7 @@ function CountdownTimer({ expiresAt }) {
 const ACTIVE_STATUSES = new Set(['NEW', 'PENDING']);
 const REDIRECT_STATUSES = new Set(['EXCHANGE', 'WITHDRAW', 'DONE']);
 
-export default function OrderDeposit({ order, coins = [] }) {
+export default function OrderDeposit({ order }) {
   const [copied, setCopied] = useState('');
   const navigate = useNavigate();
   const pollRef = useRef(null);
@@ -108,11 +96,6 @@ const orderId = order?.id;
 const token = order?.token;
 const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
 
-  const fromCoin = coins?.find(c => c.code?.toUpperCase().startsWith(fromCcy?.toUpperCase()));
-  const toCoin = coins?.find(c => c.code?.toUpperCase().startsWith(toCcy?.toUpperCase()));
-
-  const fromName = fromCoin?.name || fromCcy;
-  const toName = toCoin?.name || toCcy;
 
   return (
     <motion.div
@@ -139,8 +122,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
       <div className="bg-secondary/50 rounded-xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
-            <CoinIcon coin={fromCoin} code={fromCcy} />
-            <p className="text-xs text-muted-foreground font-medium">Send Address</p>
+            <p className="text-xs text-muted-foreground font-medium">Send Address <span className="font-bold text-foreground">({fromCcy})</span></p>
           </div>
           <CountdownTimer expiresAt={expiresAt} />
         </div>
@@ -164,7 +146,6 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
         <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CoinIcon coin={fromCoin} code={fromCcy} />
             <p className="text-xl font-space font-bold text-foreground">
               {formatAmount(depositAmount)} <span className="text-primary">{fromCcy}</span>
             </p>
@@ -181,8 +162,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
           </button>
         </div>
         <div className="flex items-center gap-2 mt-2">
-          <CoinIcon coin={toCoin} code={toCcy} />
-          <p className="text-xs text-yellow-400">You will receive ≈{formatAmount(toAmount)} {toCcy}</p>
+          <p className="text-xs text-yellow-400">You will receive ≈{formatAmount(toAmount)} <span className="font-bold">{toCcy}</span></p>
         </div>
       </div>
 
@@ -203,8 +183,7 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
       {(order?.to?.address ?? order?.recipient_address) && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <CoinIcon coin={toCoin} code={toCcy} />
-            <p className="text-xs text-muted-foreground">Receive Address</p>
+            <p className="text-xs text-muted-foreground">Receive Address <span className="font-bold text-foreground">({toCcy})</span></p>
           </div>
           <div className="flex items-center gap-2">
             <p className="text-xs font-mono text-foreground break-all flex-1">{order.to?.address ?? order.recipient_address}</p>
