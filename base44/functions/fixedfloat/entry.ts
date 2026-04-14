@@ -6,17 +6,37 @@ const API_SECRET = Deno.env.get("FIXEDFLOAT_API_SECRET");
 const BASE_URL = "https://ff.io/api/v2";
 
 // In-memory cache (persists across requests within same warm isolate)
-const cache = new Map(); // key -> { data, expires }
-const inFlight = new Map(); // key -> Promise
+// key -> { data, expires }  (expires = hard TTL)
+// lastValid -> { data } always holds the last successful response (no expiry) for fallback
+const cache = new Map();
+const lastValid = new Map(); // fallback: never expires
+const inFlight = new Map(); // deduplication: key -> Promise
+
+const RATE_TTL_MS = 60 * 1000; // 60 seconds — max 1 API call per pair per minute
 
 function cachedFetch(key, ttlMs, fetchFn) {
   const now = Date.now();
   const hit = cache.get(key);
   if (hit && hit.expires > now) return Promise.resolve(hit.data);
+  // Deduplicate simultaneous requests for the same key
   if (inFlight.has(key)) return inFlight.get(key);
   const p = fetchFn()
-    .then(data => { cache.set(key, { data, expires: now + ttlMs }); inFlight.delete(key); return data; })
-    .catch(err => { inFlight.delete(key); throw err; });
+    .then(data => {
+      cache.set(key, { data, expires: now + ttlMs });
+      lastValid.set(key, data); // always persist last good response
+      inFlight.delete(key);
+      return data;
+    })
+    .catch(err => {
+      inFlight.delete(key);
+      // If we have a previous valid response, serve it silently instead of throwing
+      const fallback = lastValid.get(key);
+      if (fallback !== undefined) {
+        console.warn(`[cache] API error for key "${key}", serving stale data. Error: ${err.message}`);
+        return fallback;
+      }
+      throw err;
+    });
   inFlight.set(key, p);
   return p;
 }
@@ -81,7 +101,7 @@ Deno.serve(async (req) => {
   if (action === 'getRate') {
     const { fromCcy, toCcy, amount, type } = params;
     const cacheKey = `price:${fromCcy}:${toCcy}:${amount}:${type || 'float'}`;
-    const data = await cachedFetch(cacheKey, 20 * 1000, () => ffRequest('/price', {
+    const data = await cachedFetch(cacheKey, RATE_TTL_MS, () => ffRequest('/price', {
       fromCcy,
       toCcy,
       amount: parseFloat(amount),
