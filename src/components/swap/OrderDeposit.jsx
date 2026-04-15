@@ -47,6 +47,7 @@ const ACTIVE_STATUSES = new Set(['NEW', 'PENDING']);
 const REDIRECT_STATUSES = new Set(['EXCHANGE', 'WITHDRAW', 'DONE']);
 
 export default function OrderDeposit({ order }) {
+  console.log('ORDER_DEBUG:', JSON.stringify({ from_currency: order?.from_currency, to_currency: order?.to_currency, deposit_address: order?.deposit_address, from_amount: order?.from_amount, to_amount: order?.to_amount }));
   const [copied, setCopied] = useState('');
   const navigate = useNavigate();
   const pollRef = useRef(null);
