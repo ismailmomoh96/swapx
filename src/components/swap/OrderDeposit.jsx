@@ -52,7 +52,7 @@ export default function OrderDeposit({ order }) {
   const pollRef = useRef(null);
 
   useEffect(() => {
-    const orderId = order?.id;
+    const orderId = order?.order_id;
     const token = order?.token;
     if (!orderId || !token) return;
 
@@ -87,14 +87,14 @@ export default function OrderDeposit({ order }) {
     setTimeout(() => setCopied(''), 2000);
   };
 
-const depositAddress = order?.from?.address ?? order?.deposit_address;
-const depositAmount = order?.from?.amount ?? order?.from_amount;
-const fromCcy = order?.from?.currency ?? order?.from_currency;
-const toCcy = order?.to?.currency ?? order?.to_currency;
-const toAmount = order?.to?.amount ?? order?.to_amount;
-const orderId = order?.id;
+const depositAddress = order?.deposit_address;
+const depositAmount = order?.from_amount;
+const fromCcy = order?.from_currency;
+const toCcy = order?.to_currency;
+const toAmount = order?.to_amount;
+const orderId = order?.order_id;
 const token = order?.token;
-const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
+const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : null;
 
 
   return (
@@ -180,14 +180,14 @@ const expiresAt = order?.time?.expiration ? order.time.expiration * 1000 : null;
       )}
 
       {/* Receiving Address */}
-      {(order?.to?.address ?? order?.recipient_address) && (
+      {order?.recipient_address && (
         <div className="bg-secondary/30 rounded-xl p-3 border border-border">
           <div className="flex items-center gap-1.5 mb-1.5">
             <p className="text-xs text-muted-foreground">Receive Address <span className="font-bold text-foreground">({toCcy})</span></p>
           </div>
           <div className="flex items-center gap-2">
-            <p className="text-xs font-mono text-foreground break-all flex-1">{order.to?.address ?? order.recipient_address}</p>
-            <button onClick={() => copy(order.to?.address ?? order.recipient_address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
+            <p className="text-xs font-mono text-foreground break-all flex-1">{order.recipient_address}</p>
+            <button onClick={() => copy(order.recipient_address, 'recv')} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
               {copied === 'recv' ? <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
             </button>
           </div>

@@ -162,8 +162,15 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
       clearTimeout(timeout);
       const d = res.data;
       if (d?.code === 0 && d?.data) {
-        // Navigate immediately — don't wait for anything else
-        onOrderCreated(d.data);
+        // Fetch the SwapOrder entity record from DB — this is the canonical data source
+        const orderId = d.data.id;
+        let dbRecord = null;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          await new Promise(r => setTimeout(r, 600));
+          const records = await base44.entities.SwapOrder.filter({ order_id: orderId });
+          if (records?.length > 0) { dbRecord = records[0]; break; }
+        }
+        onOrderCreated(dbRecord || d.data);
       } else {
         setError(d?.msg || 'Failed to create order');
         setCreating(false);
