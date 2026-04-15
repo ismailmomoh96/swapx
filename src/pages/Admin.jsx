@@ -78,7 +78,7 @@ export default function Admin() {
     total: orders.length,
     completed: orders.filter(o => o.status === 'DONE').length,
     active: orders.filter(o => ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW'].includes(o.status)).length,
-    volume: orders.reduce((s, o) => s + (o.order_volume_usd || 0), 0),
+    volume: orders.reduce((s, o) => s + (parseFloat(o.order_volume_usd) || 0), 0),
   };
 
   if (!user || user.role !== 'admin') {
