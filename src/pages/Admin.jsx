@@ -78,7 +78,7 @@ export default function Admin() {
     total: orders.length,
     completed: orders.filter(o => o.status === 'DONE').length,
     active: orders.filter(o => ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW'].includes(o.status)).length,
-    volume: orders.filter(o => o.status === 'DONE').reduce((s, o) => s + (o.from_amount || 0), 0),
+    volume: orders.filter(o => o.status === 'DONE').reduce((s, o) => s + (o.order_volume_usd || 0), 0),
   };
 
   if (!user || user.role !== 'admin') {
@@ -131,7 +131,7 @@ export default function Admin() {
             { label: 'Total Orders', value: stats.total, icon: Activity, color: 'text-primary' },
             { label: 'Completed', value: stats.completed, icon: CheckCircle2, color: 'text-green-400' },
             { label: 'Active', value: stats.active, icon: TrendingUp, color: 'text-blue-400' },
-            { label: 'Volume (approx)', value: `${stats.volume.toFixed(4)}`, icon: BarChart3, color: 'text-accent' },
+            { label: 'Volume (USD)', value: `$${Math.round(stats.volume).toLocaleString()}`, icon: BarChart3, color: 'text-accent' },
           ].map(stat => (
             <motion.div
               key={stat.label}
