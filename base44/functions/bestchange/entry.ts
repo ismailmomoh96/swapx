@@ -1,9 +1,7 @@
-// bestchange — serves cached XML rates for monitoring partners
-// NEVER calls FixedFloat directly. Reads only from internal cache populated by fixedfloat function.
-
-// ─── In-memory XML cache ──────────────────────────────────────────────────────
-// This is populated by the fixedfloat function's background updater via globalThis.__ffRatesXml
-// Fallback: empty but valid XML — never returns error text
+// bestchange — serves XML rates for monitoring partners (e.g. KursOff, BestChange)
+// NEVER calls any external API directly.
+// Reads from globalThis.__bestchangeXml populated by liveRates background job.
+// Falls back to static rates if cache is empty.
 
 const XML_HEADERS = { 'Content-Type': 'application/xml; charset=UTF-8' };
 
@@ -31,6 +29,7 @@ const STATIC_FALLBACK_XML = `<?xml version="1.0" encoding="UTF-8"?>
 
 Deno.serve(() => {
   const xml = globalThis.__bestchangeXml ?? STATIC_FALLBACK_XML;
-  console.log(`[bestchange] Serving XML (${xml.length} bytes) — ${globalThis.__bestchangeXml ? 'cached' : 'static fallback'}`);
+  const source = globalThis.__bestchangeXml ? 'live cache' : 'static fallback';
+  console.log(`[bestchange] Serving XML (${xml.length} bytes) — ${source}`);
   return new Response(xml, { headers: XML_HEADERS });
 });
