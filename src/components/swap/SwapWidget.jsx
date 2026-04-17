@@ -63,7 +63,7 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
         setToAmount(String(d.data.to?.amount || ''));
         setError('');
       } else if (d?.msg) {
-        setError(d.msg);
+        setError(d.code === -1 ? 'Rate temporarily unavailable. Please try again shortly.' : d.msg);
         setRate(null);
         setToAmount('');
       }
