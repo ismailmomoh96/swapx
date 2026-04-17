@@ -5,8 +5,8 @@
 const XML_HEADERS = { 'Content-Type': 'application/xml; charset=UTF-8' };
 const CACHE_TTL_MS = 60 * 1000;
 
-let ratesCache = null;   // { xml: string, updatedAt: number }
-let lastValidXml = null; // last known good XML string
+let lastValidXml = null;   // last successful CoinGecko XML — persists across failed fetches
+let lastUpdatedAt = 0;
 let fetchInProgress = false;
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -65,10 +65,9 @@ async function refreshRates() {
     const MARGIN = 1.015;
     const btcAdj = +(btc * MARGIN).toFixed(2);
     const ethAdj = +(eth * MARGIN).toFixed(2);
-    const xml = buildXml(btcAdj, ethAdj);
-    ratesCache = { xml, updatedAt: Date.now() };
-    lastValidXml = xml;
-    console.log(`[bestchange] Cache updated — BTC=$${btc}, ETH=$${eth}`);
+    lastValidXml = buildXml(btcAdj, ethAdj);
+    lastUpdatedAt = Date.now();
+    console.log(`[bestchange] Rates updated — BTC=$${btcAdj}, ETH=$${ethAdj}`);
   } catch (err) {
     console.warn('[bestchange] CoinGecko fetch failed:', err.message, '— using fallback');
   } finally {
@@ -80,15 +79,14 @@ async function refreshRates() {
 setInterval(refreshRates, CACHE_TTL_MS);
 
 Deno.serve(async () => {
-  const now = Date.now();
-  const stale = !ratesCache || (now - ratesCache.updatedAt) > CACHE_TTL_MS;
+  const stale = (Date.now() - lastUpdatedAt) > CACHE_TTL_MS;
 
   if (stale && !fetchInProgress) {
     await refreshRates();
   }
 
-  const xml = ratesCache?.xml ?? lastValidXml ?? STATIC_XML;
-  const source = ratesCache?.xml ? 'live' : lastValidXml ? 'last-valid' : 'static';
+  const xml = lastValidXml ?? STATIC_XML;
+  const source = lastValidXml ? 'live' : 'static';
   console.log(`[bestchange] Serving XML (${xml.length} bytes) — ${source}`);
   return new Response(xml, { headers: XML_HEADERS });
 });
