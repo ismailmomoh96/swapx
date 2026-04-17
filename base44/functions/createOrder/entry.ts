@@ -2,14 +2,22 @@
 // Uses plain x-api-key header auth as specified by FixedFloat API v2
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { createHmac } from 'node:crypto';
 
 const FF_API_KEY = Deno.env.get("FIXEDFLOAT_API_KEY");
 const FF_API_SECRET = Deno.env.get("FIXEDFLOAT_API_SECRET");
 const FF_BASE_URL = "https://ff.io/api/v2";
 
-function sign(body) {
-  return createHmac('sha256', FF_API_SECRET).update(body).digest('hex');
+async function sign(bodyStr) {
+  const enc = new TextEncoder();
+  const keyData = enc.encode(FF_API_SECRET);
+  const msgData = enc.encode(bodyStr);
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw', keyData,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false, ['sign']
+  );
+  const sigBuf = await crypto.subtle.sign('HMAC', cryptoKey, msgData);
+  return Array.from(new Uint8Array(sigBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 function getClientIP(req) {
@@ -58,14 +66,17 @@ Deno.serve(async (req) => {
       afftax: 0.5,
     });
 
-    console.log(`[createOrder] Creating FF order: ${from} → ${to}, amount=${amount}`);
+    const signature = await sign(ffBody);
+    console.log(`[createOrder] Body: ${ffBody}`);
+    console.log(`[createOrder] Signature: ${signature}`);
+    console.log(`[createOrder] API Key: ${FF_API_KEY?.slice(0, 8)}...`);
 
     const ffRes = await fetch(`${FF_BASE_URL}/create`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=UTF-8',
-        'X-API-KEY': FF_API_KEY,
-        'X-API-SIGN': sign(ffBody),
+        'x-api-key': FF_API_KEY,
+        'x-api-sign': signature,
       },
       body: ffBody,
     });
