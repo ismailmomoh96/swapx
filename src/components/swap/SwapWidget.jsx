@@ -137,46 +137,40 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
     setCreating(true);
     setError('');
 
-    // Set a 10s timeout so the UI never hangs indefinitely
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'createOrder',
-        params: {
-          fromCcy,
-          toCcy,
-          amount: parseFloat(fromAmount),
-          type: rateType,
-          toAddress,
-          fromAmount,
-          toAmount,
-          userId: user?.email || null,
-          email: email.trim() || null,
-          userAgent: navigator.userAgent,
-          language: navigator.language,
-          refSource: localStorage.getItem('swapx_ref') || 'direct',
-        }
+      const res = await base44.functions.invoke('createOrder', {
+        from: fromCcy,
+        to: toCcy,
+        amount: parseFloat(fromAmount),
+        address: toAddress,
+        email: email.trim() || null,
+        userId: user?.email || null,
+        userAgent: navigator.userAgent,
+        language: navigator.language,
+        refSource: localStorage.getItem('swapx_ref') || 'direct',
       });
-      clearTimeout(timeout);
+
       const d = res.data;
-      if (d?.code === 0 && d?.data) {
-        // Fetch the SwapOrder entity record from DB — this is the canonical data source
-        const orderId = d.data.id;
-        let dbRecord = null;
-        for (let attempt = 0; attempt < 5; attempt++) {
-          await new Promise(r => setTimeout(r, 600));
-          const records = await base44.entities.SwapOrder.filter({ order_id: orderId });
-          if (records?.length > 0) { dbRecord = records[0]; break; }
-        }
-        onOrderCreated(dbRecord || d.data);
-      } else {
-        setError(d?.msg || 'Failed to create order');
+      if (d?.error) {
+        setError(d.error);
         setCreating(false);
+        return;
       }
+
+      // Map response to the shape OrderDeposit expects
+      onOrderCreated({
+        order_id: d.id,
+        token: d.token,
+        deposit_address: d.payinAddress,
+        from_amount: d.expectedAmount,
+        to_amount: d.receiveAmount,
+        from_currency: fromCcy,
+        to_currency: toCcy,
+        expires_at: d.expiresAt,
+        recipient_address: toAddress,
+        status: 'NEW',
+      });
     } catch {
-      clearTimeout(timeout);
       setError('Order creation failed. Please try again.');
       setCreating(false);
     }
