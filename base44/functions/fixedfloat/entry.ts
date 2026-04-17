@@ -39,9 +39,50 @@ function recordApiCall(endpoint) {
   console.log(`[api-call] FF endpoint: ${endpoint} | calls this minute: ${apiCallsThisMinute}/5`);
 }
 
-// ─── Shared cache access (used by bestchange function) ───────────────────────
-// Export via globalThis so bestchange can read it in same isolate
-globalThis.__ffCache = { cache, lastValid };
+// ─── Background XML builder for bestchange ────────────────────────────────────
+// Runs every 60s, populates globalThis.__bestchangeXml from cached price data
+// NEVER called by the request handler — background only
+
+async function buildBestchangeXml() {
+  try {
+    // Get currencies from cache only (no new FF call if already cached)
+    const ccyHit = cache.get('ccies');
+    if (!ccyHit) {
+      console.log('[bestchange-bg] No currency cache yet, skipping XML build');
+      return;
+    }
+    const currencies = Array.isArray(ccyHit.data?.data) ? ccyHit.data.data : Object.values(ccyHit.data?.data || {});
+    const codes = currencies.map(c => c.code).filter(Boolean).slice(0, 20); // top 20 only
+
+    const items = [];
+    for (const from of codes) {
+      for (const to of codes) {
+        if (from === to) continue;
+        const key = `price:${from}:${to}:1:float`;
+        const hit = cache.get(key) || (lastValid.get(key) ? { data: lastValid.get(key) } : null);
+        if (!hit) continue;
+        const d = hit.data?.data;
+        if (!d) continue;
+        const rate = d.to?.amount ?? 0;
+        const min = d.from?.min ?? 0;
+        const max = d.from?.max ?? 0;
+        items.push(`  <item>\n    <from>${from}</from>\n    <to>${to}</to>\n    <in>1</in>\n    <out>${rate}</out>\n    <amount>${rate}</amount>\n    <min>${min}</min>\n    <max>${max}</max>\n  </item>`);
+      }
+    }
+
+    if (items.length > 0) {
+      globalThis.__bestchangeXml = `<?xml version="1.0" encoding="UTF-8"?>\n<rates>\n${items.join('\n')}\n</rates>`;
+      console.log(`[bestchange-bg] XML updated with ${items.length} pairs`);
+    } else {
+      console.log('[bestchange-bg] No cached pairs found yet, keeping previous XML');
+    }
+  } catch (err) {
+    console.warn('[bestchange-bg] XML build failed, keeping previous:', err.message);
+  }
+}
+
+// Run every 60s — purely reads from in-memory cache, never calls FF
+setInterval(buildBestchangeXml, 60 * 1000);
 
 // ─── Core helpers ─────────────────────────────────────────────────────────────
 function sign(body) {
