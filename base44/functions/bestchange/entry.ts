@@ -16,7 +16,6 @@ const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <to>USDT</to>
     <in>1</in>
     <out>65000</out>
-    <amount>65000</amount>
     <min>0.001</min>
     <max>10</max>
   </item>
@@ -25,7 +24,6 @@ const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <to>USDT</to>
     <in>1</in>
     <out>3200</out>
-    <amount>3200</amount>
     <min>0.01</min>
     <max>100</max>
   </item>
@@ -45,7 +43,6 @@ function buildXml(btc, eth) {
     <to>${r.to}</to>
     <in>1</in>
     <out>${r.rate}</out>
-    <amount>${r.rate}</amount>
     <min>${r.min}</min>
     <max>${r.max}</max>
   </item>`).join('\n');

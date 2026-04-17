@@ -59,7 +59,6 @@ function buildXml(rates) {
     <to>${r.to}</to>
     <in>1</in>
     <out>${r.rate}</out>
-    <amount>${r.rate}</amount>
     <min>${r.min}</min>
     <max>${r.max}</max>
   </item>`).join('\n');
