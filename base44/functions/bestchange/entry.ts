@@ -65,7 +65,10 @@ async function refreshRates() {
     const btc = json?.bitcoin?.usd;
     const eth = json?.ethereum?.usd;
     if (!btc || !eth) throw new Error('Incomplete data from CoinGecko');
-    const xml = buildXml(btc, eth);
+    const MARGIN = 1.015;
+    const btcAdj = +(btc * MARGIN).toFixed(2);
+    const ethAdj = +(eth * MARGIN).toFixed(2);
+    const xml = buildXml(btcAdj, ethAdj);
     ratesCache = { xml, updatedAt: Date.now() };
     lastValidXml = xml;
     console.log(`[bestchange] Cache updated — BTC=$${btc}, ETH=$${eth}`);

@@ -25,11 +25,14 @@ async function fetchFromCoinGecko() {
   const btc = json?.bitcoin?.usd;
   const eth = json?.ethereum?.usd;
   if (!btc || !eth) throw new Error('CoinGecko returned incomplete data');
+  const MARGIN = 1.015;
+  const btcAdj = +( btc * MARGIN).toFixed(2);
+  const ethAdj = +( eth * MARGIN).toFixed(2);
   return [
-    { from: 'BTC', to: 'USDT', rate: btc,  min: 0.001, max: 10 },
-    { from: 'ETH', to: 'USDT', rate: eth,   min: 0.01,  max: 100 },
-    { from: 'BTC', to: 'ETH',  rate: +(btc / eth).toFixed(4), min: 0.001, max: 10 },
-    { from: 'ETH', to: 'BTC',  rate: +(eth / btc).toFixed(8), min: 0.01,  max: 100 },
+    { from: 'BTC', to: 'USDT', rate: btcAdj, min: 0.001, max: 10 },
+    { from: 'ETH', to: 'USDT', rate: ethAdj, min: 0.01,  max: 100 },
+    { from: 'BTC', to: 'ETH',  rate: +(btcAdj / ethAdj).toFixed(4), min: 0.001, max: 10 },
+    { from: 'ETH', to: 'BTC',  rate: +(ethAdj / btcAdj).toFixed(8), min: 0.01,  max: 100 },
   ];
 }
 
