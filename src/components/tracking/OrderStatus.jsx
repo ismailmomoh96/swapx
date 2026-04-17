@@ -208,9 +208,9 @@ export default function OrderStatus({ order }) {
       {order.deposit_address && !isError && (
         <div className="space-y-3">
           <QRCodeDisplay value={order.deposit_address} />
-          <CopyRow label={`Deposit Address (${order.from_currency})`} value={order.deposit_address} />
+          <CopyRow label={`Deposit Address${order.from_currency ? ` (${order.from_currency})` : ''}`} value={order.deposit_address} />
           {order.recipient_address && (
-            <CopyRow label={`Receiving Address (${order.to_currency})`} value={order.recipient_address} />
+            <CopyRow label={`Receiving Address${order.to_currency ? ` (${order.to_currency})` : ''}`} value={order.recipient_address} />
           )}
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
@@ -232,12 +232,16 @@ export default function OrderStatus({ order }) {
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Sending</p>
             <p className="font-semibold text-foreground">{formatAmount(order.from_amount)} {order.from_currency}</p>
-            <p className="text-xs text-muted-foreground">{formatCurrency(order.from_currency)}</p>
+            {order.from_currency && CURRENCY_NAMES[order.from_currency?.toUpperCase()] && (
+              <p className="text-xs text-muted-foreground">{formatCurrency(order.from_currency)}</p>
+            )}
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Receiving</p>
             <p className="font-semibold text-primary">{formatAmount(order.to_amount)} {order.to_currency}</p>
-            <p className="text-xs text-muted-foreground">{formatCurrency(order.to_currency)}</p>
+            {order.to_currency && CURRENCY_NAMES[order.to_currency?.toUpperCase()] && (
+              <p className="text-xs text-muted-foreground">{formatCurrency(order.to_currency)}</p>
+            )}
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Rate Type</p>
