@@ -25,6 +25,8 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [maintenance, setMaintenance] = useState(false);
   const [completedVolume, setCompletedVolume] = useState(0);
+  const [backfilling, setBackfilling] = useState(false);
+  const [backfillMsg, setBackfillMsg] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -45,6 +47,15 @@ export default function Admin() {
     const vol = (doneOrders || []).reduce((s, o) => s + (o.order_volume_usd || 0), 0);
     setCompletedVolume(vol);
     setLoading(false);
+  };
+
+  const handleBackfill = async () => {
+    setBackfilling(true);
+    setBackfillMsg('');
+    const res = await base44.functions.invoke('backfillVolume', {});
+    setBackfillMsg(res.data?.message || 'Done');
+    setBackfilling(false);
+    loadOrders();
   };
 
   const handleStatusUpdate = (id, newStatus) => {
@@ -124,12 +135,23 @@ export default function Admin() {
                   <Users className="w-4 h-4" />Referrals
                 </Button>
               </Link>
+              <Button variant="outline" onClick={handleBackfill} disabled={backfilling} className="text-xs gap-2">
+                {backfilling ? <RefreshCw className="w-3 h-3 animate-spin" /> : <BarChart3 className="w-3 h-3" />}
+                {backfilling ? 'Backfilling...' : 'Fix Volume'}
+              </Button>
               <Button variant="outline" size="icon" onClick={loadOrders} disabled={loading}>
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </Button>
             </div>
           </div>
         </motion.div>
+
+        {/* Backfill message */}
+        {backfillMsg && (
+          <div className="mb-4 px-4 py-2 rounded-xl bg-green-400/10 border border-green-400/20 text-sm text-green-400">
+            {backfillMsg}
+          </div>
+        )}
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
