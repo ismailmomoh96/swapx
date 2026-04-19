@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
 import Home from '@/pages/Home';
 import TrackOrder from '@/pages/TrackOrder';
 import FAQ from '@/pages/FAQ';
@@ -63,8 +64,9 @@ const AuthenticatedApp = () => {
   }
 
   return (
-    <>
+    <div className="flex flex-col min-h-screen">
       <Navbar theme={theme} toggleTheme={toggleTheme} />
+      <div className="flex-1">
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/track" element={<TrackOrder />} />
@@ -77,7 +79,9 @@ const AuthenticatedApp = () => {
         <Route path="/referrals" element={<Referrals />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
-    </>
+      </div>
+      <Footer />
+    </div>
   );
 };
 
