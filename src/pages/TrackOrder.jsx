@@ -67,18 +67,19 @@ export default function TrackOrder() {
           });
         }
 
+        const dbRecord = saved?.[0] || {};
         setOrder({
-          order_id: apiOrder.id,
-          from_currency: apiOrder.from?.currency,
-          to_currency: apiOrder.to?.currency,
-          from_amount: apiOrder.from?.amount,
-          to_amount: apiOrder.to?.amount,
-          rate_type: apiOrder.type,
+          order_id: apiOrder.id || id,
+          from_currency: dbRecord.from_currency || apiOrder.from?.currency,
+          to_currency: dbRecord.to_currency || apiOrder.to?.currency,
+          from_amount: dbRecord.from_amount ?? apiOrder.from?.amount,
+          to_amount: dbRecord.to_amount ?? apiOrder.to?.amount,
+          rate_type: dbRecord.rate_type || apiOrder.type,
           status: mappedStatus,
-          from_tx_hash: apiOrder.from?.txid,
-          to_tx_hash: apiOrder.to?.txid,
-          deposit_address: apiOrder.from?.address,
-          recipient_address: saved?.[0]?.recipient_address || null,
+          from_tx_hash: apiOrder.from?.txid || dbRecord.from_tx_hash,
+          to_tx_hash: apiOrder.to?.txid || dbRecord.to_tx_hash,
+          deposit_address: dbRecord.deposit_address || apiOrder.from?.address,
+          recipient_address: dbRecord.recipient_address || null,
         });
         setLastUpdated(new Date());
       } else {
