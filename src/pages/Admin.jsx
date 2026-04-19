@@ -24,6 +24,7 @@ export default function Admin() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [maintenance, setMaintenance] = useState(false);
+  const [completedVolume, setCompletedVolume] = useState(0);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -36,8 +37,13 @@ export default function Admin() {
 
   const loadOrders = async () => {
     setLoading(true);
-    const data = await base44.entities.SwapOrder.list('-created_date', 500);
+    const [data, doneOrders] = await Promise.all([
+      base44.entities.SwapOrder.list('-created_date', 500),
+      base44.entities.SwapOrder.filter({ status: 'DONE' }, '-created_date', 10000),
+    ]);
     setOrders(data || []);
+    const vol = (doneOrders || []).reduce((s, o) => s + (o.order_volume_usd || 0), 0);
+    setCompletedVolume(vol);
     setLoading(false);
   };
 
@@ -78,7 +84,7 @@ export default function Admin() {
     total: orders.length,
     completed: orders.filter(o => o.status === 'DONE').length,
     active: orders.filter(o => ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW'].includes(o.status)).length,
-    volume: orders.filter(o => o.status === 'DONE').reduce((s, o) => s + (o.from_amount || 0), 0),
+    volume: completedVolume,
   };
 
   if (!user || user.role !== 'admin') {
@@ -131,7 +137,7 @@ export default function Admin() {
             { label: 'Total Orders', value: stats.total, icon: Activity, color: 'text-primary' },
             { label: 'Completed', value: stats.completed, icon: CheckCircle2, color: 'text-green-400' },
             { label: 'Active', value: stats.active, icon: TrendingUp, color: 'text-blue-400' },
-            { label: 'Volume (approx)', value: `${stats.volume.toFixed(4)}`, icon: BarChart3, color: 'text-accent' },
+            { label: 'Volume (approx USD)', value: `$${stats.volume.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, icon: BarChart3, color: 'text-accent' },
           ].map(stat => (
             <motion.div
               key={stat.label}
