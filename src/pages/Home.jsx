@@ -177,6 +177,18 @@ export default function Home() {
               <img src="https://kursoff.biz/public/uploads/images/logo_part_kursoff.png" alt="KursOff" className="h-5 w-auto" />
               <span className="text-xs text-muted-foreground hover:text-foreground transition-colors">KursOff</span>
             </a>
+            <a
+              href="http://www.okchanger.com/?a=70531"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center px-3 py-2 rounded-lg border border-border hover:border-primary/40 hover:bg-secondary/50 transition-all group"
+            >
+              <img
+                src="http://www.okchanger.com/images/banners/90x32.png"
+                alt="OKChanger"
+                className="h-5 w-auto opacity-80 transition-all duration-300 group-hover:opacity-100 group-hover:scale-105"
+              />
+            </a>
           </div>
         </div>
       </footer>
