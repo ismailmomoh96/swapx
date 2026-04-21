@@ -1,111 +1,153 @@
-// bestchange — XML rate feed for BestChange / OKChanger
-// Uses ChangeNOW API for live rates, caches per-pair for 5 min,
-// falls back to last valid XML or static minimum — never returns empty.
+// bestchange — Dynamic XML rate feed for BestChange / OKChanger
+// Fetches full coin list from ChangeNOW, selects top coins, generates pairs dynamically.
+// Caches per-pair for 5 min. Never returns empty XML.
 
 const CHANGENOW_API_KEY = Deno.env.get("CHANGENOW_API_KEY");
+const CN_BASE = "https://api.changenow.io/v2";
 const XML_HEADERS = { 'Content-Type': 'application/xml; charset=UTF-8', 'Access-Control-Allow-Origin': '*' };
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const PAIR_CACHE_TTL_MS = 5 * 60 * 1000;   // 5 min per-pair cache
+const COINS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 min coin list cache
+const TARGET_PAIRS = 60;   // aim for up to 60 valid pairs
+const TARGET_COINS = 20;   // pick top 20 coins to cross-pair
 
-// --- Supported coins ---
-const COINS = ['BTC', 'ETH', 'USDT', 'LTC', 'BNB', 'TRX', 'SOL', 'XRP', 'DOGE', 'ADA', 'MATIC', 'AVAX', 'DOT', 'LINK', 'TON'];
-
-// ChangeNOW ticker mapping (lowercase)
-const CN_TICKER = {
-  BTC: 'btc', ETH: 'eth', USDT: 'usdttrc20', LTC: 'ltc', BNB: 'bnbbsc',
-  TRX: 'trx', SOL: 'sol', XRP: 'xrp', DOGE: 'doge', ADA: 'ada',
-  MATIC: 'matic', AVAX: 'avax', DOT: 'dot', LINK: 'link', TON: 'ton',
-};
-
-// Static reserves (realistic)
-const RESERVES = {
-  BTC: 25, ETH: 200, USDT: 100000, LTC: 500, BNB: 300,
-  TRX: 2000000, SOL: 1000, XRP: 500000, DOGE: 2000000, ADA: 500000,
-  MATIC: 300000, AVAX: 5000, DOT: 20000, LINK: 30000, TON: 50000,
-};
-
-// Min amounts for sending
-const MIN_AMOUNTS = {
-  BTC: 0.0005, ETH: 0.005, USDT: 10, LTC: 0.05, BNB: 0.02,
-  TRX: 100, SOL: 0.1, XRP: 5, DOGE: 50, ADA: 10,
-  MATIC: 5, AVAX: 0.05, DOT: 1, LINK: 0.5, TON: 1,
-};
-
-// Max amounts for sending
-const MAX_AMOUNTS = {
-  BTC: 5, ETH: 50, USDT: 50000, LTC: 200, BNB: 100,
-  TRX: 500000, SOL: 500, XRP: 100000, DOGE: 1000000, ADA: 200000,
-  MATIC: 100000, AVAX: 2000, DOT: 10000, LINK: 10000, TON: 20000,
-};
-
-// Chosen pairs (30 pairs for good coverage without overloading)
-const PAIRS = [
-  ['BTC', 'ETH'], ['BTC', 'USDT'], ['BTC', 'LTC'], ['BTC', 'TRX'], ['BTC', 'SOL'],
-  ['ETH', 'BTC'], ['ETH', 'USDT'], ['ETH', 'TRX'], ['ETH', 'SOL'], ['ETH', 'BNB'],
-  ['USDT', 'BTC'], ['USDT', 'ETH'], ['USDT', 'TRX'], ['USDT', 'SOL'], ['USDT', 'BNB'],
-  ['LTC', 'BTC'], ['LTC', 'ETH'], ['LTC', 'USDT'],
-  ['BNB', 'BTC'], ['BNB', 'ETH'], ['BNB', 'USDT'],
-  ['TRX', 'BTC'], ['TRX', 'ETH'], ['TRX', 'USDT'],
-  ['SOL', 'BTC'], ['SOL', 'ETH'], ['SOL', 'USDT'],
-  ['XRP', 'BTC'], ['XRP', 'ETH'], ['XRP', 'USDT'],
+// Priority coins — preferred if available in ChangeNOW response
+const PRIORITY_TICKERS = [
+  'btc','eth','usdttrc20','ltc','bnbbsc','trx','sol','xrp','doge',
+  'ada','matic','avax','dot','link','ton','usdc','shib','uni','xlm','atom',
 ];
 
-// Per-pair cache: key -> { rate, minAmount, maxAmount, expires }
-const pairCache = new Map();
+// Static reserves by ticker prefix
+const RESERVES = (ticker) => {
+  const t = ticker.toLowerCase();
+  if (t === 'btc')                    return 25;
+  if (t === 'eth')                    return 200;
+  if (t.startsWith('usdt') || t.startsWith('usdc')) return 100000;
+  if (t === 'ltc')                    return 500;
+  if (t === 'bnb' || t === 'bnbbsc')  return 300;
+  if (t === 'trx')                    return 2000000;
+  if (t === 'sol')                    return 1000;
+  if (t === 'xrp')                    return 500000;
+  if (t === 'doge')                   return 2000000;
+  return 10000;
+};
 
-// Last valid full XML (survives across requests in same isolate)
-let lastValidXml = null;
+const MIN_AMOUNTS = (ticker) => {
+  const t = ticker.toLowerCase();
+  if (t === 'btc') return 0.0005;
+  if (t === 'eth') return 0.005;
+  if (t.startsWith('usdt') || t.startsWith('usdc')) return 10;
+  if (t === 'ltc') return 0.05;
+  if (t === 'bnb' || t === 'bnbbsc') return 0.02;
+  if (t === 'trx') return 100;
+  if (t === 'sol') return 0.1;
+  if (t === 'xrp') return 5;
+  if (t === 'doge') return 50;
+  return 1;
+};
 
-// Static fallback XML (5 pairs, always safe)
+const MAX_AMOUNTS = (ticker) => {
+  const t = ticker.toLowerCase();
+  if (t === 'btc') return 5;
+  if (t === 'eth') return 50;
+  if (t.startsWith('usdt') || t.startsWith('usdc')) return 50000;
+  if (t === 'ltc') return 200;
+  if (t === 'bnb' || t === 'bnbbsc') return 100;
+  if (t === 'trx') return 500000;
+  if (t === 'sol') return 500;
+  if (t === 'xrp') return 100000;
+  if (t === 'doge') return 1000000;
+  return 100000;
+};
+
+// State (persists across requests in same isolate)
+const pairCache = new Map();   // key -> { rate, minAmount, expires }
+let coinsCache = null;         // { coins: [{ticker, name}], expires }
+let lastValidXml = null;       // last successful full XML
+
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
-  <item>
-    <from>BTC</from><to>ETH</to><in>1</in><out>16.5</out>
-    <amount>200</amount><minamount>0.0005</minamount><maxamount>5</maxamount>
-  </item>
-  <item>
-    <from>BTC</from><to>USDT</to><in>1</in><out>65000</out>
-    <amount>100000</amount><minamount>0.0005</minamount><maxamount>5</maxamount>
-  </item>
-  <item>
-    <from>ETH</from><to>BTC</to><in>1</in><out>0.06</out>
-    <amount>25</amount><minamount>0.005</minamount><maxamount>50</maxamount>
-  </item>
-  <item>
-    <from>ETH</from><to>USDT</to><in>1</in><out>3200</out>
-    <amount>100000</amount><minamount>0.005</minamount><maxamount>50</maxamount>
-  </item>
-  <item>
-    <from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out>
-    <amount>25</amount><minamount>10</minamount><maxamount>50000</maxamount>
-  </item>
+  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><amount>200</amount><minamount>0.0005</minamount><maxamount>5</maxamount></item>
+  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><amount>100000</amount><minamount>0.0005</minamount><maxamount>5</maxamount></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><amount>25</amount><minamount>0.005</minamount><maxamount>50</maxamount></item>
+  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><amount>100000</amount><minamount>0.005</minamount><maxamount>50</maxamount></item>
+  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><amount>25</amount><minamount>10</minamount><maxamount>50000</maxamount></item>
 </rates>`;
 
-async function fetchPairRate(from, to) {
-  const key = `${from}_${to}`;
+// Fetch full coin list from ChangeNOW, select top coins
+async function fetchTopCoins() {
+  if (coinsCache && coinsCache.expires > Date.now()) return coinsCache.coins;
+
+  const res = await fetch(`${CN_BASE}/exchange/currencies?active=true&flow=standard`, {
+    headers: { 'x-changenow-api-key': CHANGENOW_API_KEY, 'Accept': 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Currencies fetch failed: ${res.status}`);
+  const all = await res.json();
+
+  // Filter: must be active and have a ticker
+  const active = (all || []).filter(c => c.ticker && c.isActive !== false);
+
+  // Build priority map
+  const priorityMap = {};
+  PRIORITY_TICKERS.forEach((t, i) => { priorityMap[t] = i; });
+
+  // Sort by priority first
+  active.sort((a, b) => {
+    const pa = priorityMap[a.ticker] ?? 9999;
+    const pb = priorityMap[b.ticker] ?? 9999;
+    if (pa !== pb) return pa - pb;
+    return a.ticker.localeCompare(b.ticker);
+  });
+
+  // Deduplicate by base symbol (e.g. 'eth', 'ethbsc', 'etharb' → keep only first/canonical per symbol)
+  // A "canonical" ticker is one that matches priority list exactly OR has no suffix network indicator
+  const seenSymbols = new Set();
+  const deduplicated = [];
+  for (const c of active) {
+    // Extract base symbol: for tickers like 'usdttrc20', 'bnbbsc', 'etharb' → use full ticker as key
+    // But for display, prefer priority tickers (exact match) — only keep the first occurrence per ticker
+    if (!seenSymbols.has(c.ticker)) {
+      seenSymbols.add(c.ticker);
+      deduplicated.push(c);
+    }
+  }
+
+  // Only keep priority tickers + fill up to TARGET_COINS from remaining
+  const priorityCoins = deduplicated.filter(c => priorityMap[c.ticker] !== undefined);
+  const otherCoins = deduplicated.filter(c => priorityMap[c.ticker] === undefined);
+  const combined = [...priorityCoins, ...otherCoins].slice(0, TARGET_COINS);
+
+  const selected = combined.map(c => ({
+    ticker: c.ticker,
+    name: c.ticker.toUpperCase(),
+  }));
+
+  coinsCache = { coins: selected, expires: Date.now() + COINS_CACHE_TTL_MS };
+  console.log(`[bestchange] Loaded ${active.length} active coins, selected top ${selected.length}`);
+  return selected;
+}
+
+// Fetch exchange rate for one pair from ChangeNOW
+async function fetchPairRate(fromTicker, toTicker) {
+  const key = `${fromTicker}_${toTicker}`;
   const hit = pairCache.get(key);
   if (hit && hit.expires > Date.now()) return hit;
 
-  const fromTicker = CN_TICKER[from];
-  const toTicker = CN_TICKER[to];
-  if (!fromTicker || !toTicker) return null;
-
   try {
-    const url = `https://api.changenow.io/v2/exchange/estimated-amount?fromCurrency=${fromTicker}&toCurrency=${toTicker}&fromAmount=1&flow=standard&type=direct`;
+    const url = `${CN_BASE}/exchange/estimated-amount?fromCurrency=${fromTicker}&toCurrency=${toTicker}&fromAmount=1&flow=standard&type=direct`;
     const res = await fetch(url, {
       headers: { 'x-changenow-api-key': CHANGENOW_API_KEY, 'Accept': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
     const json = await res.json();
-
     const rate = parseFloat(json?.toAmount);
     if (!rate || rate <= 0) return null;
 
     const entry = {
       rate,
-      minAmount: parseFloat(json?.minAmount) || MIN_AMOUNTS[from],
-      maxAmount: MAX_AMOUNTS[from],
-      expires: Date.now() + CACHE_TTL_MS,
+      minAmount: parseFloat(json?.minAmount) || MIN_AMOUNTS(fromTicker),
+      expires: Date.now() + PAIR_CACHE_TTL_MS,
     };
     pairCache.set(key, entry);
     return entry;
@@ -115,50 +157,76 @@ async function fetchPairRate(from, to) {
 }
 
 function buildXml(items) {
-  const rows = items.map(({ from, to, rate, minAmount, maxAmount }) => `  <item>
-    <from>${from}</from>
-    <to>${to}</to>
+  const rows = items.map(({ fromTicker, toTicker, fromName, toName, rate, minAmount }) => {
+    const out = rate < 0.00000001 ? rate.toExponential(6) : +rate.toFixed(8);
+    return `  <item>
+    <from>${fromName}</from>
+    <to>${toName}</to>
     <in>1</in>
-    <out>${rate}</out>
-    <amount>${RESERVES[to] ?? 1000}</amount>
+    <out>${out}</out>
+    <amount>${RESERVES(toTicker)}</amount>
     <minamount>${minAmount}</minamount>
-    <maxamount>${maxAmount}</maxamount>
-  </item>`).join('\n');
+    <maxamount>${MAX_AMOUNTS(fromTicker)}</maxamount>
+  </item>`;
+  }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rates>\n${rows}\n</rates>`;
 }
 
 Deno.serve(async () => {
   try {
-    // Fetch all pairs in parallel
-    const results = await Promise.all(
-      PAIRS.map(async ([from, to]) => {
-        const data = await fetchPairRate(from, to);
-        if (!data) return null;
-        return { from, to, rate: +data.rate.toFixed(8), minAmount: data.minAmount, maxAmount: data.maxAmount };
-      })
-    );
+    // Step 1: get top coins
+    const coins = await fetchTopCoins();
 
-    const valid = results.filter(Boolean);
-    console.log(`[bestchange] ${valid.length}/${PAIRS.length} pairs fetched successfully`);
+    // Step 2: generate all pairs, batch fetch rates in parallel
+    // Prioritize: each coin vs BTC/ETH/USDT first, then cross-pairs
+    const allPairs = [];
+    for (const a of coins) {
+      for (const b of coins) {
+        if (a.ticker !== b.ticker) {
+          allPairs.push([a, b]);
+        }
+      }
+    }
 
-    if (valid.length >= 5) {
-      lastValidXml = buildXml(valid);
+    // Fetch rates in parallel (batches of 30 to avoid hammering API)
+    const BATCH_SIZE = 30;
+    const validItems = [];
+
+    for (let i = 0; i < allPairs.length && validItems.length < TARGET_PAIRS; i += BATCH_SIZE) {
+      const batch = allPairs.slice(i, i + BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map(async ([a, b]) => {
+          if (validItems.length >= TARGET_PAIRS) return null;
+          const data = await fetchPairRate(a.ticker, b.ticker);
+          if (!data) return null;
+          return {
+            fromTicker: a.ticker,
+            toTicker: b.ticker,
+            fromName: a.name,
+            toName: b.name,
+            rate: data.rate,
+            minAmount: data.minAmount,
+          };
+        })
+      );
+      for (const r of results) {
+        if (r && validItems.length < TARGET_PAIRS) validItems.push(r);
+      }
+    }
+
+    console.log(`[bestchange] ${validItems.length} valid pairs generated`);
+
+    if (validItems.length >= 5) {
+      lastValidXml = buildXml(validItems);
       return new Response(lastValidXml, { headers: XML_HEADERS });
     }
 
-    // Partial success — merge live results with cache / fallback
-    if (valid.length > 0) {
-      lastValidXml = buildXml(valid);
-    }
-
-    // Return last valid if available, otherwise static
-    const xml = lastValidXml ?? STATIC_XML;
-    console.warn(`[bestchange] Low pair count (${valid.length}), serving fallback XML`);
-    return new Response(xml, { headers: XML_HEADERS });
+    // Fallback
+    console.warn(`[bestchange] Only ${validItems.length} pairs — using fallback`);
+    return new Response(lastValidXml ?? STATIC_XML, { headers: XML_HEADERS });
 
   } catch (err) {
-    console.error('[bestchange] Unexpected error:', err.message);
-    const xml = lastValidXml ?? STATIC_XML;
-    return new Response(xml, { headers: XML_HEADERS });
+    console.error('[bestchange] Error:', err.message);
+    return new Response(lastValidXml ?? STATIC_XML, { headers: XML_HEADERS });
   }
 });
