@@ -1,3 +1,5 @@
+import { getCoinName, getActiveLang } from '@/lib/coinNames';
+
 /**
  * CoinLabel — displays a coin's full name (or symbol fallback) as a styled text badge.
  * No images/logos are rendered.
@@ -24,7 +26,8 @@ function colorForCode(code) {
 }
 
 export default function CoinLabel({ code, name, size = 'md' }) {
-  const displayName = name || code || '?';
+  const lang = getActiveLang();
+  const displayName = getCoinName(code, name, lang) || code || '?';
   const [from, to] = colorForCode(code);
 
   const isSmall = size === 'sm';

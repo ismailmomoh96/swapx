@@ -1,18 +1,22 @@
 import { useState, useMemo } from 'react';
 import { Search, ChevronDown, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getCoinName, getActiveLang } from '@/lib/coinNames';
 
 export default function CoinSelector({ coins, selected, onSelect, label }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const lang = getActiveLang();
 
   const filtered = useMemo(() => {
     if (!coins) return [];
     const q = search.toLowerCase();
     return coins.filter(c =>
-      c.code?.toLowerCase().includes(q) || c.name?.toLowerCase().includes(q)
+      c.code?.toLowerCase().includes(q) ||
+      c.name?.toLowerCase().includes(q) ||
+      getCoinName(c.code, c.name, lang).toLowerCase().includes(q)
     ).slice(0, 40);
-  }, [coins, search]);
+  }, [coins, search, lang]);
 
   const coin = coins?.find(c => c.code === selected);
   const getImg = (c) => c?.logo || c?.image;
@@ -34,7 +38,7 @@ export default function CoinSelector({ coins, selected, onSelect, label }) {
           )}
           <div className="text-left">
             <p className="font-semibold text-sm text-foreground">{coin?.code || 'Select'}</p>
-            <p className="text-xs text-muted-foreground truncate max-w-[80px]">{coin?.network || coin?.name || ''}</p>
+            <p className="text-xs text-muted-foreground truncate max-w-[80px]">{coin?.network || getCoinName(coin?.code, coin?.name, lang) || ''}</p>
           </div>
         </div>
         <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -84,7 +88,7 @@ export default function CoinSelector({ coins, selected, onSelect, label }) {
                       )}
                       <div className="text-left flex-1 min-w-0">
                         <p className="font-semibold text-sm text-foreground">{c.code}</p>
-                        <p className="text-xs text-muted-foreground truncate">{c.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{getCoinName(c.code, c.name, lang)}</p>
                       </div>
                       {c.network && (
                         <span className="text-xs text-muted-foreground bg-secondary px-1.5 py-0.5 rounded">{c.network}</span>

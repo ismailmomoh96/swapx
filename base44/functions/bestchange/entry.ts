@@ -16,19 +16,28 @@ const PRIORITY_TICKERS = [
   'ada','matic','avax','dot','link','ton','usdc','shib','uni','xlm','atom',
 ];
 
-// Static reserves by ticker prefix
+// Reserve amounts indexed by OUTPUT coin ticker (shown to exchange monitors)
+const RESERVE_MAP = {
+  btc:        10,
+  eth:        200,
+  usdt:       100000,
+  usdttrc20:  100000,
+  usdterc20:  100000,
+  usdtbep20:  100000,
+  usdc:       100000,
+  ltc:        500,
+  xrp:        50000,
+  trx:        200000,
+  bnb:        300,
+  bnbbsc:     300,
+  doge:       1000000,
+  sol:        1000,
+  ada:        200000,
+};
+
 const RESERVES = (ticker) => {
-  const t = ticker.toLowerCase();
-  if (t === 'btc')                    return 25;
-  if (t === 'eth')                    return 200;
-  if (t.startsWith('usdt') || t.startsWith('usdc')) return 100000;
-  if (t === 'ltc')                    return 500;
-  if (t === 'bnb' || t === 'bnbbsc')  return 300;
-  if (t === 'trx')                    return 2000000;
-  if (t === 'sol')                    return 1000;
-  if (t === 'xrp')                    return 500000;
-  if (t === 'doge')                   return 2000000;
-  return 10000;
+  const t = (ticker || '').toLowerCase();
+  return RESERVE_MAP[t] || 10000;
 };
 
 const MIN_AMOUNTS = (ticker) => {
@@ -66,11 +75,11 @@ let lastValidXml = null;       // last successful full XML
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
-  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><amount>200</amount><minamount>0.0005</minamount><maxamount>5</maxamount></item>
-  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><amount>100000</amount><minamount>0.0005</minamount><maxamount>5</maxamount></item>
-  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><amount>25</amount><minamount>0.005</minamount><maxamount>50</maxamount></item>
-  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><amount>100000</amount><minamount>0.005</minamount><maxamount>50</maxamount></item>
-  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><amount>25</amount><minamount>10</minamount><maxamount>50000</maxamount></item>
+  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><minamount>0.0005</minamount><maxamount>5</maxamount><reserve>200</reserve></item>
+  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><minamount>0.0005</minamount><maxamount>5</maxamount><reserve>100000</reserve></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><minamount>0.005</minamount><maxamount>50</maxamount><reserve>10</reserve></item>
+  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><minamount>0.005</minamount><maxamount>50</maxamount><reserve>100000</reserve></item>
+  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><minamount>10</minamount><maxamount>50000</maxamount><reserve>10</reserve></item>
 </rates>`;
 
 // Fetch full coin list from ChangeNOW, select top coins
@@ -159,14 +168,15 @@ async function fetchPairRate(fromTicker, toTicker) {
 function buildXml(items) {
   const rows = items.map(({ fromTicker, toTicker, fromName, toName, rate, minAmount }) => {
     const out = rate < 0.00000001 ? rate.toExponential(6) : +rate.toFixed(8);
+    const reserve = RESERVES(toTicker);
     return `  <item>
     <from>${fromName}</from>
     <to>${toName}</to>
     <in>1</in>
     <out>${out}</out>
-    <amount>${RESERVES(toTicker)}</amount>
     <minamount>${minAmount}</minamount>
     <maxamount>${MAX_AMOUNTS(fromTicker)}</maxamount>
+    <reserve>${reserve}</reserve>
   </item>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rates>\n${rows}\n</rates>`;
