@@ -54,18 +54,21 @@ const MIN_AMOUNTS = (ticker) => {
   return 1;
 };
 
+// maxamount must be >= reserve of the same coin so monitors can compute a valid USD reserve.
+// Rule: maxamount >= reserve (they use the same coin, same unit).
 const MAX_AMOUNTS = (ticker) => {
   const t = ticker.toLowerCase();
-  if (t === 'btc') return 5;
-  if (t === 'eth') return 50;
-  if (t.startsWith('usdt') || t.startsWith('usdc')) return 50000;
-  if (t === 'ltc') return 200;
-  if (t === 'bnb' || t === 'bnbbsc') return 100;
-  if (t === 'trx') return 500000;
-  if (t === 'sol') return 500;
-  if (t === 'xrp') return 100000;
-  if (t === 'doge') return 1000000;
-  return 100000;
+  if (t === 'btc')                              return 10;       // reserve=10
+  if (t === 'eth')                              return 200;      // reserve=200
+  if (t.startsWith('usdt') || t.startsWith('usdc')) return 100000; // reserve=100000
+  if (t === 'ltc')                              return 500;      // reserve=500
+  if (t === 'bnb' || t === 'bnbbsc')            return 300;      // reserve=300
+  if (t === 'trx')                              return 200000;   // reserve=200000
+  if (t === 'sol')                              return 1000;     // reserve=1000
+  if (t === 'xrp')                              return 50000;    // reserve=50000
+  if (t === 'doge')                             return 1000000;  // reserve=1000000
+  if (t === 'ada')                              return 200000;   // reserve=200000
+  return 10000; // default fallback
 };
 
 // State (persists across requests in same isolate)
@@ -75,11 +78,11 @@ let lastValidXml = null;       // last successful full XML
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
-  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><minamount>0.0005</minamount><maxamount>5</maxamount><reserve>200</reserve></item>
-  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><minamount>0.0005</minamount><maxamount>5</maxamount><reserve>100000</reserve></item>
-  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><minamount>0.005</minamount><maxamount>50</maxamount><reserve>10</reserve></item>
-  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><minamount>0.005</minamount><maxamount>50</maxamount><reserve>100000</reserve></item>
-  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><minamount>10</minamount><maxamount>50000</maxamount><reserve>10</reserve></item>
+  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>200</reserve></item>
+  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>100000</reserve></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>10</reserve></item>
+  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>100000</reserve></item>
+  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><minamount>10</minamount><maxamount>100000</maxamount><reserve>10</reserve></item>
 </rates>`;
 
 // Fetch full coin list from ChangeNOW, select top coins
