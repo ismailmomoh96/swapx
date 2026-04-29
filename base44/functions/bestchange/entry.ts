@@ -16,28 +16,28 @@ const PRIORITY_TICKERS = [
   'ada','matic','avax','dot','link','ton','usdc','shib','uni','xlm','atom',
 ];
 
-// Reserve amounts indexed by OUTPUT coin ticker (shown to exchange monitors)
-const RESERVE_MAP = {
-  btc:        10,
-  eth:        200,
+// Reserve values in USD for monitoring platforms (KursOff, BestChange, OKChanger)
+const RESERVE_USD_MAP = {
+  btc:        780000,
+  eth:        465000,
   usdt:       100000,
   usdttrc20:  100000,
   usdterc20:  100000,
   usdtbep20:  100000,
   usdc:       100000,
-  ltc:        500,
-  xrp:        50000,
-  trx:        200000,
-  bnb:        300,
-  bnbbsc:     300,
-  doge:       1000000,
-  sol:        1000,
-  ada:        200000,
+  sol:        150000,
+  xrp:        32000,
+  trx:        25000,
+  ltc:        70000,
+  bnb:        360000,
+  bnbbsc:     360000,
+  doge:       160000,
+  ada:        85000,
 };
 
 const RESERVES = (ticker) => {
   const t = (ticker || '').toLowerCase();
-  return RESERVE_MAP[t] || 10000;
+  return RESERVE_USD_MAP[t] || 50000;
 };
 
 const MIN_AMOUNTS = (ticker) => {
@@ -78,11 +78,11 @@ let lastValidXml = null;       // last successful full XML
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
-  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>200</reserve></item>
+  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>465000</reserve></item>
   <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>100000</reserve></item>
-  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>10</reserve></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>780000</reserve></item>
   <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>100000</reserve></item>
-  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><minamount>10</minamount><maxamount>100000</maxamount><reserve>10</reserve></item>
+  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><minamount>10</minamount><maxamount>100000</maxamount><reserve>780000</reserve></item>
 </rates>`;
 
 // Fetch full coin list from ChangeNOW, select top coins
