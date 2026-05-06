@@ -78,11 +78,11 @@ let lastValidXml = null;       // last successful full XML
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
-  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>465000</reserve></item>
-  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><minamount>0.0005</minamount><maxamount>10</maxamount><reserve>100000</reserve></item>
-  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>780000</reserve></item>
-  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><minamount>0.005</minamount><maxamount>200</maxamount><reserve>100000</reserve></item>
-  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><minamount>10</minamount><maxamount>100000</maxamount><reserve>780000</reserve></item>
+  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><amount>465000</amount></item>
+  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><amount>100000</amount></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><amount>780000</amount></item>
+  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><amount>100000</amount></item>
+  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><amount>780000</amount></item>
 </rates>`;
 
 // Fetch full coin list from ChangeNOW, select top coins
@@ -169,17 +169,15 @@ async function fetchPairRate(fromTicker, toTicker) {
 }
 
 function buildXml(items) {
-  const rows = items.map(({ fromTicker, toTicker, fromName, toName, rate, minAmount }) => {
+  const rows = items.map(({ fromTicker, toTicker, fromName, toName, rate }) => {
     const out = rate < 0.00000001 ? rate.toExponential(6) : +rate.toFixed(8);
-    const reserve = RESERVES(toTicker);
+    const amount = RESERVES(toTicker);
     return `  <item>
     <from>${fromName}</from>
     <to>${toName}</to>
     <in>1</in>
     <out>${out}</out>
-    <minamount>${minAmount}</minamount>
-    <maxamount>${MAX_AMOUNTS(fromTicker)}</maxamount>
-    <reserve>${reserve}</reserve>
+    <amount>${amount}</amount>
   </item>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rates>\n${rows}\n</rates>`;
