@@ -12,8 +12,7 @@ const PAIRS = [
   { from: 'ETH', to: 'USDT' },
 ];
 
-const MIN_AMOUNT = { BTC: 0.0001, ETH: 0.001, USDT: 10 };
-const RESERVE    = { BTC: 2,      ETH: 20,     USDT: 50000 };
+const RESERVE = { BTC: 780000, ETH: 465000, USDT: 100000 };
 
 // cache: key -> { rate, expires }
 const cache = new Map();
@@ -63,9 +62,9 @@ Deno.serve(async () => {
     .map(({ from, to, rate }) => `  <item>
     <from>${from}</from>
     <to>${to}</to>
-    <rate>${rate}</rate>
-    <minamount>${MIN_AMOUNT[from]}</minamount>
-    <reserve>${RESERVE[to]}</reserve>
+    <in>1</in>
+    <out>${rate}</out>
+    <amount>${RESERVE[to] || 50000}</amount>
   </item>`)
     .join('\n');
 
