@@ -12,7 +12,8 @@ const PAIRS = [
   { from: 'ETH', to: 'USDT' },
 ];
 
-const RESERVE = { BTC: 780000, ETH: 465000, USDT: 100000 };
+// Reserves expressed in destination coin units (not USD) — realistic operational levels
+const RESERVE = { BTC: 5, ETH: 80, USDT: 50000 };
 
 // cache: key -> { rate, expires }
 const cache = new Map();

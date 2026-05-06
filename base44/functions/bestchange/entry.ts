@@ -16,28 +16,30 @@ const PRIORITY_TICKERS = [
   'ada','matic','avax','dot','link','ton','usdc','shib','uni','xlm','atom',
 ];
 
-// Reserve values in USD for monitoring platforms (KursOff, BestChange, OKChanger)
+// Reserves expressed in destination coin units — conservative operational levels
+// These represent realistic available liquidity, not theoretical maximums.
 const RESERVE_USD_MAP = {
-  btc:        780000,
-  eth:        465000,
-  usdt:       100000,
-  usdttrc20:  100000,
-  usdterc20:  100000,
-  usdtbep20:  100000,
-  usdc:       100000,
-  sol:        150000,
-  xrp:        32000,
-  trx:        25000,
-  ltc:        70000,
-  bnb:        360000,
-  bnbbsc:     360000,
-  doge:       160000,
-  ada:        85000,
+  btc:        5,
+  eth:        80,
+  usdt:       50000,
+  usdttrc20:  50000,
+  usdterc20:  30000,
+  usdtbep20:  20000,
+  usdc:       30000,
+  sol:        500,
+  xrp:        20000,
+  trx:        200000,
+  ltc:        200,
+  bnb:        100,
+  bnbbsc:     100,
+  doge:       300000,
+  ada:        50000,
 };
 
+// Returns reserve in destination coin units
 const RESERVES = (ticker) => {
   const t = (ticker || '').toLowerCase();
-  return RESERVE_USD_MAP[t] || 50000;
+  return RESERVE_USD_MAP[t] || 500; // default: 500 coin units for unknown tokens
 };
 
 const MIN_AMOUNTS = (ticker) => {
@@ -78,11 +80,11 @@ let lastValidXml = null;       // last successful full XML
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
-  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><amount>465000</amount></item>
-  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><amount>100000</amount></item>
-  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><amount>780000</amount></item>
-  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><amount>100000</amount></item>
-  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><amount>780000</amount></item>
+  <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><amount>80</amount></item>
+  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><amount>50000</amount></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><amount>5</amount></item>
+  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><amount>50000</amount></item>
+  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><amount>5</amount></item>
 </rates>`;
 
 // Fetch full coin list from ChangeNOW, select top coins
