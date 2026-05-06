@@ -67,6 +67,11 @@
       "type": "string",
       "format": "date-time"
     },
+    "last_checked": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time this order's status was synced with the provider"
+    },
     "ip_address": {
       "type": "string",
       "description": "Client IP address at time of order creation"
@@ -108,5 +113,34 @@
     "order_id",
     "from_currency",
     "to_currency"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_id": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
 }

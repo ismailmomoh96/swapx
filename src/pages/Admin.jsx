@@ -58,6 +58,19 @@ export default function Admin() {
     loadOrders();
   };
 
+  const [syncing, setSyncing] = useState(false);
+  const handleSyncStatuses = async () => {
+    setSyncing(true);
+    setBackfillMsg('');
+    const res = await base44.functions.invoke('syncOrderStatuses', {});
+    const d = res.data;
+    setBackfillMsg(d?.message
+      ? `Sync complete: ${d.updated} updated, ${d.expired} expired, ${d.failed} failed (${d.checked} checked)`
+      : 'Sync done');
+    setSyncing(false);
+    loadOrders();
+  };
+
   const handleStatusUpdate = (id, newStatus) => {
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status: newStatus } : o));
   };
@@ -135,6 +148,10 @@ export default function Admin() {
                   <Users className="w-4 h-4" />Referrals
                 </Button>
               </Link>
+              <Button variant="outline" onClick={handleSyncStatuses} disabled={syncing} className="text-xs gap-2">
+                {syncing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
+                {syncing ? 'Syncing...' : 'Sync Statuses'}
+              </Button>
               <Button variant="outline" onClick={handleBackfill} disabled={backfilling} className="text-xs gap-2">
                 {backfilling ? <RefreshCw className="w-3 h-3 animate-spin" /> : <BarChart3 className="w-3 h-3" />}
                 {backfilling ? 'Backfilling...' : 'Fix Volume'}

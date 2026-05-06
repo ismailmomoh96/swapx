@@ -140,6 +140,7 @@ export default function OrderDetailModal({ order, onClose, onStatusUpdate }) {
               <Row label="Created" value={order?.created_date ? new Date(order.created_date).toLocaleString() : null} />
               <Row label="Updated" value={order?.updated_date ? new Date(order.updated_date).toLocaleString() : null} />
               <Row label="Expires" value={order?.expires_at ? new Date(order.expires_at).toLocaleString() : null} />
+              <Row label="Last Checked" value={order?.last_checked ? new Date(order.last_checked).toLocaleString() : 'Never'} />
               <Row label="User" value={order?.user_id || 'Anonymous'} />
               {order?.email && <Row label="Email" value={order.email} />}
             </div>
