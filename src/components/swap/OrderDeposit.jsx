@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { formatAmount } from '@/utils/format';
-import { Copy, ExternalLink, CheckCircle2, Clock, QrCode } from 'lucide-react';
+import { Copy, ExternalLink, CheckCircle2, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import CountdownTimer from '@/components/shared/CountdownTimer';
 
 
 function QRCodeDisplay({ value, size = 140 }) {
@@ -17,31 +18,6 @@ function QRCodeDisplay({ value, size = 140 }) {
   );
 }
 
-function CountdownTimer({ expiresAt }) {
-  const [timeLeft, setTimeLeft] = useState('');
-
-  useEffect(() => {
-    if (!expiresAt) return;
-    const tick = () => {
-      const diff = Math.max(0, expiresAt - Date.now());
-      const m = Math.floor(diff / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      setTimeLeft(diff === 0 ? 'Expired' : `${m}:${s.toString().padStart(2, '0')}`);
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [expiresAt]);
-
-  const isExpiring = timeLeft && timeLeft !== 'Expired' && parseInt(timeLeft) < 5;
-
-  return (
-    <div className={`flex items-center gap-1.5 text-sm font-medium ${isExpiring ? 'text-destructive' : 'text-yellow-400'}`}>
-      <Clock className="w-4 h-4" />
-      <span>{timeLeft || '—'}</span>
-    </div>
-  );
-}
 
 const ACTIVE_STATUSES = new Set(['NEW', 'PENDING']);
 const REDIRECT_STATUSES = new Set(['EXCHANGE', 'WITHDRAW', 'DONE']);

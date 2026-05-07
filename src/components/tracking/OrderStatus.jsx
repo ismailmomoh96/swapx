@@ -2,6 +2,7 @@ import { CheckCircle2, Clock, ArrowRight, Loader2, AlertTriangle, ExternalLink, 
 import { formatAmount } from '@/utils/format';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
+import CountdownTimer from '@/components/shared/CountdownTimer';
 
 function QRCodeDisplay({ value, size = 130 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -81,6 +82,7 @@ export default function OrderStatus({ order }) {
 
   const status = order.status;
   const currentStep = STATUS_ORDER[status] ?? 0;
+  const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : null;
   const isComplete = status === 'DONE';
   const isExpired = status === 'EXPIRED';
   const isEmergency = status === 'EMERGENCY';
@@ -125,13 +127,18 @@ export default function OrderStatus({ order }) {
       <div className={`rounded-2xl p-5 border ${statusConfig.bgClass}`}>
         <div className="flex items-center gap-3">
           {statusConfig.icon}
-          <div>
+          <div className="flex-1">
             <p className="font-space font-bold text-lg text-foreground">
               {statusConfig.title}
             </p>
             <p className="text-sm text-muted-foreground">
               {statusConfig.desc}
             </p>
+            {isAwaiting && expiresAt && (
+              <div className="mt-2">
+                <CountdownTimer expiresAt={expiresAt} />
+              </div>
+            )}
           </div>
         </div>
       </div>
