@@ -90,7 +90,7 @@ export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
         <div className="flex items-center gap-2">
           {rateType === 'fixed' ? (
             <>
-              <span className="text-xs font-semibold text-foreground">Locked Rate</span>
+              <span className="text-xs font-semibold text-foreground">Guaranteed amount</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
                 Includes all fees
               </span>
