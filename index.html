@@ -8,14 +8,27 @@
     <title>SwapX — Instant Crypto Exchange | No Account Required</title>
     <meta name="description" content="Swap Bitcoin, Ethereum, Solana and 100+ cryptocurrencies instantly. No account needed. Best floating and fixed rates with fast, private, non-custodial exchanges." />
     <meta name="keywords" content="crypto swap, instant crypto exchange, bitcoin swap, ethereum exchange, no KYC crypto, non-custodial swap, SwapX" />
+    <link rel="canonical" href="https://swapx.pro" />
+    <meta property="og:url" content="https://swapx.pro" />
     <meta property="og:title" content="SwapX — Instant Crypto Exchange" />
     <meta property="og:description" content="Swap 100+ cryptocurrencies instantly. No account required. Fast, private, non-custodial." />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SwapX" />
+    <meta name="robots" content="index, follow" />
     <!-- 
       Pre-render language bootstrap:
       Read saved language from localStorage and set the googtrans cookie
       BEFORE the page renders to prevent any flicker or auto-language switching.
     -->
+    <script>
+      // Canonical redirect: www.swapx.pro → swapx.pro (single-step, no chains)
+      (function() {
+        var h = location.hostname;
+        if (h === 'www.swapx.pro') {
+          location.replace('https://swapx.pro' + location.pathname + location.search + location.hash);
+        }
+      })();
+    </script>
     <script>
       (function() {
         var saved = localStorage.getItem('swapx_lang');
