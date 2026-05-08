@@ -13,9 +13,7 @@ const XML_CACHE_TTL_MS     = 3 * 60 * 1000;  // 3 min assembled XML cache
 const PER_PAIR_TIMEOUT_MS  = 3500;            // abort individual pair fetches early
 const REQUEST_DEADLINE_MS  = 6000;            // hard cap on total request time
 
-const TARGET_PAIRS = 60;
-const TARGET_COINS = 20;
-const MAX_CONCURRENT = 60; // fire all pairs at once — ChangeNOW handles it fine
+const TARGET_COINS = 20; // top coins to cross-pair (20×19 = 380 max pairs)
 
 // Priority coins — ordered by importance
 const PRIORITY_TICKERS = [
@@ -133,39 +131,44 @@ function buildXml(items) {
 async function generateXml(deadline) {
   const coins = await fetchTopCoins();
 
-  // Build ordered pair list: priority pairs first (each coin ↔ BTC/ETH/USDT), then rest
-  const priorityAnchors = ['btc', 'eth', 'usdttrc20', 'usdc'];
-  const anchorSet = new Set(priorityAnchors);
-  const priorityPairs = [];
-  const otherPairs    = [];
-
+  // All N×(N-1) directed pairs
+  const allPairs = [];
   for (const a of coins) {
     for (const b of coins) {
-      if (a.ticker === b.ticker) continue;
-      if (anchorSet.has(a.ticker) || anchorSet.has(b.ticker)) {
-        priorityPairs.push([a, b]);
-      } else {
-        otherPairs.push([a, b]);
-      }
+      if (a.ticker !== b.ticker) allPairs.push([a, b]);
     }
   }
 
-  // Fire ALL pairs simultaneously — no sequential batching
-  const allPairs = [...priorityPairs, ...otherPairs];
-  const timeLeft = Math.max(500, deadline - Date.now());
+  // For each pair: if cached (fresh or stale) return instantly, otherwise fetch with deadline.
+  // Use allSettled so a slow/failed pair never blocks the others.
+  const timeLeft = Math.max(1000, deadline - Date.now());
 
-  const results = await Promise.all(
-    allPairs.map(([a, b]) =>
-      Promise.race([
-        fetchPairRate(a.ticker, b.ticker).then(data =>
+  const results = await Promise.allSettled(
+    allPairs.map(([a, b]) => {
+      const key = `${a.ticker}_${b.ticker}`;
+      const hit = pairCache.get(key);
+      const now = Date.now();
+
+      // Already in cache (fresh or stale) — resolve immediately, no network call
+      if (hit && hit.staleExpires > now) {
+        return Promise.resolve({ fromTicker: a.ticker, toTicker: b.ticker, fromName: a.name, toName: b.name, rate: hit.rate });
+      }
+
+      // Not cached — fetch with per-request deadline
+      return Promise.race([
+        fetchPairRateFresh(key, a.ticker, b.ticker).then(data =>
           data ? { fromTicker: a.ticker, toTicker: b.ticker, fromName: a.name, toName: b.name, rate: data.rate } : null
         ),
         new Promise(res => setTimeout(() => res(null), timeLeft)),
-      ])
-    )
+      ]);
+    })
   );
 
-  const validItems = results.filter(Boolean).slice(0, TARGET_PAIRS);
+  // Collect all fulfilled non-null results — no cap, include every valid pair
+  const validItems = results
+    .filter(r => r.status === 'fulfilled' && r.value !== null)
+    .map(r => r.value);
+
   return validItems;
 }
 
@@ -173,7 +176,7 @@ async function generateXml(deadline) {
 function scheduleBackgroundRefresh() {
   if (bgRefreshing) return;
   bgRefreshing = true;
-  const deadline = Date.now() + 12000; // bg can take longer
+  const deadline = Date.now() + 20000; // bg refresh — no scanner timeout risk, let all pairs complete
   generateXml(deadline)
     .then(items => {
       if (items.length >= 5) {
@@ -214,7 +217,7 @@ Deno.serve(async () => {
       return new Response(xml, { headers: XML_HEADERS });
     }
 
-    console.warn(`[bestchange] Only ${items.length} pairs — fallback`);
+    console.warn(`[bestchange] Only ${items.length} pairs — serving stale or fallback`);
     return new Response(lastValidXml ?? STATIC_XML, { headers: XML_HEADERS });
 
   } catch (err) {
