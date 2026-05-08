@@ -1,123 +1,131 @@
 // bestchange — Dynamic XML rate feed for BestChange / OKChanger / ExchangeHunter
-// Optimized: all pairs fetched in parallel, stale-while-revalidate cache, bg refresh.
+// Uses a hardcoded curated coin list with verified ChangeNOW tickers.
+// Cold start: concurrency-pooled fetches. Warm: sub-ms from cache.
 
 const CHANGENOW_API_KEY = Deno.env.get("CHANGENOW_API_KEY");
 const CN_BASE = "https://api.changenow.io/v2";
 const XML_HEADERS = { 'Content-Type': 'application/xml; charset=UTF-8', 'Access-Control-Allow-Origin': '*' };
 
-// Cache TTLs
-const PAIR_CACHE_TTL_MS    = 4 * 60 * 1000;  // 4 min — fresh window
-const PAIR_STALE_TTL_MS    = 8 * 60 * 1000;  // 8 min — serve stale while refreshing
-const COINS_CACHE_TTL_MS   = 30 * 60 * 1000; // 30 min coin list
-const XML_CACHE_TTL_MS     = 3 * 60 * 1000;  // 3 min assembled XML cache
-const PER_PAIR_TIMEOUT_MS  = 3500;            // abort individual pair fetches early
-const REQUEST_DEADLINE_MS  = 6000;            // hard cap on total request time
+const PAIR_CACHE_TTL_MS  = 5 * 60 * 1000;  // 5 min fresh
+const PAIR_STALE_TTL_MS  = 15 * 60 * 1000; // 15 min stale-serve
+const XML_CACHE_TTL_MS   = 4 * 60 * 1000;  // 4 min assembled XML
+const PER_PAIR_TIMEOUT   = 6000;
+const CONCURRENCY        = 12;  // balanced: fast enough, below ChangeNOW rate limit
+const RETRY_DELAY_MS     = 600; // wait before retrying a 429
 
-const TARGET_COINS = 20; // top coins to cross-pair (20×19 = 380 max pairs)
-
-// Priority coins — ordered by importance
-const PRIORITY_TICKERS = [
-  'btc','eth','usdttrc20','ltc','bnbbsc','trx','sol','xrp','doge',
-  'ada','matic','avax','dot','link','ton','usdc','shib','uni','xlm','atom',
+// Curated coin list — confirmed working on ChangeNOW v2 estimated-amount endpoint.
+// usdterc20, dot, bnb, bnbbsc, usdt, usdttrc20 all return "not supported" on v2.
+// probe = fromAmount used in query — must be above ChangeNOW minAmount to get a valid rate.
+const COINS = [
+  { ticker: 'btc',  name: 'BTC',  probe: 0.05  },
+  { ticker: 'eth',  name: 'ETH',  probe: 1     },
+  { ticker: 'ltc',  name: 'LTC',  probe: 5     },
+  { ticker: 'trx',  name: 'TRX',  probe: 5000  },
+  { ticker: 'sol',  name: 'SOL',  probe: 10    },
+  { ticker: 'xrp',  name: 'XRP',  probe: 500   },
+  { ticker: 'doge', name: 'DOGE', probe: 5000  },
+  { ticker: 'ada',  name: 'ADA',  probe: 1000  },
+  { ticker: 'ton',  name: 'TON',  probe: 50    },
+  { ticker: 'xlm',  name: 'XLM',  probe: 2000  },
+  { ticker: 'atom', name: 'ATOM', probe: 20    },
+  { ticker: 'xmr',  name: 'XMR',  probe: 3     },
+  { ticker: 'bch',  name: 'BCH',  probe: 2     },
+  { ticker: 'etc',  name: 'ETC',  probe: 20    },
+  { ticker: 'dash', name: 'DASH', probe: 5     },
+  { ticker: 'zec',  name: 'ZEC',  probe: 5     },
+  { ticker: 'near', name: 'NEAR', probe: 200   },
+  { ticker: 'algo', name: 'ALGO', probe: 2000  },
 ];
 
-// Pre-built lookup maps (computed once at module load — zero per-request overhead)
+// Reserve amounts per destination coin
 const RESERVE_MAP = {
-  btc:10, eth:80, usdt:50000, usdttrc20:50000, usdterc20:30000, usdtbep20:20000,
-  usdc:30000, sol:500, xrp:20000, trx:200000, ltc:200, bnb:100, bnbbsc:100,
-  doge:300000, ada:50000,
+  btc:10, eth:80, ltc:200, trx:200000, sol:500, xrp:20000,
+  doge:300000, ada:50000, ton:500, xlm:500, atom:500,
+  xmr:5, bch:50, etc:200, dash:200, zec:100, near:2000, algo:5000,
 };
 const getReserve = (t) => RESERVE_MAP[(t||'').toLowerCase()] ?? 500;
 
-// Isolate-level state — survives across requests in same Deno isolate
-const pairCache  = new Map();  // key → { rate, expires, staleExpires }
-let coinsCache   = null;       // { coins, expires }
-let xmlCache     = null;       // { xml, expires }
-let lastValidXml = null;       // last ever successful full XML
-let bgRefreshing = false;      // guard: only one background refresh at a time
+// Isolate-level state
+const pairCache   = new Map();
+const failedPairs = new Set(); // permanently bad pairs — skip on future requests
+let xmlCache      = null;
+let lastValidXml  = null;
+let bgRefreshing  = false;
 
 const STATIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rates>
   <item><from>BTC</from><to>ETH</to><in>1</in><out>32.5</out><amount>80</amount></item>
-  <item><from>BTC</from><to>USDT</to><in>1</in><out>65000</out><amount>50000</amount></item>
-  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.06</out><amount>5</amount></item>
-  <item><from>ETH</from><to>USDT</to><in>1</in><out>3200</out><amount>50000</amount></item>
-  <item><from>USDT</from><to>BTC</to><in>1</in><out>0.0000154</out><amount>5</amount></item>
+  <item><from>BTC</from><to>USDTTRC20</to><in>1</in><out>95000</out><amount>50000</amount></item>
+  <item><from>ETH</from><to>BTC</to><in>1</in><out>0.03</out><amount>10</amount></item>
+  <item><from>ETH</from><to>USDTTRC20</to><in>1</in><out>3200</out><amount>50000</amount></item>
 </rates>`;
 
-// ── Coin list ──────────────────────────────────────────────────────────────────
-async function fetchTopCoins() {
-  if (coinsCache && coinsCache.expires > Date.now()) return coinsCache.coins;
-
-  const res = await fetch(`${CN_BASE}/exchange/currencies?active=true&flow=standard`, {
-    headers: { 'x-changenow-api-key': CHANGENOW_API_KEY, 'Accept': 'application/json' },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) throw new Error(`Currencies fetch failed: ${res.status}`);
-  const all = await res.json();
-
-  const priorityMap = Object.fromEntries(PRIORITY_TICKERS.map((t, i) => [t, i]));
-  const active = (all || []).filter(c => c.ticker && c.isActive !== false);
-
-  active.sort((a, b) => {
-    const pa = priorityMap[a.ticker] ?? 9999;
-    const pb = priorityMap[b.ticker] ?? 9999;
-    return pa !== pb ? pa - pb : a.ticker.localeCompare(b.ticker);
-  });
-
-  const seen = new Set();
-  const selected = [];
-  for (const c of active) {
-    if (!seen.has(c.ticker)) {
-      seen.add(c.ticker);
-      selected.push({ ticker: c.ticker, name: c.ticker.toUpperCase() });
-      if (selected.length === TARGET_COINS) break;
+// ── Concurrency pool ──────────────────────────────────────────────────────────
+async function poolAll(tasks, concurrency) {
+  const results = new Array(tasks.length);
+  let idx = 0;
+  async function worker() {
+    while (idx < tasks.length) {
+      const i = idx++;
+      results[i] = await tasks[i]();
     }
   }
-
-  coinsCache = { coins: selected, expires: Date.now() + COINS_CACHE_TTL_MS };
-  return selected;
+  await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, worker));
+  return results;
 }
 
-// ── Single pair rate (stale-while-revalidate) ─────────────────────────────────
-async function fetchPairRate(fromTicker, toTicker) {
-  const key = `${fromTicker}_${toTicker}`;
-  const hit = pairCache.get(key);
-  const now = Date.now();
+// Probe amounts by ticker (must match COINS list)
+const PROBE_MAP = Object.fromEntries(COINS.map(c => [c.ticker, c.probe]));
+const getProbe = (t) => PROBE_MAP[(t||'').toLowerCase()] ?? 10;
 
-  if (hit && hit.expires > now) return hit;           // fresh — serve immediately
-  if (hit && hit.staleExpires > now) return hit;      // stale — serve and let BG refresh
-
-  // Cache miss or fully expired — fetch now
-  return fetchPairRateFresh(key, fromTicker, toTicker);
-}
-
-async function fetchPairRateFresh(key, fromTicker, toTicker) {
+// ── Fetch one pair rate (with one 429 retry) ──────────────────────────────────
+async function fetchPairRateFresh(key, fromTicker, toTicker, isRetry = false) {
+  const probe = getProbe(fromTicker);
+  const url = `${CN_BASE}/exchange/estimated-amount?fromCurrency=${fromTicker}&toCurrency=${toTicker}&fromAmount=${probe}&flow=standard&type=direct`;
   try {
-    const url = `${CN_BASE}/exchange/estimated-amount?fromCurrency=${fromTicker}&toCurrency=${toTicker}&fromAmount=1&flow=standard&type=direct`;
     const res = await fetch(url, {
       headers: { 'x-changenow-api-key': CHANGENOW_API_KEY, 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(PER_PAIR_TIMEOUT_MS),
+      signal: AbortSignal.timeout(PER_PAIR_TIMEOUT),
     });
-    if (!res.ok) return null;
+
+    if (!res.ok) {
+      if (res.status === 429 && !isRetry) {
+        // Rate limited — wait and retry once
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        return fetchPairRateFresh(key, fromTicker, toTicker, true);
+      }
+      const body = await res.text().catch(() => '');
+      console.warn(`[bc] FAIL ${key} HTTP${res.status}: ${body.slice(0, 100)}`);
+      // 400/422 = permanently unsupported pair — skip in future requests
+      if (res.status === 400 || res.status === 422) failedPairs.add(key);
+      return null;
+    }
+
     const json = await res.json();
-    const rate = parseFloat(json?.toAmount);
-    if (!rate || rate <= 0) return null;
+    const toAmount = parseFloat(json?.toAmount);
+    if (!toAmount || toAmount <= 0) {
+      console.warn(`[bc] INVALID ${key} toAmount=${json?.toAmount} err=${json?.error || ''}`);
+      if (json?.error) failedPairs.add(key);
+      return null;
+    }
+
+    // Normalize: rate = output per 1 unit of input
+    const probe = getProbe(fromTicker);
+    const rate = toAmount / probe;
 
     const now = Date.now();
-    const entry = {
-      rate,
-      expires:      now + PAIR_CACHE_TTL_MS,
-      staleExpires: now + PAIR_STALE_TTL_MS,
-    };
+    const entry = { rate, expires: now + PAIR_CACHE_TTL_MS, staleExpires: now + PAIR_STALE_TTL_MS };
     pairCache.set(key, entry);
     return entry;
-  } catch {
+
+  } catch (err) {
+    const type = (err.name === 'TimeoutError' || err.name === 'AbortError') ? 'TIMEOUT' : 'ERROR';
+    console.warn(`[bc] ${type} ${key}: ${err.message}`);
     return null;
   }
 }
 
-// ── XML assembly (pre-built string concat — no join overhead) ─────────────────
+// ── XML assembly ──────────────────────────────────────────────────────────────
 function buildXml(items) {
   let body = '';
   for (const { fromName, toName, toTicker, rate } of items) {
@@ -127,102 +135,97 @@ function buildXml(items) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rates>\n${body}</rates>`;
 }
 
-// ── Core generation logic (used by request handler + background refresh) ──────
-async function generateXml(deadline) {
-  const coins = await fetchTopCoins();
+// ── Core generation ───────────────────────────────────────────────────────────
+async function generateXml(label = 'req') {
+  const t0  = Date.now();
+  const now = Date.now();
 
   // All N×(N-1) directed pairs
   const allPairs = [];
-  for (const a of coins) {
-    for (const b of coins) {
+  for (const a of COINS) {
+    for (const b of COINS) {
       if (a.ticker !== b.ticker) allPairs.push([a, b]);
     }
   }
 
-  // For each pair: if cached (fresh or stale) return instantly, otherwise fetch with deadline.
-  // Use allSettled so a slow/failed pair never blocks the others.
-  const timeLeft = Math.max(1000, deadline - Date.now());
+  let fromCache = 0, fetched = 0, skipped = 0, failed = 0;
+  const cacheHits = [];
+  const toFetch   = [];
 
-  const results = await Promise.allSettled(
-    allPairs.map(([a, b]) => {
+  for (const [a, b] of allPairs) {
+    const key = `${a.ticker}_${b.ticker}`;
+    const hit = pairCache.get(key);
+    if (hit && hit.staleExpires > now) {
+      cacheHits.push({ fromTicker: a.ticker, toTicker: b.ticker, fromName: a.name, toName: b.name, rate: hit.rate });
+      fromCache++;
+    } else if (failedPairs.has(key)) {
+      skipped++;
+    } else {
+      toFetch.push([a, b]);
+    }
+  }
+
+  let fetchedItems = [];
+  if (toFetch.length > 0) {
+    console.log(`[bc][${label}] cache=${fromCache} toFetch=${toFetch.length} skipped=${skipped}`);
+    const tasks = toFetch.map(([a, b]) => async () => {
       const key = `${a.ticker}_${b.ticker}`;
-      const hit = pairCache.get(key);
-      const now = Date.now();
+      const entry = await fetchPairRateFresh(key, a.ticker, b.ticker);
+      if (entry) { fetched++; return { fromTicker: a.ticker, toTicker: b.ticker, fromName: a.name, toName: b.name, rate: entry.rate }; }
+      failed++;
+      return null;
+    });
+    const results = await poolAll(tasks, CONCURRENCY);
+    fetchedItems = results.filter(Boolean);
+  }
 
-      // Already in cache (fresh or stale) — resolve immediately, no network call
-      if (hit && hit.staleExpires > now) {
-        return Promise.resolve({ fromTicker: a.ticker, toTicker: b.ticker, fromName: a.name, toName: b.name, rate: hit.rate });
-      }
-
-      // Not cached — fetch with per-request deadline
-      return Promise.race([
-        fetchPairRateFresh(key, a.ticker, b.ticker).then(data =>
-          data ? { fromTicker: a.ticker, toTicker: b.ticker, fromName: a.name, toName: b.name, rate: data.rate } : null
-        ),
-        new Promise(res => setTimeout(() => res(null), timeLeft)),
-      ]);
-    })
-  );
-
-  // Collect all fulfilled non-null results — no cap, include every valid pair
-  const validItems = results
-    .filter(r => r.status === 'fulfilled' && r.value !== null)
-    .map(r => r.value);
-
+  const validItems = [...cacheHits, ...fetchedItems];
+  console.log(`[bc][${label}] DONE ${Date.now()-t0}ms total=${allPairs.length} valid=${validItems.length} fromCache=${fromCache} fetched=${fetched} failed=${failed} skipped=${skipped} failedKnown=${failedPairs.size}`);
   return validItems;
 }
 
-// ── Background refresh (fire-and-forget, keeps cache warm) ───────────────────
+// ── Background refresh ────────────────────────────────────────────────────────
 function scheduleBackgroundRefresh() {
   if (bgRefreshing) return;
   bgRefreshing = true;
-  const deadline = Date.now() + 20000; // bg refresh — no scanner timeout risk, let all pairs complete
-  generateXml(deadline)
+  generateXml('bg')
     .then(items => {
       if (items.length >= 5) {
         lastValidXml = buildXml(items);
         xmlCache = { xml: lastValidXml, expires: Date.now() + XML_CACHE_TTL_MS };
+        console.log(`[bc][bg] cache updated: ${items.length} pairs`);
       }
     })
-    .catch(() => {})
+    .catch(err => console.error('[bc][bg] error:', err.message))
     .finally(() => { bgRefreshing = false; });
 }
 
 // ── Request handler ───────────────────────────────────────────────────────────
 Deno.serve(async () => {
-  // 1. Return XML cache if still fresh (sub-millisecond)
-  if (xmlCache && xmlCache.expires > Date.now()) {
+  const now = Date.now();
+
+  if (xmlCache && xmlCache.expires > now) {
     return new Response(xmlCache.xml, { headers: XML_HEADERS });
   }
 
-  // 2. Serve stale XML immediately while triggering a background refresh
-  if (lastValidXml && xmlCache) {
+  if (lastValidXml) {
     scheduleBackgroundRefresh();
     return new Response(lastValidXml, { headers: XML_HEADERS });
   }
 
-  // 3. Cold start or fully expired — generate now with hard deadline
   try {
-    const deadline = Date.now() + REQUEST_DEADLINE_MS;
-    const items = await Promise.race([
-      generateXml(deadline),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), REQUEST_DEADLINE_MS)),
-    ]);
-
+    const items = await generateXml('cold');
     if (items.length >= 5) {
       const xml = buildXml(items);
       lastValidXml = xml;
       xmlCache = { xml, expires: Date.now() + XML_CACHE_TTL_MS };
-      console.log(`[bestchange] ${items.length} pairs built`);
       return new Response(xml, { headers: XML_HEADERS });
     }
-
-    console.warn(`[bestchange] Only ${items.length} pairs — serving stale or fallback`);
-    return new Response(lastValidXml ?? STATIC_XML, { headers: XML_HEADERS });
-
+    console.warn(`[bc][cold] only ${items.length} pairs — fallback`);
+    return new Response(STATIC_XML, { headers: XML_HEADERS });
   } catch (err) {
-    console.error('[bestchange] Error:', err.message);
-    scheduleBackgroundRefresh(); // try to warm cache for next request
+    console.error('[bc][cold] error:', err.message);
+    scheduleBackgroundRefresh();
     return new Response(lastValidXml ?? STATIC_XML, { headers: XML_HEADERS });
   }
 });
