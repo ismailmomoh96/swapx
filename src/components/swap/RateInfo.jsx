@@ -72,7 +72,7 @@ export default function RateInfo({ rate, loading, fromCcy, toCcy, rateType }) {
             )}
 
             <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))' }}>
-              Amount may update slightly while your transaction confirms
+              Rates are updated in real time during network confirmation.
             </p>
           </>
         ) : (

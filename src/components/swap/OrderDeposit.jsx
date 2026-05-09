@@ -89,7 +89,7 @@ const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : nul
         <p className="text-sm text-muted-foreground">
           Send at least <span className="text-primary font-semibold">{formatAmount(depositAmount)} {fromCcy}</span> to the address below
         </p>
-        <p className="text-xs text-orange-400 mt-1">Exact amount recommended for fastest processing.</p>
+        <p className="text-xs text-orange-400 mt-1">⚡ Your swap will begin automatically after network confirmation.</p>
       </div>
 
       {/* QR Code */}
