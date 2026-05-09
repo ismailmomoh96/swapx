@@ -80,6 +80,8 @@ export default function TrackOrder() {
           to_tx_hash: apiOrder.to?.txid || dbRecord.to_tx_hash,
           deposit_address: dbRecord.deposit_address || apiOrder.from?.address,
           recipient_address: dbRecord.recipient_address || null,
+          expires_at: dbRecord.expires_at || null,
+          token: dbRecord.token || null,
         });
         setLastUpdated(new Date());
       } else {
