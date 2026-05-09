@@ -22,7 +22,6 @@ const PAGE_SIZE = 20;
 
 export default function Admin() {
   const [orders, setOrders] = useState([]);
-  const [userCount, setUserCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [maintenance, setMaintenance] = useState(false);
   const [completedVolume, setCompletedVolume] = useState(0);
@@ -40,13 +39,11 @@ export default function Admin() {
 
   const loadOrders = async () => {
     setLoading(true);
-    const [data, doneOrders, users] = await Promise.all([
+    const [data, doneOrders] = await Promise.all([
       base44.entities.SwapOrder.list('-created_date', 500),
       base44.entities.SwapOrder.filter({ status: 'DONE' }, '-created_date', 10000),
-      base44.entities.User.list(),
     ]);
     setOrders(data || []);
-    setUserCount((users || []).length);
     const vol = (doneOrders || []).reduce((s, o) => s + (o.order_volume_usd || 0), 0);
     setCompletedVolume(vol);
     setLoading(false);
@@ -148,8 +145,7 @@ export default function Admin() {
               </button>
               <Link to="/referrals">
                 <Button variant="outline" className="gap-2">
-                  <Users className="w-4 h-4" />
-                  Users{userCount !== null ? `: ${userCount}` : ''}
+                  <Users className="w-4 h-4" />Referrals
                 </Button>
               </Link>
               <Button variant="outline" onClick={handleSyncStatuses} disabled={syncing} className="text-xs gap-2">
