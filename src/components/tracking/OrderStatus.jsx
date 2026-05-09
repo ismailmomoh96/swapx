@@ -205,7 +205,7 @@ export default function OrderStatus({ order }) {
               <p className="text-xs text-muted-foreground">You will receive</p>
               <p className="text-sm font-space font-bold text-foreground">{formatAmount(order.to_amount)} <span className="text-primary">{order.to_currency}</span></p>
             </div>
-            <p className="text-[11px] text-orange-400 pt-1">⚡ Your swap will begin automatically after network confirmation.</p>
+            <p className="text-[11px] text-yellow-400 pt-1">⚡ Your swap will begin automatically after network confirmation.</p>
           </div>
         </div>
       )}
