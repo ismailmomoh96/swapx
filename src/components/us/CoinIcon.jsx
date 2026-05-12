@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 // Normalise a legacyTicker/ticker to its base coin symbol for icon lookup.
 // e.g. "usdttrc20" → "usdt", "usdterc20" → "usdt", "bnbbsc" → "bnb"
@@ -126,6 +126,13 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
   const [triedFallback, setTriedFallback] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  // Reset all state whenever the coin changes
+  useEffect(() => {
+    setSrc(primary);
+    setTriedFallback(false);
+    setFailed(false);
+  }, [primary]);
+
   const handleError = () => {
     if (!triedFallback) {
       setTriedFallback(true);
@@ -141,6 +148,7 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
 
   return (
     <img
+      key={primary}
       src={src}
       alt={symbol}
       width={size}
