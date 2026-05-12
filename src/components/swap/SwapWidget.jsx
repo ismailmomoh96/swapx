@@ -33,7 +33,7 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
   const fetchLimits = useCallback(async (fc, tc) => {
     if (!fc || !tc) return;
     try {
-      const res = await base44.functions.invoke('providerRouter', {
+      const res = await base44.functions.invoke('fixedfloat', {
         action: 'getRate',
         params: { fromCcy: fc, toCcy: tc, amount: 1, type: rateType }
       });
@@ -52,7 +52,7 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
     setRateLoading(true);
     setError('');
     try {
-      const res = await base44.functions.invoke('providerRouter', {
+      const res = await base44.functions.invoke('fixedfloat', {
         action: 'getRate',
         params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: rateType }
       });
@@ -138,20 +138,16 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
     setError('');
 
     try {
-      const res = await base44.functions.invoke('providerRouter', {
-        action: 'createOrder',
-        params: {
-          fromCcy,
-          toCcy,
-          amount: parseFloat(fromAmount),
-          toAmount: parseFloat(toAmount),
-          toAddress,
-          email: email.trim() || null,
-          userId: user?.email || null,
-          userAgent: navigator.userAgent,
-          language: navigator.language,
-          refSource: localStorage.getItem('swapx_ref') || 'direct',
-        },
+      const res = await base44.functions.invoke('createOrder', {
+        from: fromCcy,
+        to: toCcy,
+        amount: parseFloat(fromAmount),
+        address: toAddress,
+        email: email.trim() || null,
+        userId: user?.email || null,
+        userAgent: navigator.userAgent,
+        language: navigator.language,
+        refSource: localStorage.getItem('swapx_ref') || 'direct',
       });
 
       const d = res.data;
@@ -161,7 +157,7 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
         return;
       }
 
-      // Map unified provider response to the shape OrderDeposit expects
+      // Map response to the shape OrderDeposit expects
       onOrderCreated({
         order_id: d.id,
         token: d.token,
@@ -173,7 +169,6 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
         expires_at: d.expiresAt,
         recipient_address: toAddress,
         status: 'NEW',
-        provider: d.provider,
       });
     } catch {
       setError('Order creation failed. Please try again.');
