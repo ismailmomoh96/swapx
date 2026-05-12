@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { formatAmount } from '@/utils/format';
+import CoinIcon from '@/components/us/CoinIcon';
 
 const REFRESH_MS = 15000;
 
@@ -73,9 +74,7 @@ function CoinPicker({ value, onChange, label, coins }) {
       <p className="text-xs text-muted-foreground font-medium mb-1.5">{label}</p>
       <button onClick={() => setOpen(o => !o)}
         className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-all">
-        <img src={`https://content-api.changenow.io/uploads/${selected?.legacyTicker}_1_527dc9ec3c.svg`}
-          alt={value} className="w-5 h-5 rounded-full"
-          onError={e => { e.target.src = `https://changenow.io/images/sprite/currencies/${selected?.ticker?.toLowerCase()}.svg`; }} />
+        <CoinIcon legacyTicker={selected?.legacyTicker} ticker={selected?.ticker} size={22} />
         <span className="font-semibold text-sm text-foreground">{coinLabel(selected)}</span>
         <svg className="w-3 h-3 text-muted-foreground ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
       </button>
@@ -91,9 +90,7 @@ function CoinPicker({ value, onChange, label, coins }) {
               <button key={c.legacyTicker}
                 onClick={() => { onChange(c.legacyTicker); setOpen(false); setSearch(''); }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm hover:bg-secondary transition-colors text-left ${value === c.legacyTicker ? 'bg-primary/10 text-primary' : 'text-foreground'}`}>
-                <img src={c.image || `https://changenow.io/images/sprite/currencies/${c.ticker?.toLowerCase()}.svg`}
-                  alt={c.ticker} className="w-5 h-5 rounded-full flex-shrink-0"
-                  onError={e => { e.target.style.display = 'none'; }} />
+                <CoinIcon legacyTicker={c.legacyTicker} ticker={c.ticker} size={22} />
                 <div className="flex-1 min-w-0">
                   <span className="font-semibold">{c.ticker?.toUpperCase()}</span>
                   {c.network && c.network !== c.ticker && (
@@ -267,7 +264,10 @@ export default function USSwapTab({ coins = [] }) {
         </div>
         <div className="bg-secondary/50 rounded-xl p-3 border border-border">
           <p className="text-xs text-muted-foreground font-medium mb-1">Send exactly</p>
-          <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCcy.toUpperCase()}</span></p>
+          <div className="flex items-center gap-2 mt-1">
+            <CoinIcon legacyTicker={fromCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === fromCcy)?.ticker} size={24} />
+            <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCcy.toUpperCase()}</span></p>
+          </div>
         </div>
         <div className="bg-secondary/50 rounded-xl p-3 border border-border">
           <p className="text-xs text-muted-foreground font-medium mb-1">To this {fromCcy.toUpperCase()} address</p>
@@ -276,9 +276,12 @@ export default function USSwapTab({ coins = [] }) {
             <CopyButton value={order.payinAddress} />
           </div>
         </div>
-        <div className="bg-secondary/40 rounded-xl p-3 border border-border flex justify-between">
+        <div className="bg-secondary/40 rounded-xl p-3 border border-border flex items-center justify-between">
           <span className="text-xs text-muted-foreground">You will receive ≈</span>
-          <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCcy.toUpperCase()}</span>
+          <div className="flex items-center gap-1.5">
+            <CoinIcon legacyTicker={toCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === toCcy)?.ticker} size={16} />
+            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCcy.toUpperCase()}</span>
+          </div>
         </div>
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
         <PoweredBy name="ChangeNOW" />
@@ -294,12 +297,14 @@ export default function USSwapTab({ coins = [] }) {
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
         <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
-          <div className="text-center">
+          <div className="text-center flex flex-col items-center gap-1">
+            <CoinIcon legacyTicker={fromCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === fromCcy)?.ticker} size={28} />
             <p className="text-xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
             <p className="text-sm text-muted-foreground">{fromCcy.toUpperCase()}</p>
           </div>
           <ArrowRight className="w-5 h-5 text-primary" />
-          <div className="text-center">
+          <div className="text-center flex flex-col items-center gap-1">
+            <CoinIcon legacyTicker={toCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === toCcy)?.ticker} size={28} />
             <p className="text-xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
             <p className="text-sm text-muted-foreground">{toCcy.toUpperCase()}</p>
           </div>

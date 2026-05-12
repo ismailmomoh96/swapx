@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import CoinIcon from '@/components/us/CoinIcon';
 
 const FEATURED = [
   { ticker: 'BTC', name: 'Bitcoin', color: '#F7931A' },
@@ -11,14 +12,13 @@ const FEATURED = [
   { ticker: 'TRX', name: 'TRON', color: '#EF0027' },
 ];
 
-function CoinPill({ ticker, name, color }) {
-  const logo = `https://changenow.io/images/sprite/currencies/${ticker.toLowerCase()}.svg`;
+function CoinPill({ ticker, name }) {
   return (
     <motion.div
       whileHover={{ scale: 1.05 }}
       className="flex items-center gap-2.5 bg-secondary/60 border border-border rounded-2xl px-4 py-3 cursor-default"
     >
-      <img src={logo} alt={name} className="w-7 h-7 rounded-full" onError={e => { e.target.style.display = 'none'; }} />
+      <CoinIcon ticker={ticker.toLowerCase()} legacyTicker={ticker.toLowerCase()} size={28} />
       <div>
         <p className="text-sm font-semibold text-foreground">{ticker}</p>
         <p className="text-[11px] text-muted-foreground">{name}</p>
