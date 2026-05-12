@@ -1,36 +1,28 @@
 import { useState, useEffect } from 'react';
 
-// Normalise a legacyTicker/ticker to its base coin symbol for icon lookup.
-// e.g. "usdttrc20" → "usdt", "usdterc20" → "usdt", "bnbbsc" → "bnb"
+// Normalise any ticker/legacyTicker/label to a clean base symbol for icon lookup.
+// Handles: "bnbbsc"→"bnb", "usdttrc20"→"usdt", "BNB (BSC)"→"bnb", "USDT ERC20"→"usdt"
 function baseSymbol(legacyTicker = '', ticker = '') {
-  const raw = (ticker || legacyTicker).toLowerCase();
-  // Strip known network suffixes to get the base token symbol
-  return raw
-    .replace(/trc20$/, '')
-    .replace(/erc20$/, '')
-    .replace(/bsc$/, '')
-    .replace(/sol$/,  (raw === 'sol' ? 'sol' : '')) // keep 'sol' intact
-    .replace(/polygon$/, '')
-    .replace(/avax$/, '')
-    .replace(/arb$/, '')
-    .replace(/op$/, '')
-    || raw;
-}
+  // Prefer ticker (already the base symbol in ChangeNOW data), fall back to legacyTicker
+  let raw = (ticker || legacyTicker).toLowerCase().trim();
 
-// Icon source priority list for a given coin
-function iconUrls(legacyTicker, ticker) {
-  const base = baseSymbol(legacyTicker, ticker);
-  const lt = (legacyTicker || ticker || '').toLowerCase();
-  return [
-    // 1. CoinGecko — most reliable, largest coverage
-    `https://assets.coingecko.com/coins/images/1/thumb/${base}.png`,
-    // 2. ChangeNOW content API (uses legacyTicker slug)
-    `https://content-api.changenow.io/uploads/${lt}_1_527dc9ec3c.svg`,
-    // 3. Coinicons CDN
-    `https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/32/icon/${base}.png`,
-    // 4. CryptoIcons fallback
-    `https://cryptoicons.org/api/icon/${base}/32`,
-  ];
+  // Strip parenthesised suffixes e.g. "(BSC)", "(TRC20)", "(ERC20)"
+  raw = raw.replace(/\s*\([^)]*\)/g, '').trim();
+
+  // Strip spaces then known network suffix words
+  raw = raw.replace(/\s+(bsc|trc20|erc20|sol|polygon|avax|arb|op|eth|btc|ton|trx)$/i, '').trim();
+
+  // Strip concatenated network suffixes (legacyTicker style): "bnbbsc" → "bnb"
+  // Order matters — longer suffixes first
+  const suffixes = ['trc20', 'erc20', 'bep20', 'bep2', 'polygon', 'avax', 'bsc', 'arb', 'op20'];
+  for (const suffix of suffixes) {
+    if (raw.endsWith(suffix) && raw.length > suffix.length) {
+      raw = raw.slice(0, -suffix.length);
+      break;
+    }
+  }
+
+  return raw || (ticker || legacyTicker).toLowerCase();
 }
 
 // Well-known CoinGecko image IDs for accurate lookups
@@ -74,16 +66,6 @@ const COINGECKO_ID = {
   op:    { id: 11840,ext: 'optimism'           },
 };
 
-function bestIconUrl(legacyTicker, ticker) {
-  const base = baseSymbol(legacyTicker, ticker);
-  const cg = COINGECKO_ID[base];
-  if (cg) {
-    return `https://assets.coingecko.com/coins/images/${cg.id}/thumb/${cg.ext}.png`;
-  }
-  // Fallback to spothq icons repo (covers ~700 coins)
-  return `https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/32/icon/${base}.png`;
-}
-
 // Fallback placeholder — a clean monogram circle
 function Placeholder({ symbol, size }) {
   const letter = (symbol || '?')[0].toUpperCase();
@@ -118,25 +100,32 @@ function Placeholder({ symbol, size }) {
  *   className     extra tailwind classes
  */
 export default function CoinIcon({ legacyTicker, ticker, size = 20, className = '' }) {
-  const symbol = (ticker || legacyTicker || '').toUpperCase();
-  const primary = bestIconUrl(legacyTicker, ticker);
-  const fallback = `https://content-api.changenow.io/uploads/${(legacyTicker || ticker || '').toLowerCase()}_1_527dc9ec3c.svg`;
+  const base = baseSymbol(legacyTicker, ticker);
+  const symbol = base.toUpperCase();
 
-  const [src, setSrc] = useState(primary);
-  const [triedFallback, setTriedFallback] = useState(false);
+  // Build ordered fallback URL list
+  const urls = (() => {
+    const cg = COINGECKO_ID[base];
+    const lt = (legacyTicker || ticker || '').toLowerCase();
+    const list = [];
+    if (cg) list.push(`https://assets.coingecko.com/coins/images/${cg.id}/thumb/${cg.ext}.png`);
+    list.push(`https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/32/icon/${base}.png`);
+    list.push(`https://content-api.changenow.io/uploads/${lt}_1_527dc9ec3c.svg`);
+    return list;
+  })();
+
+  const [idx, setIdx] = useState(0);
   const [failed, setFailed] = useState(false);
 
-  // Reset all state whenever the coin changes
+  // Reset whenever the coin changes
   useEffect(() => {
-    setSrc(primary);
-    setTriedFallback(false);
+    setIdx(0);
     setFailed(false);
-  }, [primary]);
+  }, [urls[0]]);
 
   const handleError = () => {
-    if (!triedFallback) {
-      setTriedFallback(true);
-      setSrc(fallback);
+    if (idx + 1 < urls.length) {
+      setIdx(i => i + 1);
     } else {
       setFailed(true);
     }
@@ -148,8 +137,8 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
 
   return (
     <img
-      key={primary}
-      src={src}
+      key={urls[0]}
+      src={urls[idx]}
       alt={symbol}
       width={size}
       height={size}
