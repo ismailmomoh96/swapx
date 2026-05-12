@@ -143,13 +143,23 @@ export default function USSwapTab({ coins = [] }) {
   const [order, setOrder] = useState(null);
   const lastKey = useRef('');
 
-  // Fetch min amount whenever pair changes (uses legacyTicker directly)
+  // Resolve coin object from legacyTicker for API calls (need ticker + network)
+  const coinList = coins.length ? coins : DEFAULTS;
+  const fromCoin = coinList.find(c => c.legacyTicker === fromCcy) || coinList[0];
+  const toCoin = coinList.find(c => c.legacyTicker === toCcy) || coinList[1];
+
+  // Fetch min amount whenever pair changes — uses ticker+network (v2 API format)
   useEffect(() => {
     setMinAmount(null);
     setToAmount('');
     lastKey.current = '';
-    console.log(`[ChangeNOW] Fetching min amount for pair: ${fromCcy} → ${toCcy}`);
-    base44.functions.invoke('changenow', { action: 'getMinAmount', params: { fromCurrency: fromCcy, toCurrency: toCcy } })
+    const fc = coinList.find(c => c.legacyTicker === fromCcy) || coinList[0];
+    const tc = coinList.find(c => c.legacyTicker === toCcy) || coinList[1];
+    console.log(`[ChangeNOW] Fetching min amount for pair: ${fc.ticker}(${fc.network}) → ${tc.ticker}(${tc.network})`);
+    base44.functions.invoke('changenow', {
+      action: 'getMinAmount',
+      params: { fromCurrency: fc.ticker, toCurrency: tc.ticker, fromNetwork: fc.network, toNetwork: tc.network }
+    })
       .then(res => {
         if (res.data?.minAmount) {
           setMinAmount(res.data.minAmount);
@@ -168,10 +178,17 @@ export default function USSwapTab({ coins = [] }) {
     setLoading(true);
     setError('');
     try {
-      console.log('[ChangeNOW] Fetching swap rate:', amt, fc, '→', tc);
+      const cl = coins.length ? coins : DEFAULTS;
+      const fromCoin = cl.find(c => c.legacyTicker === fc) || cl[0];
+      const toCoin = cl.find(c => c.legacyTicker === tc) || cl[1];
+      console.log('[ChangeNOW] Fetching swap rate:', amt, `${fromCoin.ticker}(${fromCoin.network})`, '→', `${toCoin.ticker}(${toCoin.network})`);
       const res = await base44.functions.invoke('changenow', {
         action: 'getEstimate',
-        params: { fromCurrency: fc, toCurrency: tc, fromAmount: parseFloat(amt) }
+        params: {
+          fromCurrency: fromCoin.ticker, toCurrency: toCoin.ticker,
+          fromNetwork: fromCoin.network, toNetwork: toCoin.network,
+          fromAmount: parseFloat(amt)
+        }
       });
       const d = res.data;
       if (d?.toAmount) {
@@ -221,12 +238,14 @@ export default function USSwapTab({ coins = [] }) {
     if (!toAddress.trim()) return setError('Recipient wallet address required');
     setCreating(true); setError('');
     try {
-      console.log('[ChangeNOW] Creating transaction:', fromAmount, fromCcy, '→', toCcy);
+      console.log('[ChangeNOW] Creating transaction:', fromAmount, `${fromCoin.ticker}(${fromCoin.network})`, '→', `${toCoin.ticker}(${toCoin.network})`);
       const res = await base44.functions.invoke('changenow', {
         action: 'createTransaction',
         params: {
-          fromCurrency: fromCcy,
-          toCurrency: toCcy,
+          fromCurrency: fromCoin.ticker,
+          toCurrency: toCoin.ticker,
+          fromNetwork: fromCoin.network,
+          toNetwork: toCoin.network,
           fromAmount: parseFloat(fromAmount),
           address: toAddress.trim(),
           refundAddress: refundAddress.trim() || toAddress.trim(),
@@ -265,8 +284,8 @@ export default function USSwapTab({ coins = [] }) {
         <div className="bg-secondary/50 rounded-xl p-3 border border-border">
           <p className="text-xs text-muted-foreground font-medium mb-1">Send exactly</p>
           <div className="flex items-center gap-2 mt-1">
-            <CoinIcon legacyTicker={fromCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === fromCcy)?.ticker} size={24} />
-            <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCcy.toUpperCase()}</span></p>
+            <CoinIcon legacyTicker={fromCcy} ticker={fromCoin.ticker} size={24} />
+            <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCoin.ticker.toUpperCase()}</span></p>
           </div>
         </div>
         <div className="bg-secondary/50 rounded-xl p-3 border border-border">
@@ -279,8 +298,8 @@ export default function USSwapTab({ coins = [] }) {
         <div className="bg-secondary/40 rounded-xl p-3 border border-border flex items-center justify-between">
           <span className="text-xs text-muted-foreground">You will receive ≈</span>
           <div className="flex items-center gap-1.5">
-            <CoinIcon legacyTicker={toCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === toCcy)?.ticker} size={16} />
-            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCcy.toUpperCase()}</span>
+            <CoinIcon legacyTicker={toCcy} ticker={toCoin.ticker} size={16} />
+            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCoin.ticker.toUpperCase()}</span>
           </div>
         </div>
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
@@ -298,15 +317,15 @@ export default function USSwapTab({ coins = [] }) {
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
         <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
           <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon legacyTicker={fromCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === fromCcy)?.ticker} size={28} />
+            <CoinIcon legacyTicker={fromCcy} ticker={fromCoin.ticker} size={28} />
             <p className="text-xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
-            <p className="text-sm text-muted-foreground">{fromCcy.toUpperCase()}</p>
+            <p className="text-sm text-muted-foreground">{fromCoin.ticker.toUpperCase()}</p>
           </div>
           <ArrowRight className="w-5 h-5 text-primary" />
           <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon legacyTicker={toCcy} ticker={(coins.length ? coins : DEFAULTS).find(c => c.legacyTicker === toCcy)?.ticker} size={28} />
+            <CoinIcon legacyTicker={toCcy} ticker={toCoin.ticker} size={28} />
             <p className="text-xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
-            <p className="text-sm text-muted-foreground">{toCcy.toUpperCase()}</p>
+            <p className="text-sm text-muted-foreground">{toCoin.ticker.toUpperCase()}</p>
           </div>
         </div>
         <div>

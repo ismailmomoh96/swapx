@@ -16,40 +16,46 @@ async function getCurrencies() {
   return data;
 }
 
-async function getMinAmount(fromCurrency, toCurrency) {
-  console.log(`[ChangeNOW] Fetching min amount for ${fromCurrency} → ${toCurrency}`);
-  const res = await fetch(
-    `${BASE}/exchange/min-amount?fromCurrency=${fromCurrency}&toCurrency=${toCurrency}&flow=standard`,
-    { headers: headers() }
-  );
+// Build query params supporting both v2 (ticker+network) and legacy (ticker only)
+function ccyParams(prefix, ticker, network) {
+  let p = `${prefix}Currency=${encodeURIComponent(ticker)}`;
+  if (network && network !== ticker) p += `&${prefix}Network=${encodeURIComponent(network)}`;
+  return p;
+}
+
+async function getMinAmount(fromTicker, toTicker, fromNetwork, toNetwork) {
+  console.log(`[ChangeNOW] Fetching min amount for ${fromTicker}(${fromNetwork}) → ${toTicker}(${toNetwork})`);
+  const q = `${ccyParams('from', fromTicker, fromNetwork)}&${ccyParams('to', toTicker, toNetwork)}&flow=standard`;
+  const res = await fetch(`${BASE}/exchange/min-amount?${q}`, { headers: headers() });
   const data = await res.json();
   return data;
 }
 
-async function getEstimate(fromCurrency, toCurrency, fromAmount) {
-  console.log(`[ChangeNOW] Fetching swap rate: ${fromAmount} ${fromCurrency} → ${toCurrency}`);
-  const res = await fetch(
-    `${BASE}/exchange/estimated-amount?fromCurrency=${fromCurrency}&toCurrency=${toCurrency}&fromAmount=${fromAmount}&flow=standard&type=direct`,
-    { headers: headers() }
-  );
+async function getEstimate(fromTicker, toTicker, fromAmount, fromNetwork, toNetwork) {
+  console.log(`[ChangeNOW] Fetching swap rate: ${fromAmount} ${fromTicker}(${fromNetwork}) → ${toTicker}(${toNetwork})`);
+  const q = `${ccyParams('from', fromTicker, fromNetwork)}&${ccyParams('to', toTicker, toNetwork)}&fromAmount=${fromAmount}&flow=standard&type=direct`;
+  const res = await fetch(`${BASE}/exchange/estimated-amount?${q}`, { headers: headers() });
   const data = await res.json();
   return data;
 }
 
-async function createTransaction(fromCurrency, toCurrency, fromAmount, address, refundAddress) {
-  console.log(`[ChangeNOW] Creating transaction: ${fromAmount} ${fromCurrency} → ${toCurrency}`);
+async function createTransaction(fromTicker, toTicker, fromAmount, address, refundAddress, fromNetwork, toNetwork) {
+  console.log(`[ChangeNOW] Creating transaction: ${fromAmount} ${fromTicker}(${fromNetwork}) → ${toTicker}(${toNetwork})`);
+  const body = {
+    fromCurrency: fromTicker,
+    toCurrency: toTicker,
+    fromAmount,
+    address,
+    refundAddress: refundAddress || address,
+    flow: 'standard',
+    type: 'direct',
+  };
+  if (fromNetwork && fromNetwork !== fromTicker) body.fromNetwork = fromNetwork;
+  if (toNetwork && toNetwork !== toTicker) body.toNetwork = toNetwork;
   const res = await fetch(`${BASE}/exchange`, {
     method: 'POST',
     headers: headers(),
-    body: JSON.stringify({
-      fromCurrency,
-      toCurrency,
-      fromAmount,
-      address,
-      refundAddress: refundAddress || address,
-      flow: 'standard',
-      type: 'direct',
-    }),
+    body: JSON.stringify(body),
   });
   const data = await res.json();
   return data;
@@ -75,15 +81,16 @@ Deno.serve(async (req) => {
         result = await getCurrencies();
         break;
       case 'getMinAmount':
-        result = await getMinAmount(params.fromCurrency, params.toCurrency);
+        result = await getMinAmount(params.fromCurrency, params.toCurrency, params.fromNetwork, params.toNetwork);
         break;
       case 'getEstimate':
-        result = await getEstimate(params.fromCurrency, params.toCurrency, params.fromAmount);
+        result = await getEstimate(params.fromCurrency, params.toCurrency, params.fromAmount, params.fromNetwork, params.toNetwork);
         break;
       case 'createTransaction':
         result = await createTransaction(
           params.fromCurrency, params.toCurrency,
-          params.fromAmount, params.address, params.refundAddress
+          params.fromAmount, params.address, params.refundAddress,
+          params.fromNetwork, params.toNetwork
         );
         break;
       case 'getTransaction':
