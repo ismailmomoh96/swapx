@@ -3,6 +3,9 @@ import { base44 } from '@/api/base44Client';
 import { motion, AnimatePresence } from 'framer-motion';
 import SwapWidget from '@/components/swap/SwapWidget';
 import OrderDeposit from '@/components/swap/OrderDeposit';
+import CNSwapWidget from '@/components/changenow/CNSwapWidget';
+import CNOrderDeposit from '@/components/changenow/CNOrderDeposit';
+import ProviderTabs from '@/components/swap/ProviderTabs';
 import HeroSection from '@/components/home/HeroSection';
 import TrustBadges from '@/components/home/TrustBadges';
 import FAQSection from '@/components/home/FAQSection';
@@ -11,8 +14,11 @@ const BLOCKED_COUNTRIES = new Set(['US', 'KP', 'IR', 'SY', 'CU']);
 const BLOCKED_REGIONS = ['crimea'];
 
 export default function Home() {
+  const [provider, setProvider] = useState('fixedfloat');
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [cnCreatedOrder, setCnCreatedOrder] = useState(null);
   const [coins, setCoins] = useState([]);
+  const [cnCoins, setCnCoins] = useState([]);
   const [isRestricted, setIsRestricted] = useState(false);
 
   useEffect(() => {
@@ -38,8 +44,27 @@ export default function Home() {
         if (d?.data) {
           setCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
         }
-      });
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    base44.functions.invoke('changenow', { action: 'getCurrencies', params: {} })
+      .then(res => {
+        const d = res.data;
+        if (Array.isArray(d?.data)) {
+          setCnCoins(d.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleProviderChange = (p) => {
+    setProvider(p);
+    // Reset orders when switching providers so widget is clean
+    setCreatedOrder(null);
+    setCnCreatedOrder(null);
+  };
 
   return (
     <div className="min-h-screen">
@@ -56,13 +81,26 @@ export default function Home() {
               transition={{ delay: 0.2 }}
               className="glass gradient-border rounded-3xl p-6 shadow-2xl"
             >
+              {/* Header */}
               <div className="mb-5">
-                <h2 className="text-xl font-space font-bold text-foreground">
-                  {createdOrder ? 'Send Your Deposit' : 'Start a Swap'}
-                </h2>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  {createdOrder ? 'Send funds to the address below to complete your swap' : 'Enter amount and select currencies to get started'}
-                </p>
+                {(() => {
+                  const isFF = provider === 'fixedfloat';
+                  const hasCNOrder = provider === 'changenow' && cnCreatedOrder;
+                  const hasFFOrder = provider === 'fixedfloat' && createdOrder;
+                  const hasOrder = hasFFOrder || hasCNOrder;
+                  return (
+                    <>
+                      <h2 className="text-xl font-space font-bold text-foreground">
+                        {hasOrder ? 'Send Your Deposit' : 'Start a Swap'}
+                      </h2>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        {hasOrder
+                          ? 'Send funds to the address below to complete your swap'
+                          : 'Enter amount and select currencies to get started'}
+                      </p>
+                    </>
+                  );
+                })()}
               </div>
 
               {isRestricted ? (
@@ -77,23 +115,56 @@ export default function Home() {
                   <p className="text-xs text-muted-foreground/60">You can still track existing orders and contact support.</p>
                 </div>
               ) : (
-                <AnimatePresence mode="wait">
-                  {createdOrder ? (
-                    <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <OrderDeposit order={createdOrder} />
-                      <button
-                        onClick={() => setCreatedOrder(null)}
-                        className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
-                      >
-                        ← Start a new swap
-                      </button>
-                    </motion.div>
-                  ) : (
-                    <motion.div key="swap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <SwapWidget coins={coins} onOrderCreated={(order) => { setCreatedOrder(order); }} />
-                    </motion.div>
+                <>
+                  {/* Provider tabs — only show when no active order */}
+                  {!createdOrder && !cnCreatedOrder && (
+                    <ProviderTabs active={provider} onChange={handleProviderChange} />
                   )}
-                </AnimatePresence>
+
+                  <AnimatePresence mode="wait">
+                    {provider === 'fixedfloat' && (
+                      <motion.div key="ff" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        {createdOrder ? (
+                          <>
+                            <OrderDeposit order={createdOrder} />
+                            <button
+                              onClick={() => setCreatedOrder(null)}
+                              className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
+                            >
+                              ← Start a new swap
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <SwapWidget coins={coins} onOrderCreated={(order) => setCreatedOrder(order)} />
+                            <p className="text-[10px] text-muted-foreground/40 text-center mt-3">Powered by FixedFloat</p>
+                          </>
+                        )}
+                      </motion.div>
+                    )}
+
+                    {provider === 'changenow' && (
+                      <motion.div key="cn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        {cnCreatedOrder ? (
+                          <>
+                            <CNOrderDeposit order={cnCreatedOrder} onReset={() => setCnCreatedOrder(null)} />
+                            <button
+                              onClick={() => setCnCreatedOrder(null)}
+                              className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"
+                            >
+                              ← Start a new swap
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <CNSwapWidget coins={cnCoins} onOrderCreated={(order) => setCnCreatedOrder(order)} />
+                            <p className="text-[10px] text-muted-foreground/40 text-center mt-3">Powered by ChangeNOW</p>
+                          </>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </>
               )}
             </motion.div>
 
