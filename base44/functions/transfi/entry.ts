@@ -1,23 +1,18 @@
 // TransFi API proxy — handles user creation, order creation, and webhooks
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { createHmac } from 'node:crypto';
 
 const BASE_URL = Deno.env.get('TRANSFI_BASE_URL') || 'https://sandbox-api.transfi.com/v3';
 const API_KEY = Deno.env.get('TRANSFI_API_KEY');
 const SECRET = Deno.env.get('TRANSFI_SECRET');
 const MID = Deno.env.get('TRANSFI_MID');
 
-// Build HMAC-signed headers for TransFi API
-function buildHeaders(body = '') {
-  const timestamp = Date.now().toString();
-  const payload = timestamp + JSON.stringify(body);
-  const signature = createHmac('sha256', SECRET).update(payload).digest('hex');
+// Build Basic Auth headers for TransFi API
+function buildHeaders() {
+  const credentials = btoa(`${API_KEY}:${SECRET}`);
   return {
     'Content-Type': 'application/json',
-    'x-api-key': API_KEY,
-    'x-mid': MID,
-    'x-timestamp': timestamp,
-    'x-signature': signature,
+    'Authorization': `Basic ${credentials}`,
+    'mid': MID,
   };
 }
 
@@ -26,7 +21,7 @@ async function createTransfiUser({ email, firstName, lastName, phone, countryCod
   const body = { email, firstName, lastName, phone, countryCode: countryCode || 'US' };
   const res = await fetch(`${BASE_URL}/users`, {
     method: 'POST',
-    headers: buildHeaders(body),
+    headers: buildHeaders(),
     body: JSON.stringify(body),
   });
   const data = await res.json();
@@ -62,7 +57,7 @@ async function createTransfiOrder({ transfiUserId, fiatAmount, fiatCurrency, cry
 
   const res = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
-    headers: buildHeaders(body),
+    headers: buildHeaders(),
     body: JSON.stringify(body),
   });
   const data = await res.json();
@@ -73,11 +68,6 @@ async function createTransfiOrder({ transfiUserId, fiatAmount, fiatCurrency, cry
   return data;
 }
 
-// Verify TransFi webhook signature
-function verifyWebhookSignature(rawBody, signature, timestamp) {
-  const expected = createHmac('sha256', SECRET).update(timestamp + rawBody).digest('hex');
-  return expected === signature;
-}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') {
@@ -92,14 +82,7 @@ Deno.serve(async (req) => {
 
     // --- WEBHOOK ---
     if (body.action === 'webhook') {
-      const sig = req.headers.get('x-signature');
-      const ts = req.headers.get('x-timestamp');
-      if (sig && ts && !verifyWebhookSignature(rawBody, sig, ts)) {
-        console.warn('[TransFi] Webhook signature mismatch');
-        return Response.json({ error: 'Invalid signature' }, { status: 401 });
-      }
-
-      const { orderId, status, data: webhookData } = body;
+      const { orderId, status } = body;
       console.log(`[TransFi] Webhook: order ${orderId} → ${status}`);
 
       // Map TransFi status to our status
