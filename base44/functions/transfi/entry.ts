@@ -1,18 +1,23 @@
-// TransFi API proxy — user creation, order creation, webhooks
+// TransFi Ramp — generate a signed widget URL for buy/sell
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createHmac } from 'node:crypto';
 
-const BASE_URL = (Deno.env.get('TRANSFI_BASE_URL') || 'https://sandbox-api.transfi.com/v3').trim().replace(/\/+$/, '');
+const WIDGET_BASE = (Deno.env.get('TRANSFI_BASE_URL') || 'https://sandbox-buy.transfi.com').replace(/\s+/g, '').replace(/\/+$/, '');
 const API_KEY = Deno.env.get('TRANSFI_API_KEY') || '';
 const SECRET = Deno.env.get('TRANSFI_SECRET') || '';
-const MID = Deno.env.get('TRANSFI_MID') || '';
 
-function buildHeaders() {
-  const credentials = btoa(`${API_KEY}:${SECRET}`);
-  return {
-    'Content-Type': 'application/json',
-    'Authorization': `Basic ${credentials}`,
-    'mid': MID,
-  };
+function buildSignedUrl(params) {
+  // Build query string (apiKey always first, signature always last)
+  const ordered = { apiKey: API_KEY, ...params };
+  const qs = Object.entries(ordered)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+
+  // HMAC-SHA256 of the query string using SECRET
+  const signature = createHmac('sha256', SECRET).update(qs).digest('base64');
+  const signedQs = `${qs}&signature=${encodeURIComponent(signature)}`;
+  return `${WIDGET_BASE}/?${signedQs}`;
 }
 
 Deno.serve(async (req) => {
@@ -21,18 +26,58 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Method not allowed' }, { status: 405 });
     }
 
-    const rawBody = await req.text();
-    let body;
-    try { body = JSON.parse(rawBody); } catch { body = {}; }
-
+    const body = await req.json().catch(() => ({}));
     const base44 = createClientFromRequest(req);
 
-    console.log('[TransFi] action:', body.action, '| BASE_URL:', BASE_URL, '| API_KEY set:', !!API_KEY, '| SECRET set:', !!SECRET, '| MID set:', !!MID);
+    console.error('[TransFi] action:', body.action, '| WIDGET_BASE:', WIDGET_BASE, '| API_KEY set:', !!API_KEY, '| SECRET set:', !!SECRET);
 
-    // --- WEBHOOK ---
+    // --- GENERATE BUY URL ---
+    if (body.action === 'createOrder') {
+      const { walletAddress, fiatAmount, fiatCurrency, cryptoCurrency, cryptoNetwork, paymentType, partnerContext } = body.params || {};
+
+      if (!walletAddress) return Response.json({ error: 'Wallet address is required' }, { status: 400 });
+      if (!cryptoCurrency) return Response.json({ error: 'Crypto currency is required' }, { status: 400 });
+
+      const user = await base44.auth.me().catch(() => null);
+
+      const params = {};
+      if (cryptoCurrency) params.cryptoTicker = cryptoCurrency.toUpperCase();
+      if (cryptoNetwork) params.cryptoNetwork = cryptoNetwork;
+      if (fiatCurrency) params.fiatTicker = fiatCurrency.toUpperCase();
+      if (fiatAmount) params.fiatAmount = String(fiatAmount);
+      if (walletAddress) params.walletAddress = walletAddress;
+      if (paymentType === 'bank') params.paymentCode = `${(fiatCurrency || 'USD').toUpperCase()}_BANK_TRANSFER`;
+      if (user?.email) params.email = user.email;
+      if (partnerContext) params.partnerContext = partnerContext;
+
+      const paymentUrl = buildSignedUrl(params);
+      console.error('[TransFi] generated URL:', paymentUrl.substring(0, 120) + '...');
+
+      // Save order intent locally (non-fatal)
+      try {
+        await base44.asServiceRole.entities.TransfiOrder.create({
+          transfi_order_id: `intent_${Date.now()}`,
+          user_email: user?.email || 'guest',
+          fiat_amount: parseFloat(fiatAmount) || 0,
+          fiat_currency: fiatCurrency || 'USD',
+          crypto_currency: cryptoCurrency,
+          crypto_network: cryptoNetwork || '',
+          wallet_address: walletAddress,
+          payment_type: paymentType || 'card',
+          status: 'PENDING',
+          payment_url: paymentUrl,
+        });
+      } catch (e) {
+        console.warn('[TransFi] Failed to save order intent:', e.message);
+      }
+
+      return Response.json({ paymentUrl });
+    }
+
+    // --- WEBHOOK (status updates from TransFi) ---
     if (body.action === 'webhook') {
       const { orderId, status } = body;
-      console.log(`[TransFi] Webhook: order ${orderId} → ${status}`);
+      console.error(`[TransFi] Webhook: order ${orderId} → ${status}`);
       const statusMap = { COMPLETED: 'DONE', PENDING: 'PENDING', PROCESSING: 'EXCHANGE', FAILED: 'EXPIRED', CANCELLED: 'EXPIRED' };
       const mappedStatus = statusMap[status?.toUpperCase()] || 'PENDING';
       try {
@@ -48,106 +93,6 @@ Deno.serve(async (req) => {
         console.error('[TransFi] Webhook DB error:', e.message);
       }
       return Response.json({ received: true });
-    }
-
-    // --- CREATE ORDER ---
-    if (body.action === 'createOrder') {
-      const { walletAddress, fiatAmount, fiatCurrency, cryptoCurrency, cryptoNetwork, paymentType } = body.params || {};
-
-      if (!walletAddress) return Response.json({ error: 'Wallet address is required' }, { status: 400 });
-      if (!cryptoCurrency) return Response.json({ error: 'Crypto currency is required' }, { status: 400 });
-      if (!fiatAmount || isNaN(parseFloat(fiatAmount))) return Response.json({ error: 'Valid fiat amount is required' }, { status: 400 });
-
-      const user = await base44.auth.me().catch(() => null);
-      const userEmail = user?.email || 'guest@swapx.com';
-
-      // Step 1: Create/get TransFi user
-      let userId;
-      const usersUrl = `${BASE_URL}/users`;
-      console.log('[TransFi] POST', usersUrl);
-      const userRes = await fetch(usersUrl, {
-        method: 'POST',
-        headers: buildHeaders(),
-        body: JSON.stringify({ email: userEmail, firstName: 'SwapX', lastName: 'User', countryCode: 'US' }),
-      });
-      const rawUserText = await userRes.text();
-      console.log('[TransFi] /users status:', userRes.status, '| body:', rawUserText.slice(0, 400));
-
-      let userData;
-      try { userData = JSON.parse(rawUserText); } catch {
-        return Response.json({ error: `TransFi /users returned non-JSON (${userRes.status}): ${rawUserText.slice(0, 120)}` }, { status: 502 });
-      }
-
-      userId = userData.userId || userData.id || userData.data?.userId;
-      if (!userId) {
-        // User may already exist — some APIs return userId in error details
-        userId = userData.error?.userId || userData.data?.userId;
-      }
-      if (!userId) {
-        return Response.json({ error: `Could not get TransFi userId: ${JSON.stringify(userData).slice(0, 200)}` }, { status: 502 });
-      }
-
-      // Step 2: Create order
-      const ordersUrl = `${BASE_URL}/orders`;
-      const orderBody = {
-        orderType: 'onramp',
-        purposeCode: 'general_bills',
-        userId,
-        source: {
-          type: 'fiat',
-          currency: fiatCurrency || 'USD',
-          amount: parseFloat(fiatAmount),
-          paymentType: paymentType || 'card',
-        },
-        destination: {
-          type: 'crypto',
-          currency: cryptoCurrency,
-          network: cryptoNetwork || 'ERC20',
-          walletAddress,
-        },
-      };
-      console.log('[TransFi] POST', ordersUrl, JSON.stringify(orderBody));
-      const orderRes = await fetch(ordersUrl, {
-        method: 'POST',
-        headers: buildHeaders(),
-        body: JSON.stringify(orderBody),
-      });
-      const rawOrderText = await orderRes.text();
-      console.log('[TransFi] /orders status:', orderRes.status, '| body:', rawOrderText.slice(0, 400));
-
-      let orderData;
-      try { orderData = JSON.parse(rawOrderText); } catch {
-        return Response.json({ error: `TransFi /orders returned non-JSON (${orderRes.status}): ${rawOrderText.slice(0, 120)}` }, { status: 502 });
-      }
-
-      if (!orderRes.ok) {
-        return Response.json({ error: orderData.message || orderData.error?.message || JSON.stringify(orderData) }, { status: 502 });
-      }
-
-      const orderId = orderData.orderId || orderData.id || orderData.data?.orderId;
-      const paymentUrl = orderData.paymentUrl || orderData.checkoutUrl || orderData.redirectUrl
-        || orderData.data?.paymentUrl || orderData.data?.redirectUrl || orderData.data?.checkoutUrl;
-
-      // Persist order locally (non-fatal)
-      try {
-        await base44.asServiceRole.entities.TransfiOrder.create({
-          transfi_order_id: orderId || 'unknown',
-          user_email: userEmail,
-          fiat_amount: parseFloat(fiatAmount),
-          fiat_currency: fiatCurrency || 'USD',
-          crypto_currency: cryptoCurrency,
-          crypto_network: cryptoNetwork || 'ERC20',
-          wallet_address: walletAddress,
-          payment_type: paymentType || 'card',
-          status: 'PENDING',
-          payment_url: paymentUrl,
-          raw_response: JSON.stringify(orderData),
-        });
-      } catch (e) {
-        console.warn('[TransFi] Failed to save order locally:', e.message);
-      }
-
-      return Response.json({ orderId, paymentUrl });
     }
 
     return Response.json({ error: 'Unknown action' }, { status: 400 });
