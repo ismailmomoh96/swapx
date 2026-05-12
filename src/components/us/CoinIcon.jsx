@@ -219,25 +219,37 @@ function Placeholder({ symbol, size }) {
 }
 
 /**
- * Build the URL list to try for a given coin.
- * Known coins: CoinGecko (reliable) → TrustWallet EVM (for ERC-20s) → placeholder.
- * Unknown/obscure coins: skip straight to placeholder — no guessing.
+ * Build the ordered list of URLs to try for a given coin.
+ * Falls through each on error until one loads, then shows placeholder.
  */
 function buildUrls(legacyTicker, ticker) {
   const base = baseSymbol(legacyTicker, ticker);
+  const lt = (legacyTicker || ticker || '').toLowerCase();
   const urls = [];
 
+  // 1. CoinGecko — most reliable for top ~500 coins
   const cg = COINGECKO_ID[base];
   if (cg) {
-    // Known coin: try CoinGecko first
     urls.push(`https://assets.coingecko.com/coins/images/${cg.id}/thumb/${cg.ext}.png`);
-    // Also try TrustWallet EVM as a single backup for ERC-20 tokens
-    const twAddr = TRUSTWALLET_ADDR[base];
-    if (twAddr) {
-      urls.push(`https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/${twAddr}/logo.png`);
-    }
   }
-  // If not in COINGECKO_ID → urls is empty → component renders placeholder immediately
+
+  // 2. TrustWallet EVM assets (Ethereum mainnet, great for ERC-20 tokens)
+  const twAddr = TRUSTWALLET_ADDR[base];
+  if (twAddr) {
+    urls.push(`https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/${twAddr}/logo.png`);
+  }
+
+  // 3. TrustWallet generic coin (works for native assets like BNB, SOL, etc.)
+  urls.push(`https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/${base}/info/logo.png`);
+
+  // 4. spothq cryptocurrency-icons (~700 coins)
+  urls.push(`https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/32/icon/${base}.png`);
+
+  // 5. cryptoicons.org
+  urls.push(`https://cryptoicons.org/api/icon/${base}/32`);
+
+  // 6. ChangeNOW content API (uses legacyTicker slug directly)
+  urls.push(`https://content-api.changenow.io/uploads/${lt}_1_527dc9ec3c.svg`);
 
   return urls;
 }
@@ -259,12 +271,11 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
   const [idx, setIdx] = useState(0);
   const [failed, setFailed] = useState(false);
 
-  // Reset whenever the coin changes
-  const resetKey = urls[0] ?? base;
+  // Reset whenever the coin changes (key off first URL which encodes the coin identity)
   useEffect(() => {
     setIdx(0);
     setFailed(false);
-  }, [resetKey]);
+  }, [urls[0]]);
 
   const handleError = () => {
     const next = idx + 1;
@@ -275,13 +286,13 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
     }
   };
 
-  if (failed || urls.length === 0) {
+  if (failed) {
     return <Placeholder symbol={symbol} size={size} />;
   }
 
   return (
     <img
-      key={resetKey}
+      key={urls[0]}
       src={urls[idx]}
       alt={symbol}
       width={size}
