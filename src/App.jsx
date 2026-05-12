@@ -16,6 +16,7 @@ import TermsOfService from '@/pages/TermsOfService';
 import PrivacyPolicy from '@/pages/PrivacyPolicy';
 import AMLPolicy from '@/pages/AMLPolicy';
 import Referrals from '@/pages/Referrals';
+import US from '@/pages/US';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -76,6 +77,7 @@ const AuthenticatedApp = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/aml" element={<AMLPolicy />} />
         <Route path="/referrals" element={<Referrals />} />
+        <Route path="/us" element={<US />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>
