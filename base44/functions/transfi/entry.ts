@@ -2,7 +2,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createHmac } from 'node:crypto';
 
-const WIDGET_BASE = (Deno.env.get('TRANSFI_BASE_URL') || 'https://sandbox-buy.transfi.com').replace(/\s+/g, '').replace(/\/+$/, '');
+const WIDGET_BASE = (Deno.env.get('TRANSFI_WIDGET_URL') || 'https://sandbox-buy.transfi.com').replace(/\s+/g, '').replace(/\/+$/, '');
 const API_KEY = Deno.env.get('TRANSFI_API_KEY') || '';
 const SECRET = Deno.env.get('TRANSFI_SECRET') || '';
 
