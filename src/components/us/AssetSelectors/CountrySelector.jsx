@@ -1,81 +1,87 @@
 import { useState, useRef, useEffect } from 'react';
 import { ChevronDown, AlertCircle } from 'lucide-react';
-import { getAvailableCountries, isRestricted } from '@/lib/countryDetection';
+import { getAllCountries, getCountryByCode } from '@/config/countriesConfig';
 
 export default function CountrySelector({ value, onChange, label = 'Country/Region' }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const ref = useRef(null);
+  const dropdownRef = useRef(null);
 
-  const countries = getAvailableCountries();
-  const selected = countries.find(c => c.code === value);
-  const restricted = isRestricted(value);
+  const countries = getAllCountries(false);
+  const selected = getCountryByCode(value);
 
+  const filtered = countries.filter(c =>
+    c.name.toLowerCase().includes(search.toLowerCase()) ||
+    c.code.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // Close on outside click
   useEffect(() => {
-    const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setOpen(false);
+      }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
-  const q = search.toLowerCase();
-  const filtered = countries.filter(c =>
-    c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
-  ).slice(0, 30);
-
   return (
-    <div ref={ref} className="relative">
-      <p className="text-xs text-muted-foreground font-medium mb-1.5">{label}</p>
+    <div ref={dropdownRef} className="relative">
+      <label className="text-xs font-medium text-muted-foreground mb-1.5 block">{label}</label>
+
       <button
-        onClick={() => setOpen(o => !o)}
-        className={`flex items-center gap-2 w-full border rounded-xl px-3 py-2.5 hover:border-primary/40 transition-all ${
-          restricted
-            ? 'bg-red-400/10 border-red-400/30'
-            : 'bg-secondary/60 border-border'
-        }`}
+        onClick={() => setOpen(!open)}
+        className="w-full bg-secondary border border-border rounded-xl px-4 py-3 flex items-center justify-between text-sm text-foreground hover:border-primary/50 transition-colors"
       >
-        <span className="font-semibold text-sm text-foreground flex-1 text-left">
-          {selected?.name || 'Select country'}
-        </span>
-        <ChevronDown className="w-4 h-4 text-muted-foreground" />
+        <div className="flex items-center gap-2">
+          {selected && (
+            <>
+              <span className="text-lg">{selected.flag}</span>
+              <span className="font-medium">{selected.name}</span>
+            </>
+          )}
+        </div>
+        <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {restricted && (
-        <p className="text-xs text-red-400 mt-1.5 flex items-center gap-1">
-          <AlertCircle className="w-3 h-3" /> Service unavailable in this region
-        </p>
-      )}
-
       {open && (
-        <div className="absolute top-full left-0 mt-1 z-50 bg-card border border-border rounded-2xl shadow-xl w-full overflow-hidden">
+        <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-lg z-50">
           <div className="p-2 border-b border-border">
             <input
-              autoFocus
+              type="text"
+              placeholder="Search countries..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search country..."
-              className="w-full bg-secondary rounded-lg px-3 py-1.5 text-xs outline-none text-foreground placeholder:text-muted-foreground"
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs outline-none focus:border-primary/50 transition-colors"
+              autoFocus
             />
           </div>
-          <div className="max-h-48 overflow-y-auto p-1">
-            {filtered.map(country => (
-              <button
-                key={country.code}
-                onClick={() => {
-                  onChange(country.code);
-                  setOpen(false);
-                  setSearch('');
-                }}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs hover:bg-secondary transition-colors text-left ${
-                  value === country.code ? 'bg-primary/10 text-primary' : 'text-foreground'
-                }`}
-              >
-                <span className="font-semibold">{country.code}</span>
-                <span className="text-[10px] text-muted-foreground">{country.name}</span>
-              </button>
-            ))}
-            {filtered.length === 0 && <p className="text-xs text-muted-foreground text-center py-3">No countries found</p>}
+
+          <div className="max-h-60 overflow-y-auto">
+            {filtered.length === 0 ? (
+              <div className="p-3 text-xs text-muted-foreground text-center">No countries found</div>
+            ) : (
+              filtered.map(country => (
+                <button
+                  key={country.code}
+                  onClick={() => {
+                    onChange(country.code);
+                    setOpen(false);
+                    setSearch('');
+                  }}
+                  className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-3 hover:bg-secondary transition-colors ${
+                    value === country.code ? 'bg-secondary border-l-2 border-primary' : ''
+                  }`}
+                >
+                  <span className="text-lg">{country.flag}</span>
+                  <div className="flex-1">
+                    <p className="font-medium text-foreground">{country.name}</p>
+                    <p className="text-xs text-muted-foreground">{country.code}</p>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </div>
       )}
