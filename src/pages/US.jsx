@@ -13,9 +13,10 @@ export default function US() {
   const [coinsLoading, setCoinsLoading] = useState(true);
 
   useEffect(() => {
-    base44.functions.invoke('fixedfloat', { action: 'getCurrencies' })
+    console.log('[ChangeNOW] Fetching available currencies');
+    base44.functions.invoke('changenow', { action: 'getCurrencies' })
       .then(res => {
-        if (res.data?.data) setCoins(res.data.data);
+        if (Array.isArray(res.data)) setCoins(res.data);
       })
       .catch(() => {})
       .finally(() => setCoinsLoading(false));

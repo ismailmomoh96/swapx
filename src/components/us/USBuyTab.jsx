@@ -1,39 +1,29 @@
 import { useState } from 'react';
-import { ExternalLink, CreditCard, Building2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ExternalLink, CreditCard } from 'lucide-react';
 
-const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'ADA', 'LTC', 'MATIC'];
+const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'ADA', 'LTC', 'MATIC', 'TRX', 'TON'];
 const FIAT_OPTIONS = ['USD', 'EUR', 'GBP', 'CAD', 'AUD'];
 
-const PROVIDERS = [
-  {
-    id: 'transfi',
-    name: 'Transfi',
-    desc: 'Buy with card or bank transfer',
-    icon: CreditCard,
-    tag: 'Low fees',
-    url: (coin, amount, fiat) =>
-      `https://buy.transfi.com/?defaultCrypto=${coin}&defaultFiat=${fiat}&defaultFiatAmount=${amount}&partnerApiKey=swapx`,
-  },
-  {
-    id: 'changenow',
-    name: 'ChangeNOW',
-    desc: 'Instant purchase, 300+ coins',
-    icon: Building2,
-    tag: 'Fast',
-    url: (coin, amount, fiat) =>
-      `https://changenow.io/buy?from=${fiat.toLowerCase()}&to=${coin.toLowerCase()}&amount=${amount}`,
-  },
-];
+function transfiBuyUrl(coin, amount, fiat) {
+  return `https://buy.transfi.com/?defaultCrypto=${coin}&defaultFiat=${fiat}&defaultFiatAmount=${amount}&partnerApiKey=swapx`;
+}
 
 export default function USBuyTab() {
   const [coin, setCoin] = useState('BTC');
   const [fiat, setFiat] = useState('USD');
   const [amount, setAmount] = useState('100');
 
+  const handleOpen = () => {
+    console.log('[Transfi] Opening buy flow:', amount, fiat, '→', coin);
+    window.open(transfiBuyUrl(coin, amount, fiat), '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Buy crypto instantly with your card or bank transfer.</p>
+      <div className="flex items-center gap-2 bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
+        <CreditCard className="w-4 h-4 text-primary flex-shrink-0" />
+        <p className="text-xs text-muted-foreground">Buy crypto with card or bank transfer via <span className="text-primary font-semibold">Transfi</span></p>
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -51,7 +41,7 @@ export default function USBuyTab() {
       </div>
 
       <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Crypto</label>
+        <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Crypto to Buy</label>
         <div className="flex flex-wrap gap-2">
           {COINS.map(c => (
             <button key={c} onClick={() => setCoin(c)}
@@ -64,23 +54,28 @@ export default function USBuyTab() {
         </div>
       </div>
 
-      <div className="space-y-2">
-        {PROVIDERS.map(({ id, name, desc, icon: Icon, tag, url }) => (
-          <a key={id} href={url(coin, amount, fiat)} target="_blank" rel="noopener noreferrer"
-            className="flex items-center gap-3 bg-secondary/40 hover:bg-secondary/70 border border-border hover:border-primary/30 rounded-2xl p-4 transition-all group">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <Icon className="w-5 h-5 text-primary" />
+      <button
+        onClick={handleOpen}
+        className="w-full flex items-center justify-between bg-secondary/40 hover:bg-secondary/70 border border-border hover:border-primary/30 rounded-2xl p-4 transition-all group"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+            <CreditCard className="w-5 h-5 text-primary" />
+          </div>
+          <div className="text-left">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-sm text-foreground">Buy {coin}</span>
+              <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Best rates</span>
             </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm text-foreground">{name}</span>
-                <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">{tag}</span>
-              </div>
-              <p className="text-xs text-muted-foreground">{desc}</p>
-            </div>
-            <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-          </a>
-        ))}
+            <p className="text-xs text-muted-foreground">Pay {amount} {fiat} · Card, bank, wire</p>
+          </div>
+        </div>
+        <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+      </button>
+
+      <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+        <span>Powered by</span>
+        <span className="text-primary font-semibold">Transfi</span>
       </div>
     </div>
   );
