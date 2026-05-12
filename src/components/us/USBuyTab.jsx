@@ -1,20 +1,24 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { AnimatePresence } from 'framer-motion';
 import TransfiOrderModal from './TransfiOrderModal';
 import TransfiOrderHistory from './TransfiOrderHistory';
-import CryptoSelector from './AssetSelectors/CryptoSelector';
-import NetworkSelector from './AssetSelectors/NetworkSelector';
-import FiatSelector from './AssetSelectors/FiatSelector';
-import PaymentMethodSelector from './AssetSelectors/PaymentMethodSelector';
+import CountrySelector from './AssetSelectors/CountrySelector';
+import DynamicAssetSelector from './AssetSelectors/DynamicAssetSelector';
+import DynamicNetworkSelector from './AssetSelectors/DynamicNetworkSelector';
+import DynamicFiatSelector from './AssetSelectors/DynamicFiatSelector';
+import DynamicPaymentMethodSelector from './AssetSelectors/DynamicPaymentMethodSelector';
 import { validateWalletAddress, getWalletValidationError } from '@/utils/walletValidation';
-import { getCryptoAsset, getBlockchainNetwork } from '@/lib/assetManager';
+import { getBlockchainNetwork } from '@/lib/assetManager';
+import { getUserCountry, setStoredCountry, isRestricted } from '@/lib/countryDetection';
+import { getAmountLimits } from '@/lib/providerCapabilities';
 
 const PROVIDER = 'transfi';
 
 export default function USBuyTab() {
+  const [country, setCountry]         = useState('');
   const [crypto, setCrypto]           = useState('BTC');
   const [network, setNetwork]         = useState('BTC');
   const [fiat, setFiat]               = useState('USD');
@@ -25,14 +29,50 @@ export default function USBuyTab() {
   const [error, setError]             = useState('');
   const [modal, setModal]             = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [initLoading, setInitLoading] = useState(true);
+  const [amountLimits, setAmountLimits] = useState({ min: 0, max: Infinity });
 
-  const cryptoAsset = getCryptoAsset(crypto);
   const networkData = getBlockchainNetwork(network);
+  const isRestricted_ = isRestricted(country);
+
+  // Detect user country on mount
+  useEffect(() => {
+    getUserCountry().then(detected => {
+      setCountry(detected);
+      setInitLoading(false);
+    });
+  }, []);
+
+  // Fetch amount limits when country/provider changes
+  useEffect(() => {
+    if (country) {
+      getAmountLimits(PROVIDER, country)
+        .then(limits => setAmountLimits(limits))
+        .catch(e => console.warn('[USBuyTab] Failed to fetch limits:', e));
+    }
+  }, [country]);
+
+  const handleCountryChange = (c) => {
+    setCountry(c);
+    setStoredCountry(c);
+    // Reset form when country changes
+    setAmount('');
+    setWallet('');
+    setError('');
+  };
 
   const handleBuy = async () => {
     // Validate amount
     if (!amount || parseFloat(amount) <= 0) {
       return setError('Enter a valid amount');
+    }
+
+    if (parseFloat(amount) < amountLimits.min) {
+      return setError(`Minimum amount: ${amountLimits.min} ${fiat}`);
+    }
+
+    if (parseFloat(amount) > amountLimits.max) {
+      return setError(`Maximum amount: ${amountLimits.max} ${fiat}`);
     }
 
     // Validate wallet address
@@ -54,6 +94,7 @@ export default function USBuyTab() {
           cryptoCurrency: crypto,
           cryptoNetwork:  networkData?.code || network,
           paymentType:    paymentMethod,
+          country,
         },
       });
 
@@ -79,37 +120,61 @@ export default function USBuyTab() {
     setModal({ orderId: order.id, paymentUrl: order.payment_url });
   };
 
+  if (initLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isRestricted_) {
+    return (
+      <div className="space-y-3 text-center py-8">
+        <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
+        <p className="text-sm text-destructive font-semibold">Service Unavailable</p>
+        <p className="text-xs text-muted-foreground">This service is not available in your region.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {/* Country Selector */}
+      <CountrySelector value={country} onChange={handleCountryChange} label="Country/Region" />
+
       {/* Fiat Amount */}
       <div>
         <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Amount</label>
         <div className="flex items-center bg-secondary border border-border rounded-xl px-4 py-3 gap-2 focus-within:border-primary/50 transition-colors">
           <span className="text-muted-foreground text-sm font-semibold">
-            {fiat === 'USD' ? '$' : fiat === 'EUR' ? '€' : fiat === 'GBP' ? '£' : ''}
+            {fiat === 'USD' ? '$' : fiat === 'EUR' ? '€' : fiat === 'GBP' ? '£' : fiat === 'CAD' ? '$' : fiat === 'AUD' ? '$' : ''}
           </span>
           <input
             type="number"
             value={amount}
             onChange={e => setAmount(e.target.value)}
             placeholder="100"
+            min={amountLimits.min}
+            max={amountLimits.max}
             className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
           />
           <span className="text-xs text-muted-foreground">{fiat}</span>
         </div>
+        <p className="text-xs text-muted-foreground mt-1">Min: {amountLimits.min} | Max: {amountLimits.max}</p>
       </div>
 
-      {/* Fiat Currency Selector */}
-      <FiatSelector value={fiat} onChange={setFiat} provider={PROVIDER} label="Fiat Currency" />
+      {/* Dynamic Fiat Currency Selector */}
+      <DynamicFiatSelector value={fiat} onChange={setFiat} provider={PROVIDER} country={country} label="Fiat Currency" />
 
-      {/* Crypto Selector */}
-      <CryptoSelector value={crypto} onChange={setCrypto} provider={PROVIDER} label="You Receive" />
+      {/* Dynamic Crypto Selector */}
+      <DynamicAssetSelector value={crypto} onChange={setCrypto} provider={PROVIDER} country={country} label="You Receive" />
 
-      {/* Network Selector */}
-      <NetworkSelector value={network} onChange={setNetwork} crypto={crypto} label="Blockchain Network" />
+      {/* Dynamic Network Selector */}
+      <DynamicNetworkSelector value={network} onChange={setNetwork} provider={PROVIDER} asset={crypto} label="Blockchain Network" />
 
-      {/* Payment Method Selector */}
-      <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} provider={PROVIDER} label="Payment Method" />
+      {/* Dynamic Payment Method Selector */}
+      <DynamicPaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} provider={PROVIDER} country={country} label="Payment Method" />
 
       {/* Wallet Address */}
       <div>
