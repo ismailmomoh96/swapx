@@ -1,0 +1,73 @@
+{
+  "name": "TransfiOrder",
+  "type": "object",
+  "properties": {
+    "transfi_order_id": {
+      "type": "string",
+      "description": "TransFi order ID"
+    },
+    "transfi_user_id": {
+      "type": "string",
+      "description": "TransFi user ID"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "User email"
+    },
+    "fiat_amount": {
+      "type": "number"
+    },
+    "fiat_currency": {
+      "type": "string",
+      "default": "USD"
+    },
+    "crypto_currency": {
+      "type": "string"
+    },
+    "crypto_network": {
+      "type": "string"
+    },
+    "wallet_address": {
+      "type": "string"
+    },
+    "payment_type": {
+      "type": "string",
+      "enum": [
+        "card",
+        "bank",
+        "wire"
+      ],
+      "default": "card"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "EXCHANGE",
+        "DONE",
+        "EXPIRED"
+      ],
+      "default": "PENDING"
+    },
+    "payment_url": {
+      "type": "string"
+    },
+    "webhook_payload": {
+      "type": "string",
+      "description": "Raw webhook JSON"
+    },
+    "raw_response": {
+      "type": "string",
+      "description": "Raw TransFi API response"
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "transfi_order_id",
+    "crypto_currency",
+    "wallet_address"
+  ]
+}
