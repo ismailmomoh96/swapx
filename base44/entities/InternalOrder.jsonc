@@ -1,0 +1,138 @@
+{
+  "name": "InternalOrder",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "type": "string",
+      "enum": [
+        "fixedfloat",
+        "transfi",
+        "quidax",
+        "changenow"
+      ],
+      "description": "Which provider fulfilled this order"
+    },
+    "order_type": {
+      "type": "string",
+      "enum": [
+        "swap",
+        "buy",
+        "sell"
+      ],
+      "description": "swap=crypto-to-crypto, buy=fiat-to-crypto, sell=crypto-to-fiat"
+    },
+    "provider_order_id": {
+      "type": "string",
+      "description": "The external provider's order ID"
+    },
+    "provider_token": {
+      "type": "string",
+      "description": "Provider tracking token (if applicable)"
+    },
+    "user_email": {
+      "type": "string"
+    },
+    "from_currency": {
+      "type": "string"
+    },
+    "to_currency": {
+      "type": "string"
+    },
+    "from_amount": {
+      "type": "number"
+    },
+    "to_amount": {
+      "type": "number"
+    },
+    "exchange_rate": {
+      "type": "number"
+    },
+    "deposit_address": {
+      "type": "string"
+    },
+    "deposit_memo": {
+      "type": "string"
+    },
+    "recipient_address": {
+      "type": "string"
+    },
+    "payout_bank_name": {
+      "type": "string"
+    },
+    "payout_account_number": {
+      "type": "string"
+    },
+    "payout_account_name": {
+      "type": "string"
+    },
+    "payment_url": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "AWAITING_DEPOSIT",
+        "RECEIVED",
+        "EXCHANGING",
+        "SENDING",
+        "DONE",
+        "FAILED",
+        "EXPIRED",
+        "REFUNDED"
+      ],
+      "default": "PENDING"
+    },
+    "status_history": {
+      "type": "string",
+      "description": "JSON array of {status, timestamp} transitions"
+    },
+    "volume_usd": {
+      "type": "number"
+    },
+    "fee_usd": {
+      "type": "number"
+    },
+    "profit_usd": {
+      "type": "number"
+    },
+    "ip_address": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "ref_source": {
+      "type": "string"
+    },
+    "webhook_payload": {
+      "type": "string"
+    },
+    "raw_provider_response": {
+      "type": "string"
+    },
+    "retry_count": {
+      "type": "number",
+      "default": 0
+    },
+    "last_synced": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sandbox": {
+      "type": "boolean",
+      "default": false,
+      "description": "Was this order created in sandbox/test mode?"
+    }
+  },
+  "required": [
+    "provider",
+    "order_type",
+    "from_currency",
+    "to_currency"
+  ]
+}

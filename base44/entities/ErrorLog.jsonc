@@ -1,0 +1,48 @@
+{
+  "name": "ErrorLog",
+  "type": "object",
+  "properties": {
+    "level": {
+      "type": "string",
+      "enum": [
+        "error",
+        "warn",
+        "info"
+      ],
+      "default": "error"
+    },
+    "source": {
+      "type": "string",
+      "description": "Function or module that generated the log"
+    },
+    "action": {
+      "type": "string",
+      "description": "Action or operation being performed"
+    },
+    "message": {
+      "type": "string",
+      "description": "Error or log message"
+    },
+    "context": {
+      "type": "string",
+      "description": "JSON-encoded context (order_id, provider, params, etc.)"
+    },
+    "stack": {
+      "type": "string",
+      "description": "Stack trace if available"
+    },
+    "resolved": {
+      "type": "boolean",
+      "default": false
+    },
+    "retry_count": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "level",
+    "source",
+    "message"
+  ]
+}
