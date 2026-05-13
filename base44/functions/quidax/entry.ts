@@ -7,14 +7,82 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createHmac } from 'node:crypto';
 
 const WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
-const BASE_URL       = 'https://app.quidax.io/api/v1';
-const EXCHANGE_URL   = 'https://openapi.quidax.io/exchange-open-api/api/v1';
+// Production endpoints only (no sandbox)
+const BASE_URL       = 'https://app.quidax.io/api/v1';      // Merchant/user operations
+const EXCHANGE_URL   = 'https://openapi.quidax.io/exchange-open-api/api/v1'; // Public market data
 
 // Always read keys fresh from env (never cached at module level)
 function getApiKey()      { return (Deno.env.get('QUIDAX_API_KEY')     || '').trim(); }
 function getSecretKey()   { return (Deno.env.get('QUIDAX_SECRET_KEY')  || '').trim(); }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+// Extract bank/payment details from nested Quidax response (handles multiple formats)
+function extractBankDetails(qData) {
+  const d = qData?.data || qData;
+  
+  // Try multiple field path patterns
+  const candidates = [
+    d?.bank,
+    d?.payment,
+    d?.fiat_payment,
+    d?.bank_details,
+    d?.payment_details,
+    d?.account_info,
+    d?.deposit_account,
+  ];
+  
+  for (const obj of candidates) {
+    if (obj && typeof obj === 'object') {
+      return {
+        bankName:     obj?.bank_name || obj?.bank || obj?.name || null,
+        accountNumber: obj?.account_number || obj?.number || obj?.account || null,
+        accountName:   obj?.account_name || obj?.holder_name || obj?.account_holder || null,
+        reference:     obj?.reference || obj?.ref || obj?.transaction_ref || null,
+      };
+    }
+  }
+  
+  // Direct field extraction as fallback
+  return {
+    bankName:     d?.bank_name || d?.bank || null,
+    accountNumber: d?.account_number || d?.account || null,
+    accountName:   d?.account_name || d?.account_holder || null,
+    reference:     d?.reference || d?.ref || null,
+  };
+}
+
+// Extract crypto deposit details from nested Quidax response
+function extractDepositDetails(qData) {
+  const d = qData?.data || qData;
+  
+  // Try multiple field path patterns
+  const candidates = [
+    d?.deposit,
+    d?.wallet,
+    d?.crypto_deposit,
+    d?.payment_deposit,
+    d?.deposit_info,
+    d?.wallet_info,
+  ];
+  
+  for (const obj of candidates) {
+    if (obj && typeof obj === 'object') {
+      return {
+        address: obj?.address || obj?.deposit_address || null,
+        memo:    obj?.memo || obj?.tag || obj?.destination_tag || null,
+        network: obj?.network || obj?.blockchain || null,
+      };
+    }
+  }
+  
+  // Direct field extraction as fallback
+  return {
+    address: d?.deposit_address || d?.address || null,
+    memo:    d?.deposit_memo || d?.memo || d?.tag || null,
+    network: d?.network || d?.blockchain || null,
+  };
+}
 
 function authHeaders() {
   // Try secret key first (for authenticated endpoints like /users/me/orders)
@@ -199,10 +267,14 @@ Deno.serve(async (req) => {
         body: JSON.stringify(orderPayload),
       });
       const qData = await res.json().catch(() => ({}));
-      console.log(`[Quidax] createBuyOrder POST /users/me/orders HTTP ${res.status}:`, JSON.stringify(qData).substring(0, 300));
+      console.log(`[Quidax] createBuyOrder FULL RAW RESPONSE HTTP ${res.status}:`, JSON.stringify(qData, null, 2));
       const status = res.status;
       const qOrderId = qData?.data?.id || qData?.id || `qdx_buy_${Date.now()}`;
       const estimatedCrypto = rate ? (parseFloat(fiatAmount) / rate).toFixed(8) : null;
+
+      // Extract bank details from response
+      const bankDetails = extractBankDetails(qData);
+      console.log('[Quidax] Extracted buy bank details:', JSON.stringify(bankDetails));
 
       // Save to DB
       let savedId = null;
@@ -216,6 +288,9 @@ Deno.serve(async (req) => {
           crypto_currency: cryptoCurrency.toUpperCase(),
           crypto_network:  network || '',
           wallet_address:  walletAddress,
+          bank_name:       bankDetails.bankName || '',
+          account_number:  bankDetails.accountNumber || '',
+          account_name:    bankDetails.accountName || '',
           exchange_rate:   rate,
           estimated_crypto: estimatedCrypto ? parseFloat(estimatedCrypto) : null,
           status:          status === 200 || status === 201 ? mapBuyStatus(qData?.data?.state || 'pending') : 'PENDING',
@@ -239,7 +314,10 @@ Deno.serve(async (req) => {
         estimatedCrypto,
         fiatAmount:      parseFloat(fiatAmount),
         cryptoCurrency:  cryptoCurrency.toUpperCase(),
-        apiResponse:     qData,
+        bankName:        bankDetails.bankName || 'Awaiting merchant funding instructions from Quidax API',
+        accountNumber:   bankDetails.accountNumber || '',
+        accountName:     bankDetails.accountName || '',
+        reference:       bankDetails.reference || '',
       });
     }
 
@@ -274,27 +352,35 @@ Deno.serve(async (req) => {
         console.log(`[Quidax] Sell ticker ${pair} → rate=${rate}`);
       } catch (_) {}
 
-      // Get deposit wallet address from Quidax — try multiple endpoint patterns
+      // Try to extract deposit address from order creation response first
       let depositAddress = null;
       let depositMemo = null;
+      let depositNetwork = null;
       const coin = cryptoCurrency.toLowerCase();
 
-      // Try 1: /users/me/wallets/{coin}/deposit_addresses
-      try {
-        const r1 = await quidaxGet(`/users/me/wallets/${coin}/deposit_addresses`);
-        console.log(`[Quidax] wallet deposit_addresses (${coin}) HTTP ${r1.status}:`, JSON.stringify(r1.data).substring(0, 400));
-        const addr = r1.data?.data?.[0]?.address || r1.data?.data?.address || r1.data?.address || null;
-        const memo = r1.data?.data?.[0]?.memo || r1.data?.data?.memo || r1.data?.memo || null;
-        if (addr) { depositAddress = addr; depositMemo = memo; }
-      } catch (e) { console.warn('[Quidax] wallet deposit_addresses failed:', e.message); }
+      // Note: We'll check order response for deposit details AFTER creating the order
 
-      // Try 2: /users/me/wallets/{coin} (direct wallet info)
+      // If not found, query wallet endpoints
+      if (!depositAddress) {
+        // Try 1: /users/me/wallets/{coin}/deposit_addresses
+        try {
+          const r1 = await quidaxGet(`/users/me/wallets/${coin}/deposit_addresses`);
+          console.log(`[Quidax] wallet deposit_addresses (${coin}) HTTP ${r1.status}:`, JSON.stringify(r1.data, null, 2));
+          const addr = r1.data?.data?.[0]?.address || r1.data?.data?.address || r1.data?.address || null;
+          const memo = r1.data?.data?.[0]?.memo || r1.data?.data?.memo || r1.data?.memo || null;
+          const network = r1.data?.data?.[0]?.network || r1.data?.data?.network || r1.data?.network || null;
+          if (addr) { depositAddress = addr; depositMemo = memo; depositNetwork = network; }
+        } catch (e) { console.warn('[Quidax] wallet deposit_addresses failed:', e.message); }
+      }
+
+      // Try 2: /users/me/wallets/{coin}
       if (!depositAddress) {
         try {
           const r2 = await quidaxGet(`/users/me/wallets/${coin}`);
-          console.log(`[Quidax] wallet/${coin} HTTP ${r2.status}:`, JSON.stringify(r2.data).substring(0, 400));
+          console.log(`[Quidax] wallet/${coin} HTTP ${r2.status}:`, JSON.stringify(r2.data, null, 2));
           depositAddress = r2.data?.data?.deposit_address || r2.data?.deposit_address || null;
           depositMemo    = r2.data?.data?.deposit_memo    || r2.data?.deposit_memo    || null;
+          depositNetwork = r2.data?.data?.network         || r2.data?.network         || null;
         } catch (e) { console.warn('[Quidax] wallet info failed:', e.message); }
       }
 
@@ -302,15 +388,16 @@ Deno.serve(async (req) => {
       if (!depositAddress) {
         try {
           const r3 = await quidaxGet(`/users/me/deposit_addresses?currency=${coin}`);
-          console.log(`[Quidax] deposit_addresses?currency=${coin} HTTP ${r3.status}:`, JSON.stringify(r3.data).substring(0, 400));
+          console.log(`[Quidax] deposit_addresses?currency=${coin} HTTP ${r3.status}:`, JSON.stringify(r3.data, null, 2));
           const items = r3.data?.data || [];
           const item = Array.isArray(items) ? items[0] : items;
           depositAddress = item?.address || item?.deposit_address || null;
           depositMemo    = item?.memo || item?.deposit_memo || null;
+          depositNetwork = item?.network || item?.blockchain || null;
         } catch (e) { console.warn('[Quidax] deposit_addresses query failed:', e.message); }
       }
 
-      console.log(`[Quidax] Final deposit address for ${coin}: ${depositAddress || 'NOT FOUND'}, memo: ${depositMemo || 'none'}`);
+      console.log(`[Quidax] Final deposit for ${coin}: address=${depositAddress || 'NOT FOUND'}, memo=${depositMemo || 'none'}, network=${depositNetwork || 'none'}`);
 
       // Create sell order: POST /users/me/orders
       const orderPayload = {
@@ -326,9 +413,20 @@ Deno.serve(async (req) => {
         body: JSON.stringify(orderPayload),
       });
       const qData = await res.json().catch(() => ({}));
-      console.log(`[Quidax] createSellOrder POST /users/me/orders HTTP ${res.status}:`, JSON.stringify(qData).substring(0, 300));
+      console.log(`[Quidax] createSellOrder FULL RAW RESPONSE HTTP ${res.status}:`, JSON.stringify(qData, null, 2));
       const status = res.status;
       const qOrderId = qData?.data?.id || qData?.id || `qdx_sell_${Date.now()}`;
+
+      // Try to extract deposit address from order response itself
+      if (status === 200 || status === 201) {
+        const depositDetails = extractDepositDetails(qData);
+        if (depositDetails.address) {
+          depositAddress = depositDetails.address;
+          depositMemo = depositDetails.memo;
+          depositNetwork = depositDetails.network;
+          console.log(`[Quidax] Deposit address found in sell order response: ${depositAddress}`);
+        }
+      }
 
       // Save to DB
       let savedId = null;
@@ -360,15 +458,16 @@ Deno.serve(async (req) => {
       }
 
       return Response.json({
-        orderId:        savedId,
-        quidaxOrderId:  String(qOrderId),
-        status:         'AWAITING_DEPOSIT',
-        depositAddress,
-        depositMemo,
-        exchangeRate:   rate,
+        orderId:         savedId,
+        quidaxOrderId:   String(qOrderId),
+        status:          'AWAITING_DEPOSIT',
+        depositAddress:  depositAddress || 'Awaiting merchant deposit address from Quidax API',
+        depositMemo:     depositMemo || '',
+        depositNetwork:  depositNetwork || cryptoCurrency.toUpperCase(),
+        exchangeRate:    rate,
         estimatedNgn,
-        cryptoAmount:   parseFloat(cryptoAmount),
-        cryptoCurrency: cryptoCurrency.toUpperCase(),
+        cryptoAmount:    parseFloat(cryptoAmount),
+        cryptoCurrency:  cryptoCurrency.toUpperCase(),
       });
     }
 
