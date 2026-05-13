@@ -9,7 +9,7 @@ import { createHmac } from 'node:crypto';
 const API_KEY    = (Deno.env.get('QUIDAX_API_KEY')    || '').trim();
 const API_SECRET = (Deno.env.get('QUIDAX_API_SECRET') || '').trim();
 const WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
-const BASE_URL   = 'https://www.quidax.com/api/v1';
+const BASE_URL   = 'https://app.quidax.io/api/v1';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -21,8 +21,9 @@ function authHeaders() {
   };
 }
 
-async function quidaxGet(path) {
-  const res = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() });
+async function quidaxGet(path, { auth = true } = {}) {
+  const headers = auth ? authHeaders() : { 'Accept': 'application/json' };
+  const res = await fetch(`${BASE_URL}${path}`, { headers });
   const text = await res.text();
   try { return { status: res.status, data: JSON.parse(text) }; }
   catch { return { status: res.status, data: { raw: text } }; }
@@ -83,11 +84,59 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'getTicker') {
-      const { pair } = body; // e.g. "btcngn"
+      const { pair } = body; // e.g. "btcngn" or "btcghs"
       if (!pair) return Response.json({ error: 'pair required' }, { status: 400 });
-      const { data, status } = await quidaxGet(`/markets/${pair}/tickers`);
-      if (status !== 200) return Response.json({ error: 'Failed to fetch ticker', detail: data }, { status: 502 });
-      return Response.json({ ticker: data?.data || data });
+
+      // Public endpoint — no auth needed for market tickers
+      const { data, status } = await quidaxGet(`/markets/tickers/${pair}`, { auth: false });
+      console.log(`[Quidax] getTicker ${pair} → HTTP ${status}`, JSON.stringify(data).substring(0, 200));
+
+      if (status === 200 && !data?.raw) {
+        const ticker = data?.data?.ticker || data?.ticker || data?.data || data;
+        // Validate ticker has actual prices (not all-zero / stale)
+        const sellVal = parseFloat(ticker?.sell || ticker?.last || 0);
+        if (sellVal > 0) {
+          return Response.json({ ticker });
+        }
+        console.log(`[Quidax] ${pair} ticker has zero/invalid prices, trying fallback`);
+      }
+
+      // GHS fallback: bridge via NGN pair + USDTGHS + USDTNGN rates
+      if (pair.endsWith('ghs')) {
+        const coinSymbol = pair.replace('ghs', '');
+        console.log(`[Quidax] GHS direct pair failed, using NGN→GHS bridge for ${coinSymbol}`);
+        try {
+          const [ngnRes, ghsUsdtRes, ngnUsdtRes] = await Promise.all([
+            quidaxGet(`/markets/tickers/${coinSymbol}ngn`, { auth: false }),
+            quidaxGet(`/markets/tickers/usdtghs`,          { auth: false }),
+            quidaxGet(`/markets/tickers/usdtngn`,          { auth: false }),
+          ]);
+          const ngnTicker     = ngnRes.data?.data?.ticker    || ngnRes.data?.ticker;
+          const ghsUsdtTicker = ghsUsdtRes.data?.data?.ticker || ghsUsdtRes.data?.ticker;
+          const ngnUsdtTicker = ngnUsdtRes.data?.data?.ticker || ngnUsdtRes.data?.ticker;
+
+          if (ngnTicker && ghsUsdtTicker && ngnUsdtTicker) {
+            const usdtNgnRate = parseFloat(ngnUsdtTicker.sell || ngnUsdtTicker.last || 0);
+            const usdtGhsRate = parseFloat(ghsUsdtTicker.sell || ghsUsdtTicker.last || 0);
+            if (usdtNgnRate > 0 && usdtGhsRate > 0) {
+              const factor = usdtGhsRate / usdtNgnRate;
+              const syntheticTicker = {
+                sell: (parseFloat(ngnTicker.sell  || ngnTicker.last || 0) * factor).toFixed(4),
+                buy:  (parseFloat(ngnTicker.buy   || ngnTicker.last || 0) * factor).toFixed(4),
+                last: (parseFloat(ngnTicker.last  || 0) * factor).toFixed(4),
+                _synthetic: true,
+              };
+              console.log(`[Quidax] Synthetic GHS ticker for ${pair}:`, JSON.stringify(syntheticTicker));
+              return Response.json({ ticker: syntheticTicker });
+            }
+          }
+        } catch (e) {
+          console.error(`[Quidax] GHS bridge failed:`, e.message);
+        }
+      }
+
+      console.error(`[Quidax] getTicker failed for ${pair}:`, JSON.stringify(data));
+      return Response.json({ error: 'Failed to fetch ticker', detail: data }, { status: 502 });
     }
 
     // ── CREATE BUY ORDER (NGN → Crypto) ──────────────────────────────────────
@@ -104,13 +153,16 @@ Deno.serve(async (req) => {
       if (!fiatAmount || parseFloat(fiatAmount) <= 0) return Response.json({ error: 'Invalid fiat amount' }, { status: 400 });
       if (!walletAddress) return Response.json({ error: 'walletAddress required' }, { status: 400 });
 
-      const pair = `${cryptoCurrency.toLowerCase()}ngn`;
+      const fiatCurrency = (body.params?.fiatCurrency || 'NGN').toUpperCase();
+      const pair = `${cryptoCurrency.toLowerCase()}${fiatCurrency.toLowerCase()}`;
 
-      // Fetch current ticker for rate display
+      // Fetch current ticker for rate display (public endpoint)
       let rate = null;
       try {
-        const tickerRes = await quidaxGet(`/markets/${pair}/tickers`);
-        rate = parseFloat(tickerRes.data?.data?.ticker?.sell || tickerRes.data?.ticker?.sell) || null;
+        const tickerRes = await quidaxGet(`/markets/tickers/${pair}`, { auth: false });
+        const t = tickerRes.data?.data?.ticker || tickerRes.data?.ticker;
+        rate = parseFloat(t?.sell || t?.last) || null;
+        console.log(`[Quidax] Buy ticker ${pair} → rate=${rate}`);
       } catch (_) {}
 
       // Create order via Quidax
@@ -183,15 +235,18 @@ Deno.serve(async (req) => {
       if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return Response.json({ error: 'Invalid crypto amount' }, { status: 400 });
       if (!accountNumber) return Response.json({ error: 'Bank account number required' }, { status: 400 });
 
-      const pair = `${cryptoCurrency.toLowerCase()}ngn`;
+      const fiatCurrency = (body.params?.fiatCurrency || 'NGN').toUpperCase();
+      const pair = `${cryptoCurrency.toLowerCase()}${fiatCurrency.toLowerCase()}`;
 
-      // Fetch current rate
+      // Fetch current rate (public endpoint)
       let rate = null;
       let estimatedNgn = null;
       try {
-        const tickerRes = await quidaxGet(`/markets/${pair}/tickers`);
-        rate = parseFloat(tickerRes.data?.data?.ticker?.buy || tickerRes.data?.ticker?.buy) || null;
+        const tickerRes = await quidaxGet(`/markets/tickers/${pair}`, { auth: false });
+        const t = tickerRes.data?.data?.ticker || tickerRes.data?.ticker;
+        rate = parseFloat(t?.buy || t?.last) || null;
         if (rate) estimatedNgn = (parseFloat(cryptoAmount) * rate).toFixed(2);
+        console.log(`[Quidax] Sell ticker ${pair} → rate=${rate}`);
       } catch (_) {}
 
       // Get deposit wallet address from Quidax

@@ -47,11 +47,6 @@ const NIGERIAN_BANKS = [
   { name: 'Moniepoint', code: '090405' },
 ];
 
-function formatNgn(n) {
-  if (!n) return '—';
-  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(n);
-}
-
 // ─── Swap Tab ───────────────────────────────────────────────────────────────
 function SwapTab({ coins, onOrderCreated }) {
   const { user } = useAuth();
@@ -396,23 +391,48 @@ function BuyTab() {
   const [showHistory, setShowHistory] = useState(false);
   const [ticker, setTicker]   = useState(null);
   const [tickerLoading, setTickerLoading] = useState(false);
+  const [tickerError, setTickerError]     = useState(false);
+  const retryRef = useRef(null);
 
   const cc = COUNTRIES.find(c => c.code === country);
 
-  const fetchTicker = useCallback(async (coin, pair) => {
+  const fetchTicker = useCallback(async (coin, fiatPair, attempt = 0) => {
     setTickerLoading(true);
-    setTicker(null);
+    setTickerError(false);
+    if (retryRef.current) clearTimeout(retryRef.current);
     try {
       const res = await base44.functions.invoke('quidax', {
         action: 'getTicker',
-        pair: `${coin.toLowerCase()}${pair}`,
+        pair: `${coin.toLowerCase()}${fiatPair}`,
       });
-      setTicker(res.data?.ticker?.ticker || res.data?.ticker || null);
-    } catch {}
-    setTickerLoading(false);
+      const t = res.data?.ticker;
+      if (t && parseFloat(t.sell || t.last || 0) > 0) {
+        setTicker(t);
+        setTickerError(false);
+      } else {
+        throw new Error('Invalid ticker data');
+      }
+    } catch {
+      setTicker(null);
+      if (attempt < 3) {
+        retryRef.current = setTimeout(() => fetchTicker(coin, fiatPair, attempt + 1), 3000 * (attempt + 1));
+      } else {
+        setTickerError(true);
+      }
+    } finally {
+      setTickerLoading(false);
+    }
   }, []);
 
-  useEffect(() => { fetchTicker(crypto, cc.pair); setAmount(''); setError(''); }, [crypto, country]);
+  useEffect(() => {
+    if (retryRef.current) clearTimeout(retryRef.current);
+    setTicker(null);
+    setTickerError(false);
+    setAmount('');
+    setError('');
+    fetchTicker(crypto, cc.pair);
+    return () => { if (retryRef.current) clearTimeout(retryRef.current); };
+  }, [crypto, country]);
 
   const sellRate = ticker ? parseFloat(ticker.sell || ticker.last) : null;
   const estimatedCrypto = sellRate && amount ? (parseFloat(amount) / sellRate).toFixed(8) : null;
@@ -474,7 +494,11 @@ function BuyTab() {
           <label className="text-xs font-medium text-muted-foreground">You pay ({cc.currency})</label>
           <button onClick={() => fetchTicker(crypto, cc.pair)} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
             <RefreshCw className={`w-3 h-3 ${tickerLoading ? 'animate-spin' : ''}`} />
-            {tickerLoading ? 'Loading…' : sellRate ? `1 ${crypto} = ${formatFiat(sellRate, cc.currency)}` : 'Rate unavailable'}
+            {tickerLoading
+              ? 'Fetching latest rate…'
+              : sellRate
+                ? `1 ${crypto} = ${formatFiat(sellRate, cc.currency)}`
+                : tickerError ? 'Tap to retry' : 'Fetching latest rate…'}
           </button>
         </div>
         <div className="flex items-center gap-2">
@@ -500,7 +524,7 @@ function BuyTab() {
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <label className="text-xs font-medium text-muted-foreground mb-2 block">You receive ({crypto})</label>
         {tickerLoading ? (
-          <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+          <div className="h-8 w-40 bg-secondary animate-pulse rounded-lg" />
         ) : (
           <p className={`text-2xl font-space font-semibold ${estimatedCrypto ? 'text-primary' : 'text-muted-foreground/40'}`}>
             {estimatedCrypto || '0.00000000'}
@@ -521,7 +545,7 @@ function BuyTab() {
 
       {error && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {error}</p>}
 
-      <Button onClick={handleBuy} disabled={loading || !amount || !wallet} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleBuy} disabled={loading || !amount || !wallet || tickerLoading || !sellRate} className="w-full h-12 text-base font-semibold glow-cyan">
         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
         {loading ? 'Creating Order…' : <>Buy {crypto} <ArrowRight className="ml-2 w-4 h-4" /></>}
       </Button>
@@ -556,24 +580,53 @@ function SellTab() {
   const [ticker, setTicker]             = useState(null);
   const [tickerLoading, setTickerLoading] = useState(false);
 
+  const [tickerError, setTickerError] = useState(false);
   const cc = COUNTRIES.find(c => c.code === country);
   const banks = country === 'NG' ? NIGERIAN_BANKS : GHANA_BANKS;
   const numberLabel = country === 'NG' ? '10-digit Account Number' : 'Account / Mobile Number';
 
-  const fetchTicker = useCallback(async (coin, pair) => {
+  const retryRef = useRef(null);
+  const fetchTicker = useCallback(async (coin, fiatPair, attempt = 0) => {
     setTickerLoading(true);
-    setTicker(null);
+    setTickerError(false);
+    if (retryRef.current) clearTimeout(retryRef.current);
     try {
       const res = await base44.functions.invoke('quidax', {
         action: 'getTicker',
-        pair: `${coin.toLowerCase()}${pair}`,
+        pair: `${coin.toLowerCase()}${fiatPair}`,
       });
-      setTicker(res.data?.ticker?.ticker || res.data?.ticker || null);
-    } catch {}
-    setTickerLoading(false);
+      const t = res.data?.ticker;
+      if (t && parseFloat(t.buy || t.last || 0) > 0) {
+        setTicker(t);
+        setTickerError(false);
+      } else {
+        throw new Error('Invalid ticker data');
+      }
+    } catch {
+      setTicker(null);
+      if (attempt < 3) {
+        retryRef.current = setTimeout(() => fetchTicker(coin, fiatPair, attempt + 1), 3000 * (attempt + 1));
+      } else {
+        setTickerError(true);
+      }
+    } finally {
+      setTickerLoading(false);
+    }
   }, []);
 
-  useEffect(() => { fetchTicker(crypto, cc.pair); setCryptoAmount(''); setBankCode(''); setBankName(''); setAccountNumber(''); setAccountName(''); setError(''); }, [crypto, country]);
+  useEffect(() => {
+    if (retryRef.current) clearTimeout(retryRef.current);
+    setTicker(null);
+    setTickerError(false);
+    setCryptoAmount('');
+    setBankCode('');
+    setBankName('');
+    setAccountNumber('');
+    setAccountName('');
+    setError('');
+    fetchTicker(crypto, cc.pair);
+    return () => { if (retryRef.current) clearTimeout(retryRef.current); };
+  }, [crypto, country]);
 
   const buyRate = ticker ? parseFloat(ticker.buy || ticker.last) : null;
   const estimatedFiat = buyRate && cryptoAmount ? parseFloat(cryptoAmount) * buyRate : null;
@@ -641,7 +694,11 @@ function SellTab() {
           <label className="text-xs font-medium text-muted-foreground">You send ({crypto})</label>
           <button onClick={() => fetchTicker(crypto, cc.pair)} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
             <RefreshCw className={`w-3 h-3 ${tickerLoading ? 'animate-spin' : ''}`} />
-            {tickerLoading ? 'Loading…' : buyRate ? `1 ${crypto} = ${formatFiat(buyRate, cc.currency)}` : 'Rate unavailable'}
+            {tickerLoading
+              ? 'Fetching latest rate…'
+              : buyRate
+                ? `1 ${crypto} = ${formatFiat(buyRate, cc.currency)}`
+                : tickerError ? 'Tap to retry' : 'Fetching latest rate…'}
           </button>
         </div>
         <div className="flex items-center gap-2">
@@ -667,7 +724,7 @@ function SellTab() {
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <label className="text-xs font-medium text-muted-foreground mb-2 block">You receive ({cc.currency})</label>
         {tickerLoading ? (
-          <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+          <div className="h-8 w-40 bg-secondary animate-pulse rounded-lg" />
         ) : (
           <p className={`text-2xl font-space font-semibold ${estimatedFiat ? 'text-primary' : 'text-muted-foreground/40'}`}>
             {estimatedFiat ? formatFiat(estimatedFiat, cc.currency) : `${cc.symbol}0.00`}
@@ -707,7 +764,7 @@ function SellTab() {
 
       <Button
         onClick={handleSell}
-        disabled={loading || !cryptoAmount || !accountNumber || !accountName}
+        disabled={loading || !cryptoAmount || !accountNumber || !accountName || tickerLoading || !buyRate}
         className="w-full h-12 text-base font-semibold glow-cyan"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
