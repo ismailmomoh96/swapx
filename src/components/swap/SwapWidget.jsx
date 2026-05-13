@@ -202,20 +202,19 @@ function SwapTab({ coins, onOrderCreated }) {
       {/* Rate Type Toggle */}
       <div className="flex gap-1 mb-5 bg-secondary/60 rounded-2xl p-1 border border-border">
         {[
-          { type: 'float', label: 'Floating Rate', tag: 'Lower fee' },
-          { type: 'fixed', label: 'Fixed Rate', tag: 'Guaranteed' },
-        ].map(({ type, label, tag }) => (
+          { type: 'float', label: 'Floating Rate' },
+          { type: 'fixed', label: 'Fixed Rate' },
+        ].map(({ type, label }) => (
           <button
             key={type}
             onClick={() => { setRateType(type); setRate(null); setToAmount(''); lastFetchRef.current = null; }}
-            className={`flex-1 flex flex-col items-center py-2.5 px-3 rounded-xl text-sm font-medium transition-all duration-200 ${
+            className={`flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 ${
               rateType === type
                 ? 'bg-card text-foreground shadow-sm border border-border'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <span className="font-semibold text-sm">{label}</span>
-            <span className={`text-[10px] mt-0.5 font-medium ${rateType === type ? 'text-primary' : 'text-muted-foreground/60'}`}>{tag}</span>
+            {label}
           </button>
         ))}
       </div>
