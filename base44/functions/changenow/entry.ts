@@ -46,10 +46,12 @@ async function createTransaction(fromTicker, toTicker, fromAmount, address, refu
     toCurrency: toTicker,
     fromAmount,
     address,
-    refundAddress: refundAddress || address,
     flow: 'standard',
     type: 'direct',
   };
+  // Only include refundAddress if explicitly provided — it must match the FROM network.
+  // Never default it to the recipient (TO) address as that causes cross-network validation errors.
+  if (refundAddress) body.refundAddress = refundAddress;
   if (fromNetwork && fromNetwork !== fromTicker) body.fromNetwork = fromNetwork;
   if (toNetwork && toNetwork !== toTicker) body.toNetwork = toNetwork;
   const res = await fetch(`${BASE}/exchange`, {
