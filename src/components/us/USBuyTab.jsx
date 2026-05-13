@@ -1,32 +1,40 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
-import { AnimatePresence } from 'framer-motion';
-import TransfiOrderModal from './TransfiOrderModal';
-import TransfiOrderHistory from './TransfiOrderHistory';
+import { motion } from 'framer-motion';
+import CoinIcon from './CoinIcon';
+import { validateWalletAddress, getWalletValidationError } from '@/utils/walletValidation';
+import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry } from '@/lib/useTransfiAssets';
+import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
+import { getCountryByCode } from '@/config/countriesConfig';
 import CountrySelector from './AssetSelectors/CountrySelector';
 import SimplePaymentMethodSelector from './AssetSelectors/SimplePaymentMethodSelector';
 import SimpleNetworkSelector from './AssetSelectors/SimpleNetworkSelector';
-import { validateWalletAddress, getWalletValidationError } from '@/utils/walletValidation';
-import { getBlockchainNetwork } from '@/config/cryptoConfig';
-import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
-import { getCountryByCode } from '@/config/countriesConfig';
-import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
+
+const SUPPORTED_CRYPTOS = [
+  { symbol: 'BTC', name: 'Bitcoin' },
+  { symbol: 'ETH', name: 'Ethereum' },
+  { symbol: 'USDT', name: 'Tether' },
+  { symbol: 'USDC', name: 'USD Coin' },
+  { symbol: 'BNB', name: 'BNB' },
+  { symbol: 'SOL', name: 'Solana' },
+  { symbol: 'XRP', name: 'XRP' },
+  { symbol: 'DOGE', name: 'Dogecoin' },
+];
 
 export default function USBuyTab() {
-  const [country, setCountry]         = useState('');
-  const [crypto, setCrypto]           = useState('BTC');
-  const [network, setNetwork]         = useState('BTC');
-  const [fiat, setFiat]               = useState('USD');
+  const [country, setCountry] = useState('');
+  const [crypto, setCrypto] = useState('BTC');
+  const [network, setNetwork] = useState('BTC');
+  const [fiat, setFiat] = useState('USD');
   const [paymentMethod, setPaymentMethod] = useState('CARD');
-  const [amount, setAmount]           = useState('');
-  const [wallet, setWallet]           = useState('');
-  const [loading, setLoading]         = useState(false);
-  const [error, setError]             = useState('');
-  const [modal, setModal]             = useState(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [wallet, setWallet] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [initLoading, setInitLoading] = useState(true);
+  const [estimatedCrypto, setEstimatedCrypto] = useState('');
 
   const countryData = getCountryByCode(country);
   const { cryptos } = useTransfiCryptos();
@@ -54,6 +62,7 @@ export default function USBuyTab() {
     setWallet('');
     setError('');
     setPaymentMethod('CARD');
+    setEstimatedCrypto('');
   };
 
   const handleBuy = async () => {
@@ -72,15 +81,16 @@ export default function USBuyTab() {
     setLoading(true);
 
     try {
+      // Invoke Transfi to get payment URL
       const res = await base44.functions.invoke('transfi', {
         action: 'createOrder',
         params: {
-          walletAddress:  wallet.trim(),
-          fiatAmount:     parseFloat(amount),
-          fiatCurrency:   fiat,
+          walletAddress: wallet.trim(),
+          fiatAmount: parseFloat(amount),
+          fiatCurrency: fiat,
           cryptoCurrency: crypto,
-          cryptoNetwork:  network,
-          paymentType:    paymentMethod,
+          cryptoNetwork: network,
+          paymentType: paymentMethod,
           country,
         },
       });
@@ -93,18 +103,13 @@ export default function USBuyTab() {
         return setError('Failed to create order. Please try again.');
       }
 
-      setModal({ orderId: d.orderId, paymentUrl: d.paymentUrl });
-      setAmount('');
-      setWallet('');
+      // Redirect to Transfi payment flow
+      window.location.href = d.paymentUrl;
     } catch (e) {
       setError(e.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleReopen = (order) => {
-    setModal({ orderId: order.id, paymentUrl: order.payment_url });
   };
 
   if (initLoading) {
@@ -126,57 +131,70 @@ export default function USBuyTab() {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Country Selector */}
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
+      {/* Country/Region Selector */}
       <CountrySelector value={country} onChange={handleCountryChange} label="Country/Region" />
 
       {/* Fiat Amount */}
-      <div>
-        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Amount ({fiat})</label>
-        <div className="flex items-center bg-secondary border border-border rounded-xl px-4 py-3 gap-2 focus-within:border-primary/50 transition-colors">
-          <span className="text-muted-foreground text-sm font-semibold">{countryData?.fiatCurrency === 'USD' ? '$' : countryData?.fiatCurrency === 'EUR' ? '€' : countryData?.fiatCurrency === 'GBP' ? '£' : ''}</span>
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+        <label className="text-xs font-medium text-muted-foreground mb-3 block">Amount ({fiat})</label>
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground text-sm font-semibold">
+            {countryData?.fiatCurrency === 'USD' ? '$' : countryData?.fiatCurrency === 'EUR' ? '€' : countryData?.fiatCurrency === 'GBP' ? '£' : ''}
+          </span>
           <input
             type="number"
             value={amount}
             onChange={e => setAmount(e.target.value)}
             placeholder="100"
             min="10"
-            className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
+            className="flex-1 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
           />
         </div>
-        <p className="text-xs text-muted-foreground mt-1">Minimum: 10 {fiat}</p>
+        <p className="text-xs text-muted-foreground mt-2">Minimum: 10 {fiat}</p>
       </div>
 
       {/* Crypto Asset Selector */}
-      <div>
-        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">You Receive</label>
-        <select
-          value={crypto}
-          onChange={e => {
-            setCrypto(e.target.value);
-            setNetwork(getDefaultNetworkForAsset(e.target.value));
-          }}
-          className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground"
-        >
-          {cryptos.map(asset => (
-            <option key={asset.symbol} value={asset.symbol}>
-              {asset.name} ({asset.symbol})
-            </option>
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+        <label className="text-xs font-medium text-muted-foreground mb-3 block">Select Crypto</label>
+        <div className="flex flex-wrap gap-2">
+          {SUPPORTED_CRYPTOS.map(asset => (
+            <button
+              key={asset.symbol}
+              onClick={() => {
+                setCrypto(asset.symbol);
+                setNetwork(asset.symbol);
+                setEstimatedCrypto('');
+              }}
+              className={`px-3 py-2 rounded-xl text-sm font-semibold border transition-all ${
+                crypto === asset.symbol
+                  ? 'bg-primary/10 border-primary/40 text-primary'
+                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                <CoinIcon ticker={asset.symbol} size={18} />
+                {asset.symbol}
+              </div>
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {/* Network Selector */}
       <SimpleNetworkSelector value={network} onChange={setNetwork} asset={crypto} label="Blockchain Network" />
 
       {/* Payment Method Selector */}
-      <SimplePaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} country={country} label="Payment Method" />
+      <SimplePaymentMethodSelector 
+        value={paymentMethod} 
+        onChange={setPaymentMethod} 
+        country={country} 
+        label="Payment Method" 
+      />
 
       {/* Wallet Address */}
       <div>
-        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-          Your {crypto} Wallet Address
-        </label>
+        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Wallet Address</label>
         <input
           value={wallet}
           onChange={e => setWallet(e.target.value)}
@@ -190,7 +208,11 @@ export default function USBuyTab() {
         )}
       </div>
 
-      {error && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {error}</p>}
+      {error && (
+        <p className="text-sm text-destructive flex items-center gap-1">
+          <AlertCircle className="w-3.5 h-3.5" /> {error}
+        </p>
+      )}
 
       <Button
         onClick={handleBuy}
@@ -198,32 +220,12 @@ export default function USBuyTab() {
         className="w-full h-12 text-base font-semibold glow-cyan"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-        {loading ? 'Creating Order…' : <>Buy {crypto} <ArrowRight className="ml-2 w-4 h-4" /></>}
+        {loading ? 'Redirecting...' : <>Buy {crypto} <ArrowRight className="ml-2 w-4 h-4" /></>}
       </Button>
 
-      <div className="text-center text-[10px] text-muted-foreground">Powered by <span className="text-primary font-semibold">TransFi</span></div>
-
-      {/* History toggle */}
-      <button
-        onClick={() => setShowHistory(v => !v)}
-        className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
-      >
-        {showHistory ? 'Hide' : 'View'} purchase history
-      </button>
-
-      {showHistory && <TransfiOrderHistory onReopen={handleReopen} />}
-
-      {/* Modal */}
-      <AnimatePresence>
-        {modal && (
-          <TransfiOrderModal
-            orderId={modal.orderId}
-            paymentUrl={modal.paymentUrl}
-            onClose={() => setModal(null)}
-            onComplete={() => setModal(null)}
-          />
-        )}
-      </AnimatePresence>
-    </div>
+      <div className="text-center text-[10px] text-muted-foreground">
+        Powered by <span className="text-primary font-semibold">TransFi</span>
+      </div>
+    </motion.div>
   );
 }

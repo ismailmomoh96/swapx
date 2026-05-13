@@ -6,13 +6,13 @@ import USBuyTab from './USBuyTab';
 import USSellTab from './USSellTab';
 
 const TABS = [
-  { id: 'swap', label: 'Swap', icon: ArrowLeftRight },
   { id: 'buy', label: 'Buy', icon: TrendingUp },
   { id: 'sell', label: 'Sell', icon: TrendingDown },
+  { id: 'swap', label: 'Swap', icon: ArrowLeftRight },
 ];
 
 export default function USActionPanel({ coins, coinsLoading }) {
-  const [activeTab, setActiveTab] = useState('swap');
+  const [activeTab, setActiveTab] = useState('buy');
 
   return (
     <div className="w-full">
