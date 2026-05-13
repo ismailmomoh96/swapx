@@ -220,16 +220,25 @@ Deno.serve(async (req) => {
     const { limit = 100 } = body;
 
     // Fetch from all sources in parallel
-    const [internalOrders, swapOrders, quidaxOrders, transfiOrders] = await Promise.all([
-      // InternalOrder — covers ChangeNOW + any migrated orders
+    // InternalOrder: query by user_email AND by created_by (catches ChangeNOW orders
+    // placed while logged in before the email-capture fix was deployed)
+    const [internalByEmail, internalByCreatedBy, swapOrders, quidaxOrders, transfiOrders] = await Promise.all([
       base44.asServiceRole.entities.InternalOrder.filter({ user_email: email }, '-created_date', limit).catch(() => []),
-      // Legacy FixedFloat SwapOrders — matched by created_by (base44 built-in = user email)
+      base44.asServiceRole.entities.InternalOrder.filter({ created_by: email }, '-created_date', limit).catch(() => []),
+      // Legacy FixedFloat SwapOrders — matched by user_id (= user email)
       base44.asServiceRole.entities.SwapOrder.filter({ user_id: email }, '-created_date', 50).catch(() => []),
       // Quidax orders
       base44.asServiceRole.entities.QuidaxOrder.filter({ user_email: email }, '-created_date', 50).catch(() => []),
       // TransFi orders
       base44.asServiceRole.entities.TransfiOrder.filter({ user_email: email }, '-created_date', 50).catch(() => []),
     ]);
+
+    // Merge InternalOrder results, deduplicate by id
+    const internalOrderMap = new Map();
+    for (const o of [...internalByEmail, ...internalByCreatedBy]) {
+      internalOrderMap.set(o.id, o);
+    }
+    const internalOrders = Array.from(internalOrderMap.values());
 
     // Track internal order provider_order_ids to avoid duplication
     const internalProviderIds = new Set(internalOrders.map(o => o.provider_order_id).filter(Boolean));

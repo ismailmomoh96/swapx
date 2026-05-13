@@ -93,7 +93,7 @@ async function persistOrder(base44, cnData, params) {
     to_amount: cnData.toAmount || cnData.expectedAmountTo || 0,
     deposit_address: cnData.payinAddress || '',
     recipient_address: cnData.payoutAddress || params.address || '',
-    user_email: params.email || null,
+    user_email: params.email || params.userEmail || null,
     status,
     status_history: JSON.stringify([{ status, timestamp: new Date().toISOString() }]),
     raw_provider_response: JSON.stringify(cnData),
@@ -202,6 +202,12 @@ Deno.serve(async (req) => {
           await logError(base44, 'createTransaction', cnData.message || cnData.error, params);
           result = cnData;
           break;
+        }
+
+        // Capture user email for order ownership
+        const txUser = await base44.auth.me().catch(() => null);
+        if (txUser?.email) {
+          params.email = txUser.email;
         }
 
         // Persist to InternalOrder (non-blocking — don't fail the swap if DB write fails)
