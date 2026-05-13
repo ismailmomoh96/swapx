@@ -249,14 +249,43 @@ Deno.serve(async (req) => {
         console.log(`[Quidax] Sell ticker ${pair} → rate=${rate}`);
       } catch (_) {}
 
-      // Get deposit wallet address from Quidax
+      // Get deposit wallet address from Quidax — try multiple endpoint patterns
       let depositAddress = null;
       let depositMemo = null;
+      const coin = cryptoCurrency.toLowerCase();
+
+      // Try 1: /users/me/wallets/{coin}/deposit_addresses
       try {
-        const walletRes = await quidaxGet(`/users/me/wallets/${cryptoCurrency.toLowerCase()}`);
-        depositAddress = walletRes.data?.data?.deposit_address || walletRes.data?.deposit_address || null;
-        depositMemo    = walletRes.data?.data?.deposit_memo    || walletRes.data?.deposit_memo    || null;
-      } catch (_) {}
+        const r1 = await quidaxGet(`/users/me/wallets/${coin}/deposit_addresses`);
+        console.log(`[Quidax] wallet deposit_addresses (${coin}) HTTP ${r1.status}:`, JSON.stringify(r1.data).substring(0, 400));
+        const addr = r1.data?.data?.[0]?.address || r1.data?.data?.address || r1.data?.address || null;
+        const memo = r1.data?.data?.[0]?.memo || r1.data?.data?.memo || r1.data?.memo || null;
+        if (addr) { depositAddress = addr; depositMemo = memo; }
+      } catch (e) { console.warn('[Quidax] wallet deposit_addresses failed:', e.message); }
+
+      // Try 2: /users/me/wallets/{coin} (direct wallet info)
+      if (!depositAddress) {
+        try {
+          const r2 = await quidaxGet(`/users/me/wallets/${coin}`);
+          console.log(`[Quidax] wallet/${coin} HTTP ${r2.status}:`, JSON.stringify(r2.data).substring(0, 400));
+          depositAddress = r2.data?.data?.deposit_address || r2.data?.deposit_address || null;
+          depositMemo    = r2.data?.data?.deposit_memo    || r2.data?.deposit_memo    || null;
+        } catch (e) { console.warn('[Quidax] wallet info failed:', e.message); }
+      }
+
+      // Try 3: /users/me/deposit_addresses?currency={coin}
+      if (!depositAddress) {
+        try {
+          const r3 = await quidaxGet(`/users/me/deposit_addresses?currency=${coin}`);
+          console.log(`[Quidax] deposit_addresses?currency=${coin} HTTP ${r3.status}:`, JSON.stringify(r3.data).substring(0, 400));
+          const items = r3.data?.data || [];
+          const item = Array.isArray(items) ? items[0] : items;
+          depositAddress = item?.address || item?.deposit_address || null;
+          depositMemo    = item?.memo || item?.deposit_memo || null;
+        } catch (e) { console.warn('[Quidax] deposit_addresses query failed:', e.message); }
+      }
+
+      console.log(`[Quidax] Final deposit address for ${coin}: ${depositAddress || 'NOT FOUND'}, memo: ${depositMemo || 'none'}`);
 
       // Create sell order
       const orderPayload = {
@@ -313,6 +342,55 @@ Deno.serve(async (req) => {
         cryptoAmount:   parseFloat(cryptoAmount),
         cryptoCurrency: cryptoCurrency.toUpperCase(),
       });
+    }
+
+    // ── GET DEPOSIT ADDRESS (for sell modal) ────────────────────────────────
+    if (body.action === 'getDepositAddress') {
+      const { currency } = body;
+      if (!currency) return Response.json({ error: 'currency required' }, { status: 400 });
+      const coin = currency.toLowerCase();
+
+      let depositAddress = null;
+      let depositMemo = null;
+
+      // Try 1: /users/me/wallets/{coin}/deposit_addresses
+      try {
+        const r1 = await quidaxGet(`/users/me/wallets/${coin}/deposit_addresses`);
+        console.log(`[Quidax:getDepositAddress] endpoint1 (${coin}) HTTP ${r1.status}:`, JSON.stringify(r1.data).substring(0, 500));
+        const addr = r1.data?.data?.[0]?.address || r1.data?.data?.address || r1.data?.address || null;
+        const memo = r1.data?.data?.[0]?.memo || r1.data?.data?.memo || r1.data?.memo || null;
+        if (addr) { depositAddress = addr; depositMemo = memo; }
+      } catch (e) { console.warn('[Quidax:getDepositAddress] endpoint1 failed:', e.message); }
+
+      // Try 2: /users/me/wallets/{coin}
+      if (!depositAddress) {
+        try {
+          const r2 = await quidaxGet(`/users/me/wallets/${coin}`);
+          console.log(`[Quidax:getDepositAddress] endpoint2 HTTP ${r2.status}:`, JSON.stringify(r2.data).substring(0, 500));
+          depositAddress = r2.data?.data?.deposit_address || r2.data?.deposit_address || null;
+          depositMemo    = r2.data?.data?.deposit_memo    || r2.data?.deposit_memo    || null;
+        } catch (e) { console.warn('[Quidax:getDepositAddress] endpoint2 failed:', e.message); }
+      }
+
+      // Try 3: /users/me/deposit_addresses?currency={coin}
+      if (!depositAddress) {
+        try {
+          const r3 = await quidaxGet(`/users/me/deposit_addresses?currency=${coin}`);
+          console.log(`[Quidax:getDepositAddress] endpoint3 HTTP ${r3.status}:`, JSON.stringify(r3.data).substring(0, 500));
+          const items = r3.data?.data || [];
+          const item = Array.isArray(items) ? items[0] : items;
+          depositAddress = item?.address || item?.deposit_address || null;
+          depositMemo    = item?.memo || item?.deposit_memo || null;
+        } catch (e) { console.warn('[Quidax:getDepositAddress] endpoint3 failed:', e.message); }
+      }
+
+      console.log(`[Quidax:getDepositAddress] Result for ${coin}: address=${depositAddress || 'NOT FOUND'}, memo=${depositMemo || 'none'}`);
+
+      if (!depositAddress) {
+        return Response.json({ error: 'Deposit address not available', currency: coin }, { status: 404 });
+      }
+
+      return Response.json({ depositAddress, depositMemo, currency: coin });
     }
 
     // ── GET ORDER STATUS ─────────────────────────────────────────────────────

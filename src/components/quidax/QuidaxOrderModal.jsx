@@ -72,6 +72,7 @@ export default function QuidaxOrderModal({
   const [depositAddress, setDepositAddress] = useState(initialDepositAddress || '');
   const [depositMemo, setDepositMemo]       = useState(initialDepositMemo || '');
   const [addrLoading, setAddrLoading]       = useState(!initialDepositAddress && type === 'sell');
+  const [addrError, setAddrError]           = useState(false);
 
   const isSell = type === 'sell';
   const statusConf = (isSell ? SELL_STATUS_CONFIG : BUY_STATUS_CONFIG)[status]
@@ -87,17 +88,39 @@ export default function QuidaxOrderModal({
         const o = res.data.order;
         setOrderData(o);
         setStatus(o.status || (isSell ? 'AWAITING_DEPOSIT' : 'PENDING'));
-        // Pick up deposit address from polled data if not already set
         if (o.deposit_address && !depositAddress) {
           setDepositAddress(o.deposit_address);
           setAddrLoading(false);
+          setAddrError(false);
         }
-        if (o.deposit_memo && !depositMemo) {
-          setDepositMemo(o.deposit_memo);
-        }
+        if (o.deposit_memo && !depositMemo) setDepositMemo(o.deposit_memo);
       }
     } catch (_) {}
   }, [orderId, isSell, depositAddress, depositMemo]);
+
+  // Dedicated deposit address fetch — called on mount for sell orders with no address
+  const fetchDepositAddress = useCallback(async () => {
+    if (!isSell || !cryptoCurrency) return;
+    setAddrLoading(true);
+    setAddrError(false);
+    try {
+      const res = await base44.functions.invoke('quidax', {
+        action: 'getDepositAddress',
+        currency: cryptoCurrency,
+      });
+      if (res.data?.depositAddress) {
+        setDepositAddress(res.data.depositAddress);
+        setDepositMemo(res.data.depositMemo || '');
+        setAddrLoading(false);
+        setAddrError(false);
+      } else {
+        throw new Error('No address in response');
+      }
+    } catch (_) {
+      setAddrError(true);
+      setAddrLoading(false);
+    }
+  }, [isSell, cryptoCurrency]);
 
   useEffect(() => {
     poll();
@@ -105,16 +128,12 @@ export default function QuidaxOrderModal({
     return () => clearInterval(interval);
   }, [poll]);
 
-  // If no address yet, keep retrying every 4s until we get one
+  // If sell order has no address on open, fetch it directly
   useEffect(() => {
-    if (!isSell || depositAddress) return;
-    setAddrLoading(true);
-    const retry = setInterval(async () => {
-      if (depositAddress) { clearInterval(retry); return; }
-      await poll();
-    }, 4000);
-    return () => clearInterval(retry);
-  }, [isSell, depositAddress, poll]);
+    if (isSell && !initialDepositAddress) {
+      fetchDepositAddress();
+    }
+  }, []);
 
   const isTerminal = status === 'DONE' || status === 'FAILED';
   const showDeposit = isSell && status !== 'DONE' && status !== 'FAILED';
@@ -164,12 +183,7 @@ export default function QuidaxOrderModal({
                 <p className="text-xs font-medium text-muted-foreground mb-2">
                   Deposit Address <span className="text-primary">({cryptoCurrency})</span>
                 </p>
-                {addrLoading && !depositAddress ? (
-                  <div className="bg-secondary border border-border rounded-xl p-4 flex items-center gap-3">
-                    <Loader2 className="w-4 h-4 animate-spin text-muted-foreground flex-shrink-0" />
-                    <p className="text-xs text-muted-foreground">Fetching deposit address…</p>
-                  </div>
-                ) : depositAddress ? (
+                {depositAddress ? (
                   <>
                     <div className="bg-secondary border border-border rounded-xl px-3.5 py-3 flex items-start gap-2">
                       <code className="text-xs font-mono text-foreground break-all flex-1 leading-relaxed">
@@ -177,16 +191,27 @@ export default function QuidaxOrderModal({
                       </code>
                       <CopyBtn text={depositAddress} />
                     </div>
-
-                    {/* QR Code */}
                     <div className="mt-3">
                       <QRCode address={depositAddress} size={160} />
                     </div>
                   </>
+                ) : addrError ? (
+                  <div className="bg-secondary border border-destructive/40 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+                      <p className="text-xs text-destructive">Could not retrieve deposit address.</p>
+                    </div>
+                    <button
+                      onClick={fetchDepositAddress}
+                      className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+                    >
+                      <RefreshCw className="w-3 h-3" /> Retry
+                    </button>
+                  </div>
                 ) : (
                   <div className="bg-secondary border border-border rounded-xl p-4 flex items-center gap-3">
-                    <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
-                    <p className="text-xs text-destructive">Address unavailable — please refresh</p>
+                    <Loader2 className="w-4 h-4 animate-spin text-primary flex-shrink-0" />
+                    <p className="text-xs text-muted-foreground">Generating deposit address…</p>
                   </div>
                 )}
               </div>
