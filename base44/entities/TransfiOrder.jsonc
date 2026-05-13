@@ -2,6 +2,15 @@
   "name": "TransfiOrder",
   "type": "object",
   "properties": {
+    "order_type": {
+      "type": "string",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "default": "buy",
+      "description": "Whether this is a buy (fiat\u2192crypto) or sell (crypto\u2192fiat) order"
+    },
     "transfi_order_id": {
       "type": "string",
       "description": "TransFi order ID"
@@ -27,8 +36,21 @@
     "crypto_network": {
       "type": "string"
     },
+    "crypto_amount": {
+      "type": "number",
+      "description": "Amount of crypto to sell (sell orders)"
+    },
     "wallet_address": {
-      "type": "string"
+      "type": "string",
+      "description": "User wallet address (buy) or deposit address (sell)"
+    },
+    "payout_method": {
+      "type": "string",
+      "description": "Payout rail for sell orders (e.g. BANK_TRANSFER, PIX, UPI)"
+    },
+    "payout_details": {
+      "type": "string",
+      "description": "JSON-encoded payout details (bank account, UPI ID, etc.)"
     },
     "payment_type": {
       "type": "string",
@@ -43,14 +65,26 @@
       "type": "string",
       "enum": [
         "PENDING",
+        "AWAITING_DEPOSIT",
+        "CRYPTO_RECEIVED",
+        "PROCESSING_PAYOUT",
         "EXCHANGE",
         "DONE",
-        "EXPIRED"
+        "EXPIRED",
+        "FAILED"
       ],
       "default": "PENDING"
     },
     "payment_url": {
       "type": "string"
+    },
+    "deposit_address": {
+      "type": "string",
+      "description": "Crypto deposit address for sell orders"
+    },
+    "deposit_memo": {
+      "type": "string",
+      "description": "Memo/tag required for some networks (XRP, ATOM, etc.)"
     },
     "webhook_payload": {
       "type": "string",
