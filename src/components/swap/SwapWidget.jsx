@@ -341,45 +341,91 @@ function SwapTab({ coins, onOrderCreated }) {
   );
 }
 
-// ─── Buy Tab (NGN → Crypto) ──────────────────────────────────────────────────
+// ─── Country config ──────────────────────────────────────────────────────────
+const COUNTRIES = [
+  { code: 'NG', label: 'Nigeria', currency: 'NGN', symbol: '₦', flag: '🇳🇬', pair: 'ngn', min: 1000, minLabel: '₦1,000' },
+  { code: 'GH', label: 'Ghana',   currency: 'GHS', symbol: '₵', flag: '🇬🇭', pair: 'ghs', min: 50,   minLabel: '₵50'    },
+];
+
+const GHANA_BANKS = [
+  { name: 'MTN Mobile Money', code: 'mtn_momo' },
+  { name: 'Vodafone Cash',    code: 'voda_cash' },
+  { name: 'AirtelTigo Money', code: 'airteltigo' },
+  { name: 'GCB Bank',         code: 'gcb' },
+  { name: 'Ecobank Ghana',    code: 'ecobank_gh' },
+  { name: 'Absa Bank Ghana',  code: 'absa_gh' },
+  { name: 'Fidelity Bank GH', code: 'fidelity_gh' },
+  { name: 'Stanbic Bank GH',  code: 'stanbic_gh' },
+];
+
+function formatFiat(n, currency) {
+  if (!n) return '—';
+  return new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n);
+}
+
+function CountryPicker({ value, onChange }) {
+  return (
+    <div className="flex gap-1.5">
+      {COUNTRIES.map(c => (
+        <button
+          key={c.code}
+          onClick={() => onChange(c.code)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+            value === c.code
+              ? 'bg-primary/10 border-primary/40 text-primary'
+              : 'bg-secondary/40 border-border text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span>{c.flag}</span>
+          <span>{c.currency}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Buy Tab (Fiat → Crypto) ─────────────────────────────────────────────────
 function BuyTab() {
-  const [crypto, setCrypto] = useState('BTC');
-  const [amount, setAmount] = useState('');
-  const [wallet, setWallet] = useState('');
+  const [country, setCountry] = useState('NG');
+  const [crypto, setCrypto]   = useState('BTC');
+  const [amount, setAmount]   = useState('');
+  const [wallet, setWallet]   = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [modal, setModal] = useState(null);
+  const [error, setError]     = useState('');
+  const [modal, setModal]     = useState(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [ticker, setTicker] = useState(null);
+  const [ticker, setTicker]   = useState(null);
   const [tickerLoading, setTickerLoading] = useState(false);
 
-  const fetchTicker = useCallback(async (coin) => {
+  const cc = COUNTRIES.find(c => c.code === country);
+
+  const fetchTicker = useCallback(async (coin, pair) => {
     setTickerLoading(true);
     setTicker(null);
     try {
       const res = await base44.functions.invoke('quidax', {
         action: 'getTicker',
-        pair: `${coin.toLowerCase()}ngn`,
+        pair: `${coin.toLowerCase()}${pair}`,
       });
       setTicker(res.data?.ticker?.ticker || res.data?.ticker || null);
     } catch {}
     setTickerLoading(false);
   }, []);
 
-  useEffect(() => { fetchTicker(crypto); }, [crypto, fetchTicker]);
+  useEffect(() => { fetchTicker(crypto, cc.pair); setAmount(''); setError(''); }, [crypto, country]);
 
   const sellRate = ticker ? parseFloat(ticker.sell || ticker.last) : null;
   const estimatedCrypto = sellRate && amount ? (parseFloat(amount) / sellRate).toFixed(8) : null;
 
   const handleBuy = async () => {
-    if (!amount || parseFloat(amount) < 1000) return setError('Minimum amount is ₦1,000');
+    if (!amount || parseFloat(amount) < cc.min) return setError(`Minimum amount is ${cc.minLabel}`);
     if (!wallet.trim()) return setError('Enter your wallet address');
     setError('');
     setLoading(true);
     try {
       const res = await base44.functions.invoke('quidax', {
         action: 'createBuyOrder',
-        params: { cryptoCurrency: crypto, fiatAmount: parseFloat(amount), walletAddress: wallet.trim() },
+        params: { cryptoCurrency: crypto, fiatAmount: parseFloat(amount), fiatCurrency: cc.currency, walletAddress: wallet.trim() },
       });
       const d = res.data;
       if (d?.error) return setError(d.error);
@@ -395,9 +441,15 @@ function BuyTab() {
 
   return (
     <div className="space-y-4">
+      {/* Country selector */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground">Pay with</span>
+        <CountryPicker value={country} onChange={setCountry} />
+      </div>
+
       {/* Coin Grid */}
       <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Crypto to Buy</label>
+        <label className="text-xs font-medium text-muted-foreground mb-2 block">Crypto to buy</label>
         <div className="grid grid-cols-5 gap-1.5">
           {SUPPORTED_COINS.map(c => (
             <button
@@ -416,26 +468,26 @@ function BuyTab() {
         </div>
       </div>
 
-      {/* From: NGN Amount */}
+      {/* From: Fiat Amount */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-medium text-muted-foreground">You pay (NGN)</label>
-          <button onClick={() => fetchTicker(crypto)} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
+          <label className="text-xs font-medium text-muted-foreground">You pay ({cc.currency})</label>
+          <button onClick={() => fetchTicker(crypto, cc.pair)} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
             <RefreshCw className={`w-3 h-3 ${tickerLoading ? 'animate-spin' : ''}`} />
-            {tickerLoading ? 'Loading…' : sellRate ? `1 ${crypto} = ${formatNgn(sellRate)}` : 'Rate unavailable'}
+            {tickerLoading ? 'Loading…' : sellRate ? `1 ${crypto} = ${formatFiat(sellRate, cc.currency)}` : 'Rate unavailable'}
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-2xl font-space font-semibold text-muted-foreground/60">₦</span>
+          <span className="text-2xl font-space font-semibold text-muted-foreground/60">{cc.symbol}</span>
           <input
             type="number"
             value={amount}
             onChange={e => setAmount(e.target.value)}
-            placeholder="10,000"
+            placeholder="0"
             className="flex-1 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
           />
         </div>
-        <p className="text-xs text-muted-foreground mt-1">Minimum: ₦1,000</p>
+        <p className="text-xs text-muted-foreground mt-1">Minimum: {cc.minLabel}</p>
       </div>
 
       <div className="flex justify-center">
@@ -447,15 +499,13 @@ function BuyTab() {
       {/* To: Crypto */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <label className="text-xs font-medium text-muted-foreground mb-2 block">You receive ({crypto})</label>
-        <div className="flex items-center gap-2">
-          {tickerLoading ? (
-            <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-          ) : (
-            <p className={`text-2xl font-space font-semibold ${estimatedCrypto ? 'text-primary' : 'text-muted-foreground/40'}`}>
-              {estimatedCrypto || '0.00000000'}
-            </p>
-          )}
-        </div>
+        {tickerLoading ? (
+          <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+        ) : (
+          <p className={`text-2xl font-space font-semibold ${estimatedCrypto ? 'text-primary' : 'text-muted-foreground/40'}`}>
+            {estimatedCrypto || '0.00000000'}
+          </p>
+        )}
       </div>
 
       {/* Wallet */}
@@ -471,11 +521,7 @@ function BuyTab() {
 
       {error && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {error}</p>}
 
-      <Button
-        onClick={handleBuy}
-        disabled={loading || !amount || !wallet}
-        className="w-full h-12 text-base font-semibold glow-cyan"
-      >
+      <Button onClick={handleBuy} disabled={loading || !amount || !wallet} className="w-full h-12 text-base font-semibold glow-cyan">
         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
         {loading ? 'Creating Order…' : <>Buy {crypto} <ArrowRight className="ml-2 w-4 h-4" /></>}
       </Button>
@@ -494,55 +540,60 @@ function BuyTab() {
   );
 }
 
-// ─── Sell Tab (Crypto → NGN) ─────────────────────────────────────────────────
+// ─── Sell Tab (Crypto → Fiat) ─────────────────────────────────────────────────
 function SellTab() {
-  const [crypto, setCrypto] = useState('BTC');
+  const [country, setCountry]           = useState('NG');
+  const [crypto, setCrypto]             = useState('BTC');
   const [cryptoAmount, setCryptoAmount] = useState('');
-  const [bankName, setBankName] = useState('');
-  const [bankCode, setBankCode] = useState('');
+  const [bankName, setBankName]         = useState('');
+  const [bankCode, setBankCode]         = useState('');
   const [accountNumber, setAccountNumber] = useState('');
-  const [accountName, setAccountName] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [modal, setModal] = useState(null);
-  const [showHistory, setShowHistory] = useState(false);
-  const [ticker, setTicker] = useState(null);
+  const [accountName, setAccountName]   = useState('');
+  const [loading, setLoading]           = useState(false);
+  const [error, setError]               = useState('');
+  const [modal, setModal]               = useState(null);
+  const [showHistory, setShowHistory]   = useState(false);
+  const [ticker, setTicker]             = useState(null);
   const [tickerLoading, setTickerLoading] = useState(false);
 
-  const fetchTicker = useCallback(async (coin) => {
+  const cc = COUNTRIES.find(c => c.code === country);
+  const banks = country === 'NG' ? NIGERIAN_BANKS : GHANA_BANKS;
+  const numberLabel = country === 'NG' ? '10-digit Account Number' : 'Account / Mobile Number';
+
+  const fetchTicker = useCallback(async (coin, pair) => {
     setTickerLoading(true);
     setTicker(null);
     try {
       const res = await base44.functions.invoke('quidax', {
         action: 'getTicker',
-        pair: `${coin.toLowerCase()}ngn`,
+        pair: `${coin.toLowerCase()}${pair}`,
       });
       setTicker(res.data?.ticker?.ticker || res.data?.ticker || null);
     } catch {}
     setTickerLoading(false);
   }, []);
 
-  useEffect(() => { fetchTicker(crypto); }, [crypto, fetchTicker]);
+  useEffect(() => { fetchTicker(crypto, cc.pair); setCryptoAmount(''); setBankCode(''); setBankName(''); setAccountNumber(''); setAccountName(''); setError(''); }, [crypto, country]);
 
   const buyRate = ticker ? parseFloat(ticker.buy || ticker.last) : null;
-  const estimatedNgn = buyRate && cryptoAmount ? parseFloat(cryptoAmount) * buyRate : null;
+  const estimatedFiat = buyRate && cryptoAmount ? parseFloat(cryptoAmount) * buyRate : null;
 
   const handleBankChange = (e) => {
-    const bank = NIGERIAN_BANKS.find(b => b.code === e.target.value);
+    const bank = banks.find(b => b.code === e.target.value);
     setBankCode(e.target.value);
     setBankName(bank?.name || '');
   };
 
   const handleSell = async () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return setError('Enter a valid crypto amount');
-    if (!accountNumber.trim()) return setError('Enter your bank account number');
+    if (!accountNumber.trim()) return setError('Enter your account number');
     if (!accountName.trim()) return setError('Enter account holder name');
     setError('');
     setLoading(true);
     try {
       const res = await base44.functions.invoke('quidax', {
         action: 'createSellOrder',
-        params: { cryptoCurrency: crypto, cryptoAmount: parseFloat(cryptoAmount), bankName, bankCode, accountNumber: accountNumber.trim(), accountName: accountName.trim() },
+        params: { cryptoCurrency: crypto, cryptoAmount: parseFloat(cryptoAmount), fiatCurrency: cc.currency, bankName, bankCode, accountNumber: accountNumber.trim(), accountName: accountName.trim() },
       });
       const d = res.data;
       if (d?.error) return setError(d.error);
@@ -557,9 +608,15 @@ function SellTab() {
 
   return (
     <div className="space-y-4">
+      {/* Country selector */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground">Receive to</span>
+        <CountryPicker value={country} onChange={setCountry} />
+      </div>
+
       {/* Coin Grid */}
       <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Crypto to Sell</label>
+        <label className="text-xs font-medium text-muted-foreground mb-2 block">Crypto to sell</label>
         <div className="grid grid-cols-5 gap-1.5">
           {SUPPORTED_COINS.slice(0, 9).map(c => (
             <button
@@ -582,9 +639,9 @@ function SellTab() {
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
           <label className="text-xs font-medium text-muted-foreground">You send ({crypto})</label>
-          <button onClick={() => fetchTicker(crypto)} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={() => fetchTicker(crypto, cc.pair)} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
             <RefreshCw className={`w-3 h-3 ${tickerLoading ? 'animate-spin' : ''}`} />
-            {tickerLoading ? 'Loading…' : buyRate ? `1 ${crypto} = ${formatNgn(buyRate)}` : 'Rate unavailable'}
+            {tickerLoading ? 'Loading…' : buyRate ? `1 ${crypto} = ${formatFiat(buyRate, cc.currency)}` : 'Rate unavailable'}
           </button>
         </div>
         <div className="flex items-center gap-2">
@@ -606,36 +663,36 @@ function SellTab() {
         </div>
       </div>
 
-      {/* To: NGN */}
+      {/* To: Fiat */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">You receive (NGN)</label>
-        <div className="flex items-center gap-2">
-          {tickerLoading ? (
-            <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-          ) : (
-            <p className={`text-2xl font-space font-semibold ${estimatedNgn ? 'text-primary' : 'text-muted-foreground/40'}`}>
-              {estimatedNgn ? formatNgn(estimatedNgn) : '₦0.00'}
-            </p>
-          )}
-        </div>
+        <label className="text-xs font-medium text-muted-foreground mb-2 block">You receive ({cc.currency})</label>
+        {tickerLoading ? (
+          <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+        ) : (
+          <p className={`text-2xl font-space font-semibold ${estimatedFiat ? 'text-primary' : 'text-muted-foreground/40'}`}>
+            {estimatedFiat ? formatFiat(estimatedFiat, cc.currency) : `${cc.symbol}0.00`}
+          </p>
+        )}
       </div>
 
-      {/* Bank Details */}
+      {/* Payout Details */}
       <div className="space-y-3">
-        <label className="text-xs font-medium text-muted-foreground block">Nigerian Bank Account</label>
+        <label className="text-xs font-medium text-muted-foreground block">
+          {country === 'NG' ? 'Nigerian Bank Account' : 'Ghana Bank / Mobile Money'}
+        </label>
         <select
           value={bankCode}
           onChange={handleBankChange}
           className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground"
         >
-          <option value="">Select Bank</option>
-          {NIGERIAN_BANKS.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
+          <option value="">{country === 'NG' ? 'Select Bank' : 'Select Bank / Mobile Money'}</option>
+          {banks.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
         </select>
         <input
           value={accountNumber}
           onChange={e => setAccountNumber(e.target.value)}
-          placeholder="10-digit Account Number"
-          maxLength={10}
+          placeholder={numberLabel}
+          maxLength={country === 'NG' ? 10 : 15}
           className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
         />
         <input
@@ -654,7 +711,7 @@ function SellTab() {
         className="w-full h-12 text-base font-semibold glow-cyan"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-        {loading ? 'Creating Order…' : <>Sell {crypto} for NGN <ArrowRight className="ml-2 w-4 h-4" /></>}
+        {loading ? 'Creating Order…' : <>Sell {crypto} for {cc.currency} <ArrowRight className="ml-2 w-4 h-4" /></>}
       </Button>
 
       <p className="text-center text-[10px] text-muted-foreground">Powered by <span className="text-green-400 font-semibold">Quidax</span></p>
@@ -674,8 +731,8 @@ function SellTab() {
 // ─── Main SwapWidget ─────────────────────────────────────────────────────────
 const TABS = [
   { id: 'swap', label: 'Swap' },
-  { id: 'buy',  label: 'Buy NGN' },
-  { id: 'sell', label: 'Sell NGN' },
+  { id: 'buy',  label: 'Buy' },
+  { id: 'sell', label: 'Sell' },
 ];
 
 export default function SwapWidget({ onOrderCreated, coins = [] }) {
