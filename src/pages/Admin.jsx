@@ -7,6 +7,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import OrderDetailModal from '@/components/admin/OrderDetailModal';
 import QuidaxAdminTab from '@/components/admin/QuidaxAdminTab';
+import InternalOrdersTab from '@/components/admin/InternalOrdersTab';
 
 const STATUS_COLORS = {
   NEW: 'text-yellow-400 bg-yellow-400/10',
@@ -167,7 +168,7 @@ export default function Admin() {
 
         {/* Section tabs */}
         <div className="flex gap-2 mb-6">
-          {[{ id: 'swaps', label: 'Swaps (FixedFloat)' }, { id: 'quidax', label: 'Quidax NGN' }].map(tab => (
+          {[{ id: 'swaps', label: 'Swaps (FixedFloat)' }, { id: 'quidax', label: 'Quidax NGN' }, { id: 'internal', label: '🔗 All Providers' }].map(tab => (
             <button key={tab.id} onClick={() => setActiveSection(tab.id)}
               className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${activeSection === tab.id ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
               {tab.label}
@@ -189,7 +190,14 @@ export default function Admin() {
           </motion.div>
         )}
 
-        {activeSection !== 'quidax' && <>
+        {/* All Providers (InternalOrder) Section */}
+        {activeSection === 'internal' && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <InternalOrdersTab />
+          </motion.div>
+        )}
+
+        {activeSection !== 'quidax' && activeSection !== 'internal' && <>
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[

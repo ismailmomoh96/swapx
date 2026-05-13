@@ -1,24 +1,19 @@
 /**
- * SwapX Unified Webhook Processing Engine
+ * SwapX Unified Webhook Engine
+ * Handles webhooks from ALL providers → updates InternalOrder.
  *
- * Single endpoint that handles incoming webhooks from ALL providers.
- * Validates signatures, normalizes status, updates InternalOrder,
- * and logs all events for audit trail.
- *
- * Usage: POST /swapxWebhooks
- * Header: x-swapx-provider: fixedfloat | changenow | transfi | quidax
- *
- * Providers auto-detected from header or body shape if header is absent.
+ * Provider detection via header: x-swapx-provider
+ * Fallback: heuristic body-shape detection
  */
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { createHmac }              from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
-const FF_API_SECRET      = (Deno.env.get('FIXEDFLOAT_API_SECRET') || '').trim();
-const QUIDAX_WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
-const TRANSFI_SECRET     = (Deno.env.get('TRANSFI_SECRET') || '').trim();
+const FF_API_SECRET      = (Deno.env.get('FIXEDFLOAT_API_SECRET')  || '').trim();
+const QUIDAX_WEBHOOK_SEC = (Deno.env.get('QUIDAX_WEBHOOK_SECRET')   || '').trim();
+const TRANSFI_SECRET     = (Deno.env.get('TRANSFI_SECRET')          || '').trim();
 
-// ── Status Normalization (mirrors swapxCore) ──────────────────────────────────
+// ── Status Normalization ──────────────────────────────────────────────────────
 const STATUS_MAP = {
   NEW: 'AWAITING_DEPOSIT', PENDING: 'AWAITING_DEPOSIT',
   EXCHANGE: 'EXCHANGING', WITHDRAW: 'SENDING',
@@ -26,10 +21,10 @@ const STATUS_MAP = {
   waiting: 'AWAITING_DEPOSIT', confirming: 'RECEIVED',
   exchanging: 'EXCHANGING', sending: 'SENDING',
   finished: 'DONE', failed: 'FAILED', refunded: 'REFUNDED', verifying: 'RECEIVED',
-  COMPLETED: 'DONE', SUCCESS: 'DONE', FAILED: 'FAILED', CANCELLED: 'FAILED',
-  // Quidax
+  COMPLETED: 'DONE', SUCCESS: 'DONE', INITIATED: 'EXCHANGING',
+  PROCESSING: 'EXCHANGING', FAILED: 'FAILED', CANCELLED: 'FAILED',
+  pending: 'AWAITING_DEPOSIT', wait: 'AWAITING_DEPOSIT',
   processing: 'EXCHANGING', done: 'DONE', completed: 'DONE', cancelled: 'FAILED',
-  wait: 'AWAITING_DEPOSIT',
 };
 
 function normalizeStatus(raw) {
@@ -46,25 +41,28 @@ function appendHistory(existingJson, newStatus) {
 }
 
 // ── Signature Verification ────────────────────────────────────────────────────
-function verifyHmacSha256(secret, rawBody, providedSig) {
-  if (!secret || !providedSig) return true; // skip if no secret configured
-  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-  return expected === providedSig;
+function verifyHmacHex(secret, rawBody, sig) {
+  if (!secret || !sig) return true;
+  return createHmac('sha256', secret).update(rawBody).digest('hex') === sig;
+}
+
+function verifyHmacBase64(secret, payload, sig) {
+  if (!secret || !sig) return true;
+  return createHmac('sha256', secret).update(payload).digest('base64') === sig;
 }
 
 // ── Provider Detection ────────────────────────────────────────────────────────
 function detectProvider(req, body) {
   const header = req.headers.get('x-swapx-provider') || req.headers.get('x-provider');
   if (header) return header.toLowerCase();
-  // Heuristic detection from body shape
-  if (body?.from?.currency && body?.to?.currency && body?.token) return 'fixedfloat';
-  if (body?.id && body?.status && body?.payinAddress !== undefined) return 'changenow';
-  if (body?.orderId && body?.cryptoCurrency) return 'transfi';
-  if (body?.market && body?.side !== undefined) return 'quidax';
+  if (body?.from?.currency && body?.to?.currency && body?.token)     return 'fixedfloat';
+  if (body?.id && body?.status && body?.payinAddress !== undefined)   return 'changenow';
+  if (body?.orderId && body?.cryptoCurrency)                          return 'transfi';
+  if (body?.market && body?.side !== undefined)                       return 'quidax';
   return 'unknown';
 }
 
-// ── Provider Parsers — extract normalised fields from raw webhook body ─────────
+// ── Provider Parsers ──────────────────────────────────────────────────────────
 function parseFixedFloat(body) {
   const d = body?.data || body;
   return {
@@ -90,13 +88,15 @@ function parseChangeNow(body) {
 }
 
 function parseTransFi(body) {
+  // TransFi wraps in data or sends flat
+  const d = body?.data || body;
   return {
-    provider_order_id: body.orderId || body.transactionId,
-    raw_status:        body.status,
-    from_currency:     (body.fiatCurrency   || '').toUpperCase(),
-    to_currency:       (body.cryptoCurrency || '').toUpperCase(),
-    from_amount:       parseFloat(body.fiatAmount || 0),
-    to_amount:         parseFloat(body.cryptoAmount || 0),
+    provider_order_id: d.orderId || d.transactionId || d.id,
+    raw_status:        d.status,
+    from_currency:     (d.fiatCurrency   || '').toUpperCase(),
+    to_currency:       (d.cryptoCurrency || '').toUpperCase(),
+    from_amount:       parseFloat(d.fiatAmount   || 0),
+    to_amount:         parseFloat(d.cryptoAmount || 0),
   };
 }
 
@@ -120,19 +120,18 @@ Deno.serve(async (req) => {
 
   const base44 = createClientFromRequest(req);
   const provider = detectProvider(req, body);
-
-  console.log(`[swapxWebhooks] Incoming webhook — provider: ${provider}`);
+  console.log(`[swapxWebhooks] provider=${provider}`);
 
   // ── Signature Verification ────────────────────────────────────────────────
-  if (provider === 'fixedfloat') {
+  if (provider === 'fixedfloat' && FF_API_SECRET) {
     const sig = req.headers.get('x-api-sign') || '';
-    if (FF_API_SECRET && sig) {
+    if (sig) {
       const enc = new TextEncoder();
       const key = await crypto.subtle.importKey('raw', enc.encode(FF_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(rawBody));
       const expected = Array.from(new Uint8Array(sigBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
       if (sig !== expected) {
-        console.warn('[swapxWebhooks] FixedFloat signature mismatch');
+        console.warn('[swapxWebhooks] FixedFloat sig mismatch');
         return Response.json({ error: 'Invalid signature' }, { status: 401 });
       }
     }
@@ -140,24 +139,32 @@ Deno.serve(async (req) => {
 
   if (provider === 'quidax') {
     const sig = req.headers.get('x-quidax-signature') || '';
-    if (!verifyHmacSha256(QUIDAX_WEBHOOK_SECRET, rawBody, sig)) {
-      console.warn('[swapxWebhooks] Quidax signature mismatch');
+    if (!verifyHmacHex(QUIDAX_WEBHOOK_SEC, rawBody, sig)) {
+      console.warn('[swapxWebhooks] Quidax sig mismatch');
       return Response.json({ error: 'Invalid signature' }, { status: 401 });
     }
   }
 
-  // ── Parse Provider Payload ────────────────────────────────────────────────
+  if (provider === 'transfi' && TRANSFI_SECRET) {
+    const sig = req.headers.get('x-transfi-signature') || req.headers.get('x-signature') || '';
+    if (sig && !verifyHmacBase64(TRANSFI_SECRET, rawBody, sig)) {
+      console.warn('[swapxWebhooks] TransFi sig mismatch');
+      return Response.json({ error: 'Invalid signature' }, { status: 401 });
+    }
+  }
+
+  // ── Parse Payload ─────────────────────────────────────────────────────────
   let parsed = { provider_order_id: null, raw_status: null };
   if (provider === 'fixedfloat') parsed = parseFixedFloat(body);
   else if (provider === 'changenow') parsed = parseChangeNow(body);
-  else if (provider === 'transfi') parsed = parseTransFi(body);
-  else if (provider === 'quidax') parsed = parseQuidax(body);
+  else if (provider === 'transfi')   parsed = parseTransFi(body);
+  else if (provider === 'quidax')    parsed = parseQuidax(body);
 
   const normalizedStatus = normalizeStatus(parsed.raw_status);
-  console.log(`[swapxWebhooks] provider_order_id=${parsed.provider_order_id} raw=${parsed.raw_status} → ${normalizedStatus}`);
+  console.log(`[swapxWebhooks] order=${parsed.provider_order_id} raw=${parsed.raw_status} → ${normalizedStatus}`);
 
   if (!parsed.provider_order_id) {
-    console.warn('[swapxWebhooks] Could not extract provider_order_id from payload');
+    console.warn('[swapxWebhooks] No provider_order_id found in payload');
     return Response.json({ received: true, note: 'no order id extracted' });
   }
 
@@ -172,36 +179,24 @@ Deno.serve(async (req) => {
       if (order.status !== normalizedStatus) {
         const updatedHistory = appendHistory(order.status_history, normalizedStatus);
         await base44.asServiceRole.entities.InternalOrder.update(order.id, {
-          status:          normalizedStatus,
-          status_history:  updatedHistory,
-          webhook_payload: rawBody,
-          last_synced:     new Date().toISOString(),
+          status: normalizedStatus, status_history: updatedHistory,
+          webhook_payload: rawBody, last_synced: new Date().toISOString(),
         });
-        console.log(`[swapxWebhooks] Updated order ${order.id} → ${normalizedStatus}`);
-      } else {
-        console.log(`[swapxWebhooks] No status change for order ${order.id} (already ${normalizedStatus})`);
+        console.log(`[swapxWebhooks] Updated ${order.id} → ${normalizedStatus}`);
       }
     } else {
-      // No matching InternalOrder — log for manual review
-      try {
-        await base44.asServiceRole.entities.ErrorLog.create({
-          level:   'warn',
-          source:  'swapxWebhooks',
-          action:  'webhook',
-          message: `Webhook received for unknown order: ${parsed.provider_order_id}`,
-          context: JSON.stringify({ provider, provider_order_id: parsed.provider_order_id, status: normalizedStatus }),
-        });
-      } catch (_) {}
+      await base44.asServiceRole.entities.ErrorLog.create({
+        level: 'warn', source: 'swapxWebhooks', action: 'webhook',
+        message: `Unknown order: ${parsed.provider_order_id}`,
+        context: JSON.stringify({ provider, provider_order_id: parsed.provider_order_id, status: normalizedStatus }),
+      }).catch(() => {});
     }
   } catch (err) {
     console.error('[swapxWebhooks] DB error:', err.message);
-    try {
-      await base44.asServiceRole.entities.ErrorLog.create({
-        level: 'error', source: 'swapxWebhooks', action: 'webhook',
-        message: err.message,
-        context: JSON.stringify({ provider, provider_order_id: parsed.provider_order_id }),
-      });
-    } catch (_) {}
+    await base44.asServiceRole.entities.ErrorLog.create({
+      level: 'error', source: 'swapxWebhooks', action: 'webhook',
+      message: err.message, context: JSON.stringify({ provider, provider_order_id: parsed.provider_order_id }),
+    }).catch(() => {});
   }
 
   return Response.json({ received: true });

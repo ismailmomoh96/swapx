@@ -1,34 +1,45 @@
 /**
- * SwapX Admin Dashboard APIs
- *
- * All endpoints require admin role.
+ * SwapX Admin Dashboard APIs — admin role required on all endpoints.
  *
  * Actions:
- *   listOrders       — paginated order list with filters
- *   getOrderDetail   — full order detail + status history
- *   listErrorLogs    — error log viewer with filters
- *   resolveError     — mark an error log as resolved
- *   getAnalytics     — aggregated analytics (volume, counts, by provider)
- *   bulkSyncOrders   — force-sync all non-terminal orders
- *   updateOrderStatus — manual status override (admin)
+ *   listOrders        — paginated InternalOrder list with filters
+ *   getOrderDetail    — full order + parsed status history
+ *   updateOrderStatus — manual override with audit log
+ *   listErrorLogs     — error log viewer
+ *   resolveError      — mark error as resolved
+ *   getAnalytics      — aggregated metrics across all providers
+ *   bulkSyncOrders    — force-sync all non-terminal orders
+ *   getProviderHealth — per-provider order health summary
  */
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createHmac } from 'node:crypto';
 
-const FF_BASE_URL   = 'https://ff.io/api/v2';
-const CN_BASE_URL   = 'https://api.changenow.io/v2';
 const FF_API_KEY    = (Deno.env.get('FIXEDFLOAT_API_KEY')    || '').trim();
 const FF_API_SECRET = (Deno.env.get('FIXEDFLOAT_API_SECRET') || '').trim();
 const CN_API_KEY    = (Deno.env.get('CHANGENOW_API_KEY')      || '').trim();
+const TRANSFI_API_KEY = (Deno.env.get('TRANSFI_API_KEY') || '').trim();
+const TRANSFI_SECRET  = (Deno.env.get('TRANSFI_SECRET')  || '').trim();
+const TRANSFI_MID     = (Deno.env.get('TRANSFI_MID')     || '').trim();
+const TRANSFI_BASE    = (Deno.env.get('TRANSFI_BASE_URL') || 'https://sandbox-api.transfi.com/v3').trim();
+const QUIDAX_API_KEY  = (Deno.env.get('QUIDAX_API_KEY')  || '').trim();
 
-// ── Auth Guard ────────────────────────────────────────────────────────────────
+const FF_BASE_URL = 'https://ff.io/api/v2';
+const CN_BASE_URL = 'https://api.changenow.io/v2';
+const QUIDAX_BASE = 'https://app.quidax.io/api/v1';
+
 async function requireAdmin(base44) {
   const user = await base44.auth.me().catch(() => null);
-  if (!user || user.role !== 'admin') return null;
-  return user;
+  return (!user || user.role !== 'admin') ? null : user;
 }
 
-// ── Provider Status Sync ──────────────────────────────────────────────────────
+async function safeJson(res) {
+  const text = await res.text();
+  try { return { status: res.status, data: JSON.parse(text) }; }
+  catch { return { status: res.status, data: null }; }
+}
+
+// ── Status Normalization ──────────────────────────────────────────────────────
 const STATUS_MAP = {
   NEW: 'AWAITING_DEPOSIT', PENDING: 'AWAITING_DEPOSIT',
   EXCHANGE: 'EXCHANGING', WITHDRAW: 'SENDING',
@@ -36,6 +47,9 @@ const STATUS_MAP = {
   waiting: 'AWAITING_DEPOSIT', confirming: 'RECEIVED',
   exchanging: 'EXCHANGING', sending: 'SENDING',
   finished: 'DONE', failed: 'FAILED', refunded: 'REFUNDED',
+  COMPLETED: 'DONE', SUCCESS: 'DONE', INITIATED: 'EXCHANGING',
+  PROCESSING: 'EXCHANGING', FAILED: 'FAILED', CANCELLED: 'FAILED',
+  pending: 'AWAITING_DEPOSIT', done: 'DONE', completed: 'DONE', cancelled: 'FAILED',
 };
 
 function normalizeStatus(raw) {
@@ -51,6 +65,7 @@ function appendHistory(existingJson, newStatus) {
   return JSON.stringify(h);
 }
 
+// ── Provider-specific sync ────────────────────────────────────────────────────
 async function signFF(bodyStr) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(FF_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -65,29 +80,40 @@ async function syncSingleOrder(base44, order) {
     if (order.provider === 'fixedfloat' && order.provider_order_id) {
       const bodyStr = JSON.stringify({ id: order.provider_order_id, token: order.provider_token });
       const sig = await signFF(bodyStr);
-      const res = await fetch(`${FF_BASE_URL}/order`, {
-        method: 'POST',
+      const { data } = await safeJson(await fetch(`${FF_BASE_URL}/order`, {
+        method: 'POST', body: bodyStr,
         headers: { 'Content-Type': 'application/json', 'x-api-key': FF_API_KEY, 'x-api-sign': sig },
-        body: bodyStr,
-      });
-      const data = await res.json();
-      if (data?.code === 0 && data?.data?.status) liveStatus = normalizeStatus(data.data.status);
+      }));
+      if (data?.code === 0) liveStatus = normalizeStatus(data.data?.status);
     }
 
     if (order.provider === 'changenow' && order.provider_order_id) {
-      const res = await fetch(`${CN_BASE_URL}/exchanges/${order.provider_order_id}`, {
+      const { data } = await safeJson(await fetch(`${CN_BASE_URL}/exchanges/${order.provider_order_id}`, {
         headers: { 'x-changenow-api-key': CN_API_KEY },
-      });
-      const data = await res.json();
+      }));
       if (data?.status) liveStatus = normalizeStatus(data.status);
+    }
+
+    if (order.provider === 'transfi' && order.provider_order_id && !order.provider_order_id.startsWith('tf_intent_')) {
+      const authHeader = 'Basic ' + btoa(`${TRANSFI_API_KEY}:${TRANSFI_SECRET}`);
+      const { data } = await safeJson(await fetch(`${TRANSFI_BASE}/orders/${order.provider_order_id}`, {
+        headers: { 'Authorization': authHeader, 'mid': TRANSFI_MID },
+      }));
+      if (data?.status) liveStatus = normalizeStatus(data.status);
+    }
+
+    if (order.provider === 'quidax' && order.provider_order_id && !order.provider_order_id.startsWith('qdx_')) {
+      const { data } = await safeJson(await fetch(`${QUIDAX_BASE}/orders/${order.provider_order_id}`, {
+        headers: { 'Authorization': `Bearer ${QUIDAX_API_KEY}`, 'Accept': 'application/json' },
+      }));
+      const raw_status = data?.data?.state || data?.state;
+      if (raw_status) liveStatus = normalizeStatus(raw_status);
     }
 
     if (liveStatus && liveStatus !== order.status) {
       const updatedHistory = appendHistory(order.status_history, liveStatus);
       await base44.asServiceRole.entities.InternalOrder.update(order.id, {
-        status: liveStatus,
-        status_history: updatedHistory,
-        last_synced: new Date().toISOString(),
+        status: liveStatus, status_history: updatedHistory, last_synced: new Date().toISOString(),
       });
       return { updated: true, status: liveStatus };
     }
@@ -101,46 +127,46 @@ async function syncSingleOrder(base44, order) {
 // ── Analytics Aggregator ──────────────────────────────────────────────────────
 function aggregateAnalytics(orders) {
   const now = Date.now();
-  const day  = 86400000;
-  const week = 7 * day;
-
+  const day = 86400000;
   const result = {
-    total_orders:     orders.length,
-    total_volume_usd: 0,
-    total_profit_usd: 0,
-    by_status:        {},
-    by_provider:      {},
-    by_order_type:    {},
-    last_24h:         0,
-    last_7d:          0,
-    top_pairs:        {},
-    sandbox_count:    0,
-    live_count:       0,
+    total_orders: orders.length,
+    total_volume_usd: 0, total_profit_usd: 0,
+    by_status: {}, by_provider: {}, by_order_type: {},
+    last_24h: 0, last_7d: 0, top_pairs: {},
+    sandbox_count: 0, live_count: 0,
+    provider_health: {},
   };
 
   for (const o of orders) {
     result.total_volume_usd += o.volume_usd || 0;
     result.total_profit_usd += o.profit_usd || 0;
-
     result.by_status[o.status]         = (result.by_status[o.status]         || 0) + 1;
     result.by_provider[o.provider]     = (result.by_provider[o.provider]     || 0) + 1;
     result.by_order_type[o.order_type] = (result.by_order_type[o.order_type] || 0) + 1;
 
     const created = new Date(o.created_date).getTime();
-    if (now - created < day)  result.last_24h++;
-    if (now - created < week) result.last_7d++;
+    if (now - created < day)       result.last_24h++;
+    if (now - created < 7 * day)   result.last_7d++;
 
     const pair = `${o.from_currency}→${o.to_currency}`;
     result.top_pairs[pair] = (result.top_pairs[pair] || 0) + 1;
 
-    if (o.sandbox) result.sandbox_count++;
-    else           result.live_count++;
+    if (o.sandbox) result.sandbox_count++; else result.live_count++;
+
+    // Per-provider health
+    if (!result.provider_health[o.provider]) {
+      result.provider_health[o.provider] = { total: 0, done: 0, failed: 0, pending: 0, volume_usd: 0 };
+    }
+    const ph = result.provider_health[o.provider];
+    ph.total++;
+    ph.volume_usd += o.volume_usd || 0;
+    if (o.status === 'DONE')     ph.done++;
+    else if (['FAILED', 'EXPIRED'].includes(o.status)) ph.failed++;
+    else ph.pending++;
   }
 
-  // Sort top pairs
   result.top_pairs = Object.entries(result.top_pairs)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 10)
+    .sort(([, a], [, b]) => b - a).slice(0, 10)
     .reduce((acc, [k, v]) => { acc[k] = v; return acc; }, {});
 
   result.total_volume_usd = Math.round(result.total_volume_usd * 100) / 100;
@@ -159,17 +185,16 @@ Deno.serve(async (req) => {
 
   let body = {};
   try { body = await req.json(); } catch (_) {}
-
   const { action } = body;
 
   // ── LIST ORDERS ───────────────────────────────────────────────────────────
   if (action === 'listOrders') {
     const { provider, order_type, status, user_email, sandbox, limit = 50 } = body;
     const filter = {};
-    if (provider)    filter.provider    = provider;
-    if (order_type)  filter.order_type  = order_type;
-    if (status)      filter.status      = status;
-    if (user_email)  filter.user_email  = user_email;
+    if (provider)   filter.provider   = provider;
+    if (order_type) filter.order_type = order_type;
+    if (status)     filter.status     = status;
+    if (user_email) filter.user_email = user_email;
     if (sandbox !== undefined) filter.sandbox = sandbox;
 
     const orders = await base44.asServiceRole.entities.InternalOrder.filter(filter, '-created_date', limit);
@@ -180,14 +205,11 @@ Deno.serve(async (req) => {
   if (action === 'getOrderDetail') {
     const { orderId } = body;
     if (!orderId) return Response.json({ error: 'orderId required' }, { status: 400 });
-
     const orders = await base44.asServiceRole.entities.InternalOrder.filter({ id: orderId });
     if (!orders.length) return Response.json({ error: 'Not found' }, { status: 404 });
-
     const order = orders[0];
     let parsedHistory = [];
     try { parsedHistory = JSON.parse(order.status_history || '[]'); } catch (_) {}
-
     return Response.json({ order: { ...order, status_history_parsed: parsedHistory } });
   }
 
@@ -195,26 +217,18 @@ Deno.serve(async (req) => {
   if (action === 'updateOrderStatus') {
     const { orderId, newStatus, reason } = body;
     if (!orderId || !newStatus) return Response.json({ error: 'orderId and newStatus required' }, { status: 400 });
-
     const orders = await base44.asServiceRole.entities.InternalOrder.filter({ id: orderId });
     if (!orders.length) return Response.json({ error: 'Not found' }, { status: 404 });
-
     const order = orders[0];
     const updatedHistory = appendHistory(order.status_history, newStatus);
-
     await base44.asServiceRole.entities.InternalOrder.update(orderId, {
-      status: newStatus,
-      status_history: updatedHistory,
-      last_synced: new Date().toISOString(),
+      status: newStatus, status_history: updatedHistory, last_synced: new Date().toISOString(),
     });
-
-    // Log the manual override
     await base44.asServiceRole.entities.ErrorLog.create({
       level: 'info', source: 'swapxAdmin', action: 'manualStatusOverride',
-      message: `Admin ${admin.email} changed order ${orderId} → ${newStatus}. Reason: ${reason || 'not specified'}`,
+      message: `Admin ${admin.email} → order ${orderId}: ${order.status} → ${newStatus}. ${reason || ''}`,
       context: JSON.stringify({ orderId, oldStatus: order.status, newStatus }),
-    });
-
+    }).catch(() => {});
     return Response.json({ success: true });
   }
 
@@ -222,15 +236,14 @@ Deno.serve(async (req) => {
   if (action === 'listErrorLogs') {
     const { level, source, resolved, limit = 50 } = body;
     const filter = {};
-    if (level)             filter.level    = level;
-    if (source)            filter.source   = source;
+    if (level)   filter.level  = level;
+    if (source)  filter.source = source;
     if (resolved !== undefined) filter.resolved = resolved;
-
     const logs = await base44.asServiceRole.entities.ErrorLog.filter(filter, '-created_date', limit);
     return Response.json({ logs, count: logs.length });
   }
 
-  // ── RESOLVE ERROR LOG ─────────────────────────────────────────────────────
+  // ── RESOLVE ERROR ─────────────────────────────────────────────────────────
   if (action === 'resolveError') {
     const { logId } = body;
     if (!logId) return Response.json({ error: 'logId required' }, { status: 400 });
@@ -243,26 +256,33 @@ Deno.serve(async (req) => {
     const { sandbox } = body;
     const filter = {};
     if (sandbox !== undefined) filter.sandbox = sandbox;
-
     const orders = await base44.asServiceRole.entities.InternalOrder.filter(filter, '-created_date', 1000);
-    const analytics = aggregateAnalytics(orders);
-    return Response.json({ analytics });
+    return Response.json({ analytics: aggregateAnalytics(orders) });
   }
 
-  // ── BULK SYNC NON-TERMINAL ORDERS ─────────────────────────────────────────
-  if (action === 'bulkSyncOrders') {
-    const terminalStatuses = ['DONE', 'FAILED', 'EXPIRED', 'REFUNDED'];
-    const allOrders = await base44.asServiceRole.entities.InternalOrder.filter({}, '-created_date', 200);
-    const toSync = allOrders.filter(o => !terminalStatuses.includes(o.status));
+  // ── PROVIDER HEALTH ───────────────────────────────────────────────────────
+  if (action === 'getProviderHealth') {
+    const orders = await base44.asServiceRole.entities.InternalOrder.filter({}, '-created_date', 500);
+    const analytics = aggregateAnalytics(orders);
+    return Response.json({ provider_health: analytics.provider_health });
+  }
 
-    let updated = 0;
-    let failed  = 0;
+  // ── BULK SYNC ─────────────────────────────────────────────────────────────
+  if (action === 'bulkSyncOrders') {
+    const { provider } = body;
+    const terminal = ['DONE', 'FAILED', 'EXPIRED', 'REFUNDED'];
+    const filter = {};
+    if (provider) filter.provider = provider;
+
+    const allOrders = await base44.asServiceRole.entities.InternalOrder.filter(filter, '-created_date', 200);
+    const toSync = allOrders.filter(o => !terminal.includes(o.status));
+
+    let updated = 0, failed = 0;
     for (const order of toSync) {
       const result = await syncSingleOrder(base44, order);
       if (result.updated) updated++;
       if (result.error)   failed++;
     }
-
     return Response.json({ synced: toSync.length, updated, failed });
   }
 
