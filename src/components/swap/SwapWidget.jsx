@@ -649,7 +649,7 @@ function SellTab() {
       });
       const d = res.data;
       if (d?.error) return setError(d.error);
-      setModal({ orderId: d.orderId, type: 'sell', cryptoCurrency: crypto, cryptoAmount: parseFloat(cryptoAmount), depositAddress: d.depositAddress, depositMemo: d.depositMemo, estimatedNgn: d.estimatedNgn, exchangeRate: d.exchangeRate });
+      setModal({ orderId: d.orderId, type: 'sell', cryptoCurrency: crypto, fiatCurrency: cc.currency, cryptoAmount: parseFloat(cryptoAmount), depositAddress: d.depositAddress, depositMemo: d.depositMemo, estimatedNgn: d.estimatedNgn, exchangeRate: d.exchangeRate });
       setCryptoAmount('');
     } catch (e) {
       setError(e.message || 'Something went wrong');

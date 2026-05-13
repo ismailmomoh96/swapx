@@ -12,40 +12,70 @@ const BUY_STATUS_CONFIG = {
 };
 
 const SELL_STATUS_CONFIG = {
-  AWAITING_DEPOSIT:  { label: 'Send Crypto to Deposit Address', color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/30', icon: Clock },
-  PROCESSING_PAYOUT: { label: 'Processing NGN Payout',          color: 'text-blue-400',   bg: 'bg-blue-400/10 border-blue-400/30',    icon: RefreshCw },
-  DONE:              { label: 'NGN Sent to Bank!',               color: 'text-green-400',  bg: 'bg-green-400/10 border-green-400/30',  icon: CheckCircle2 },
-  FAILED:            { label: 'Order Failed',                    color: 'text-destructive',bg: 'bg-destructive/10 border-destructive/30', icon: AlertCircle },
+  AWAITING_DEPOSIT:  { label: 'Awaiting Deposit',       color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/30', icon: Clock },
+  PROCESSING_PAYOUT: { label: 'Processing Payout',      color: 'text-blue-400',   bg: 'bg-blue-400/10 border-blue-400/30',    icon: RefreshCw },
+  DONE:              { label: 'Payout Sent to Bank!',   color: 'text-green-400',  bg: 'bg-green-400/10 border-green-400/30',  icon: CheckCircle2 },
+  FAILED:            { label: 'Order Failed',           color: 'text-destructive',bg: 'bg-destructive/10 border-destructive/30', icon: AlertCircle },
 };
 
 function CopyBtn({ text }) {
   const [copied, setCopied] = useState(false);
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
   return (
-    <button onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-      className="p-1.5 rounded-lg hover:bg-secondary transition-colors flex-shrink-0">
-      {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
+    <button
+      onClick={handleCopy}
+      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-secondary hover:bg-muted transition-colors flex-shrink-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+    >
+      {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+      {copied ? 'Copied!' : 'Copy'}
     </button>
   );
 }
 
-function formatNgn(n) {
+function QRCode({ address, size = 160 }) {
+  const url = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(address)}&bgcolor=1a1f36&color=ffffff&margin=2`;
+  return (
+    <div className="flex justify-center">
+      <div className="bg-secondary border border-border rounded-2xl p-3 inline-block">
+        <img
+          src={url}
+          alt="QR Code"
+          width={size}
+          height={size}
+          className="rounded-xl block"
+        />
+      </div>
+    </div>
+  );
+}
+
+function formatFiat(n, currency = 'NGN') {
   if (!n) return '—';
-  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(n);
+  return new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n);
 }
 
 const BUY_STEPS  = ['PENDING', 'PROCESSING', 'DONE'];
 const SELL_STEPS = ['AWAITING_DEPOSIT', 'PROCESSING_PAYOUT', 'DONE'];
 
 export default function QuidaxOrderModal({
-  orderId, type, cryptoCurrency, fiatAmount, cryptoAmount,
-  depositAddress, depositMemo, estimatedCrypto, estimatedNgn, exchangeRate,
+  orderId, type, cryptoCurrency, fiatCurrency = 'NGN', fiatAmount, cryptoAmount,
+  depositAddress: initialDepositAddress, depositMemo: initialDepositMemo,
+  estimatedCrypto, estimatedNgn, exchangeRate,
   onClose
 }) {
-  const [status, setStatus]     = useState(type === 'sell' ? 'AWAITING_DEPOSIT' : 'PENDING');
-  const [orderData, setOrderData] = useState(null);
+  const [status, setStatus]         = useState(type === 'sell' ? 'AWAITING_DEPOSIT' : 'PENDING');
+  const [orderData, setOrderData]   = useState(null);
+  const [depositAddress, setDepositAddress] = useState(initialDepositAddress || '');
+  const [depositMemo, setDepositMemo]       = useState(initialDepositMemo || '');
+  const [addrLoading, setAddrLoading]       = useState(!initialDepositAddress && type === 'sell');
 
   const isSell = type === 'sell';
-  const statusConf = (isSell ? SELL_STATUS_CONFIG : BUY_STATUS_CONFIG)[status] || (isSell ? SELL_STATUS_CONFIG.AWAITING_DEPOSIT : BUY_STATUS_CONFIG.PENDING);
+  const statusConf = (isSell ? SELL_STATUS_CONFIG : BUY_STATUS_CONFIG)[status]
+    || (isSell ? SELL_STATUS_CONFIG.AWAITING_DEPOSIT : BUY_STATUS_CONFIG.PENDING);
   const StatusIcon = statusConf.icon;
   const steps = isSell ? SELL_STEPS : BUY_STEPS;
 
@@ -54,11 +84,20 @@ export default function QuidaxOrderModal({
     try {
       const res = await base44.functions.invoke('quidax', { action: 'getOrderStatus', orderId });
       if (res.data?.order) {
-        setOrderData(res.data.order);
-        setStatus(res.data.order.status || (isSell ? 'AWAITING_DEPOSIT' : 'PENDING'));
+        const o = res.data.order;
+        setOrderData(o);
+        setStatus(o.status || (isSell ? 'AWAITING_DEPOSIT' : 'PENDING'));
+        // Pick up deposit address from polled data if not already set
+        if (o.deposit_address && !depositAddress) {
+          setDepositAddress(o.deposit_address);
+          setAddrLoading(false);
+        }
+        if (o.deposit_memo && !depositMemo) {
+          setDepositMemo(o.deposit_memo);
+        }
       }
     } catch (_) {}
-  }, [orderId, isSell]);
+  }, [orderId, isSell, depositAddress, depositMemo]);
 
   useEffect(() => {
     poll();
@@ -66,7 +105,19 @@ export default function QuidaxOrderModal({
     return () => clearInterval(interval);
   }, [poll]);
 
+  // If no address yet, keep retrying every 4s until we get one
+  useEffect(() => {
+    if (!isSell || depositAddress) return;
+    setAddrLoading(true);
+    const retry = setInterval(async () => {
+      if (depositAddress) { clearInterval(retry); return; }
+      await poll();
+    }, 4000);
+    return () => clearInterval(retry);
+  }, [isSell, depositAddress, poll]);
+
   const isTerminal = status === 'DONE' || status === 'FAILED';
+  const showDeposit = isSell && status !== 'DONE' && status !== 'FAILED';
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -78,41 +129,76 @@ export default function QuidaxOrderModal({
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-2">
             <ArrowRight className="w-5 h-5 text-primary" />
-            <h3 className="font-bold text-foreground">{isSell ? 'Sell' : 'Buy'} Order — {cryptoCurrency}/NGN</h3>
+            <h3 className="font-bold text-foreground">
+              {isSell ? 'Sell' : 'Buy'} {cryptoCurrency} → {fiatCurrency}
+            </h3>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-secondary transition-colors">
             <X className="w-4 h-4 text-muted-foreground" />
           </button>
         </div>
 
-        {/* Status */}
-        <div className={`mx-5 mt-4 flex items-start gap-3 border rounded-xl p-3 ${statusConf.bg}`}>
-          <StatusIcon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${statusConf.color} ${status === 'PROCESSING' || status === 'PROCESSING_PAYOUT' ? 'animate-spin' : ''}`} />
-          <div>
-            <p className={`text-sm font-semibold ${statusConf.color}`}>{statusConf.label}</p>
-          </div>
+        {/* Status Badge */}
+        <div className={`mx-5 mt-4 flex items-center gap-3 border rounded-xl p-3 ${statusConf.bg}`}>
+          <StatusIcon className={`w-5 h-5 flex-shrink-0 ${statusConf.color} ${status === 'PROCESSING' || status === 'PROCESSING_PAYOUT' ? 'animate-spin' : ''}`} />
+          <p className={`text-sm font-semibold ${statusConf.color}`}>{statusConf.label}</p>
         </div>
 
         <div className="p-5 space-y-4">
-          {/* SELL — Deposit Instructions */}
-          {isSell && depositAddress && status === 'AWAITING_DEPOSIT' && (
-            <div className="space-y-3">
-              <div className="bg-yellow-400/10 border border-yellow-400/30 rounded-xl p-3">
-                <p className="text-xs text-yellow-400 font-semibold">Send exactly {cryptoAmount} {cryptoCurrency}</p>
-                <p className="text-xs text-yellow-400/80 mt-0.5">Send only {cryptoCurrency} to this address. NGN will be sent to your bank after confirmation.</p>
+
+          {/* ── SELL DEPOSIT INSTRUCTIONS ── */}
+          {showDeposit && (
+            <div className="space-y-4">
+              {/* Amount to send */}
+              <div className="bg-yellow-400/10 border border-yellow-400/30 rounded-xl p-3.5">
+                <p className="text-sm font-bold text-yellow-400">
+                  Send exactly {cryptoAmount} {cryptoCurrency}
+                </p>
+                <p className="text-xs text-yellow-400/80 mt-1">
+                  Send only {cryptoCurrency} to the address below. Your bank payout will be processed after network confirmation.
+                </p>
               </div>
+
+              {/* Deposit Address */}
               <div>
-                <p className="text-xs text-muted-foreground mb-1.5">Deposit Address ({cryptoCurrency})</p>
-                <div className="bg-secondary border border-border rounded-xl px-3 py-3 flex items-center gap-2">
-                  <code className="text-xs text-foreground break-all flex-1">{depositAddress}</code>
-                  <CopyBtn text={depositAddress} />
-                </div>
+                <p className="text-xs font-medium text-muted-foreground mb-2">
+                  Deposit Address <span className="text-primary">({cryptoCurrency})</span>
+                </p>
+                {addrLoading && !depositAddress ? (
+                  <div className="bg-secondary border border-border rounded-xl p-4 flex items-center gap-3">
+                    <Loader2 className="w-4 h-4 animate-spin text-muted-foreground flex-shrink-0" />
+                    <p className="text-xs text-muted-foreground">Fetching deposit address…</p>
+                  </div>
+                ) : depositAddress ? (
+                  <>
+                    <div className="bg-secondary border border-border rounded-xl px-3.5 py-3 flex items-start gap-2">
+                      <code className="text-xs font-mono text-foreground break-all flex-1 leading-relaxed">
+                        {depositAddress}
+                      </code>
+                      <CopyBtn text={depositAddress} />
+                    </div>
+
+                    {/* QR Code */}
+                    <div className="mt-3">
+                      <QRCode address={depositAddress} size={160} />
+                    </div>
+                  </>
+                ) : (
+                  <div className="bg-secondary border border-border rounded-xl p-4 flex items-center gap-3">
+                    <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+                    <p className="text-xs text-destructive">Address unavailable — please refresh</p>
+                  </div>
+                )}
               </div>
+
+              {/* Memo / Tag */}
               {depositMemo && (
                 <div>
-                  <p className="text-xs text-muted-foreground mb-1.5">Memo / Tag <span className="text-destructive">(required)</span></p>
-                  <div className="bg-secondary border border-destructive/40 rounded-xl px-3 py-2.5 flex items-center gap-2">
-                    <code className="text-xs text-foreground flex-1">{depositMemo}</code>
+                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                    Memo / Tag <span className="text-destructive font-semibold">(required)</span>
+                  </p>
+                  <div className="bg-secondary border border-destructive/40 rounded-xl px-3.5 py-3 flex items-center gap-2">
+                    <code className="text-xs font-mono text-foreground flex-1">{depositMemo}</code>
                     <CopyBtn text={depositMemo} />
                   </div>
                 </div>
@@ -120,27 +206,29 @@ export default function QuidaxOrderModal({
             </div>
           )}
 
-          {/* BUY — Order Summary */}
+          {/* ── BUY SUMMARY ── */}
           {!isSell && (
             <div className="bg-secondary/60 border border-border rounded-xl p-3 space-y-2">
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">You pay</span>
-                <span className="font-semibold">{fiatAmount ? formatNgn(fiatAmount) : '—'}</span>
+                <span className="font-semibold">{fiatAmount ? formatFiat(fiatAmount, fiatCurrency) : '—'}</span>
               </div>
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">You receive (est.)</span>
-                <span className="font-semibold text-green-400">{estimatedCrypto || orderData?.estimated_crypto || '—'} {cryptoCurrency}</span>
+                <span className="font-semibold text-green-400">
+                  {estimatedCrypto || orderData?.estimated_crypto || '—'} {cryptoCurrency}
+                </span>
               </div>
               {exchangeRate && (
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Rate</span>
-                  <span className="font-semibold">1 {cryptoCurrency} = {formatNgn(exchangeRate)}</span>
+                  <span className="font-semibold">1 {cryptoCurrency} = {formatFiat(exchangeRate, fiatCurrency)}</span>
                 </div>
               )}
             </div>
           )}
 
-          {/* Sell Summary */}
+          {/* ── SELL SUMMARY ── */}
           {isSell && (
             <div className="bg-secondary/60 border border-border rounded-xl p-3 space-y-2">
               <div className="flex justify-between text-xs">
@@ -149,19 +237,33 @@ export default function QuidaxOrderModal({
               </div>
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">You receive (est.)</span>
-                <span className="font-semibold text-accent">{estimatedNgn ? formatNgn(estimatedNgn) : '—'}</span>
+                <span className="font-semibold text-accent">
+                  {estimatedNgn
+                    ? formatFiat(estimatedNgn, fiatCurrency)
+                    : orderData?.estimated_fiat
+                      ? formatFiat(orderData.estimated_fiat, fiatCurrency)
+                      : '—'}
+                </span>
               </div>
+              {(exchangeRate || orderData?.exchange_rate) && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">Rate</span>
+                  <span className="font-semibold">
+                    1 {cryptoCurrency} = {formatFiat(exchangeRate || orderData?.exchange_rate, fiatCurrency)}
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Progress Steps */}
+          {/* ── PROGRESS STEPS ── */}
           <div className="space-y-2">
             {steps.map((step, i) => {
               const idx = steps.indexOf(status);
               const isDone = i < idx || status === 'DONE';
               const isCur  = i === idx;
               const labels = isSell
-                ? ['Awaiting Deposit', 'Processing Payout', 'NGN Sent']
+                ? ['Awaiting Deposit', 'Processing Payout', 'Payout Sent']
                 : ['Order Placed', 'Processing', 'Completed'];
               return (
                 <div key={step} className="flex items-center gap-3">
