@@ -216,14 +216,88 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me().catch(() => null);
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { provider, order_type, status, limit = 20 } = body;
-    const filter = { user_email: user.email };
-    if (provider)   filter.provider   = provider;
-    if (order_type) filter.order_type = order_type;
-    if (status)     filter.status     = status;
+    const email = user.email;
+    const { limit = 100 } = body;
 
-    const orders = await base44.asServiceRole.entities.InternalOrder.filter(filter, '-created_date', limit);
-    return Response.json({ orders, count: orders.length });
+    // Fetch from all sources in parallel
+    const [internalOrders, swapOrders, quidaxOrders, transfiOrders] = await Promise.all([
+      // InternalOrder — covers ChangeNOW + any migrated orders
+      base44.asServiceRole.entities.InternalOrder.filter({ user_email: email }, '-created_date', limit).catch(() => []),
+      // Legacy FixedFloat SwapOrders — matched by created_by (base44 built-in = user email)
+      base44.asServiceRole.entities.SwapOrder.filter({ user_id: email }, '-created_date', 50).catch(() => []),
+      // Quidax orders
+      base44.asServiceRole.entities.QuidaxOrder.filter({ user_email: email }, '-created_date', 50).catch(() => []),
+      // TransFi orders
+      base44.asServiceRole.entities.TransfiOrder.filter({ user_email: email }, '-created_date', 50).catch(() => []),
+    ]);
+
+    // Track internal order provider_order_ids to avoid duplication
+    const internalProviderIds = new Set(internalOrders.map(o => o.provider_order_id).filter(Boolean));
+
+    // Normalize legacy SwapOrders → unified shape (skip if already in InternalOrder)
+    const normalizedSwap = swapOrders
+      .filter(o => !internalProviderIds.has(o.order_id))
+      .map(o => ({
+        id: o.id,
+        provider: 'fixedfloat',
+        order_type: 'swap',
+        provider_order_id: o.order_id,
+        provider_token: o.token,
+        from_currency: (o.from_currency || '').toUpperCase(),
+        to_currency: (o.to_currency || '').toUpperCase(),
+        from_amount: o.from_amount,
+        to_amount: o.to_amount,
+        deposit_address: o.deposit_address,
+        recipient_address: o.recipient_address,
+        status: normalizeStatus(o.status),
+        created_date: o.created_date,
+        last_synced: o.last_checked,
+        _legacy: true,
+      }));
+
+    // Normalize QuidaxOrders → unified shape
+    const normalizedQuidax = quidaxOrders.map(o => ({
+      id: o.id,
+      provider: 'quidax',
+      order_type: o.order_type || 'buy',
+      provider_order_id: o.quidax_order_id,
+      from_currency: o.order_type === 'sell' ? (o.crypto_currency || '').toUpperCase() : (o.fiat_currency || 'NGN').toUpperCase(),
+      to_currency: o.order_type === 'sell' ? (o.fiat_currency || 'NGN').toUpperCase() : (o.crypto_currency || '').toUpperCase(),
+      from_amount: o.order_type === 'sell' ? o.crypto_amount : o.fiat_amount,
+      to_amount: o.order_type === 'sell' ? o.estimated_fiat : o.estimated_crypto,
+      deposit_address: o.deposit_address,
+      recipient_address: o.wallet_address,
+      status: normalizeStatus(o.status),
+      created_date: o.created_date,
+      last_synced: o.last_updated,
+    }));
+
+    // Normalize TransfiOrders → unified shape
+    const normalizedTransfi = transfiOrders.map(o => ({
+      id: o.id,
+      provider: 'transfi',
+      order_type: o.order_type || 'buy',
+      provider_order_id: o.transfi_order_id,
+      from_currency: o.order_type === 'sell' ? (o.crypto_currency || '').toUpperCase() : (o.fiat_currency || 'USD').toUpperCase(),
+      to_currency: o.order_type === 'sell' ? (o.fiat_currency || 'USD').toUpperCase() : (o.crypto_currency || '').toUpperCase(),
+      from_amount: o.order_type === 'sell' ? o.crypto_amount : o.fiat_amount,
+      to_amount: null,
+      deposit_address: o.deposit_address,
+      payment_url: o.payment_url,
+      status: normalizeStatus(o.status),
+      created_date: o.created_date,
+      last_synced: o.last_updated,
+    }));
+
+    // Merge all, sort newest first
+    const all = [
+      ...internalOrders,
+      ...normalizedSwap,
+      ...normalizedQuidax,
+      ...normalizedTransfi,
+    ].sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
+
+    return Response.json({ orders: all, count: all.length });
   }
 
   // ── UPDATE ORDER STATUS ───────────────────────────────────────────────────

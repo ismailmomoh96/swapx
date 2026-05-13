@@ -3,8 +3,13 @@ import { ArrowRight, RefreshCw, ExternalLink, ChevronDown, ChevronUp } from 'luc
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import ProviderBadge from './ProviderBadge';
 import StatusPill from './StatusPill';
+
+const ORDER_TYPE_LABEL = {
+  swap: 'Swap',
+  buy:  'Buy',
+  sell: 'Sell',
+};
 
 function fmt(n) {
   if (n == null || n === '') return null;
@@ -82,13 +87,15 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
         className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-4 cursor-pointer hover:bg-secondary/20 transition-colors"
         onClick={() => setExpanded(e => !e)}
       >
-        {/* Left: provider + pair */}
+        {/* Left: type label + pair */}
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <ProviderBadge provider={provider} />
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
+                {ORDER_TYPE_LABEL[order.order_type] || 'Swap'}
+              </span>
               <span className="text-[10px] text-muted-foreground font-mono">
-                {externalId?.slice(0, 10)}…
+                #{externalId?.slice(-8)}
               </span>
             </div>
             <div className="flex items-center gap-1.5 font-space font-bold text-sm text-foreground">
@@ -165,7 +172,6 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
             className="overflow-hidden"
           >
             <div className="border-t border-border px-4 py-4 grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-xs">
-              <Detail label="Provider" value={provider} />
               <Detail label="Order ID" value={externalId} mono />
               <Detail label="Status" value={<StatusPill status={localStatus} />} raw />
               <Detail label="Send" value={fromAmt ? `${fromAmt} ${fromCcy}` : null} />
