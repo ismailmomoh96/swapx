@@ -343,6 +343,75 @@ Deno.serve(async (req) => {
       });
     }
 
+    // ── GET BUY PAYMENT DETAILS (NGN virtual bank account) ──────────────────
+    if (body.action === 'getBuyPaymentDetails') {
+      // Fetch the user's dedicated NGN virtual bank account for fiat deposits
+      // Tries multiple Quidax endpoints to find the virtual NUBAN account
+      let paymentDetails = null;
+
+      // Try 1: /users/me/wallets/ngn/deposit_addresses
+      try {
+        const r1 = await quidaxGet('/users/me/wallets/ngn/deposit_addresses');
+        console.log('[Quidax:getBuyPaymentDetails] endpoint1 HTTP', r1.status, JSON.stringify(r1.data).substring(0, 500));
+        const items = r1.data?.data;
+        const item = Array.isArray(items) ? items[0] : items;
+        if (item?.account_number || item?.address) {
+          paymentDetails = {
+            accountNumber: item.account_number || item.address,
+            bankName:      item.bank_name || item.bank || 'Wema Bank',
+            accountName:   item.account_name || item.name || 'Quidax/Your Name',
+            reference:     item.reference || item.memo || item.tag || null,
+            expiresAt:     item.expires_at || null,
+          };
+        }
+      } catch (e) { console.warn('[Quidax:getBuyPaymentDetails] endpoint1 failed:', e.message); }
+
+      // Try 2: /users/me/wallets/ngn
+      if (!paymentDetails) {
+        try {
+          const r2 = await quidaxGet('/users/me/wallets/ngn');
+          console.log('[Quidax:getBuyPaymentDetails] endpoint2 HTTP', r2.status, JSON.stringify(r2.data).substring(0, 500));
+          const d = r2.data?.data || r2.data;
+          if (d?.deposit_address || d?.account_number) {
+            paymentDetails = {
+              accountNumber: d.account_number || d.deposit_address,
+              bankName:      d.bank_name || 'Wema Bank',
+              accountName:   d.account_name || d.name || 'Quidax/Your Name',
+              reference:     d.reference || d.memo || null,
+              expiresAt:     d.expires_at || null,
+            };
+          }
+        } catch (e) { console.warn('[Quidax:getBuyPaymentDetails] endpoint2 failed:', e.message); }
+      }
+
+      // Try 3: /users/me/deposit_addresses?currency=ngn
+      if (!paymentDetails) {
+        try {
+          const r3 = await quidaxGet('/users/me/deposit_addresses?currency=ngn');
+          console.log('[Quidax:getBuyPaymentDetails] endpoint3 HTTP', r3.status, JSON.stringify(r3.data).substring(0, 500));
+          const items = r3.data?.data || [];
+          const item = Array.isArray(items) ? items[0] : items;
+          if (item?.account_number || item?.address) {
+            paymentDetails = {
+              accountNumber: item.account_number || item.address,
+              bankName:      item.bank_name || item.bank || 'Wema Bank',
+              accountName:   item.account_name || item.name || 'Quidax/Your Name',
+              reference:     item.reference || item.memo || null,
+              expiresAt:     item.expires_at || null,
+            };
+          }
+        } catch (e) { console.warn('[Quidax:getBuyPaymentDetails] endpoint3 failed:', e.message); }
+      }
+
+      console.log('[Quidax:getBuyPaymentDetails] Result:', JSON.stringify(paymentDetails));
+
+      if (!paymentDetails) {
+        return Response.json({ error: 'Payment details not available', raw: true }, { status: 404 });
+      }
+
+      return Response.json({ paymentDetails });
+    }
+
     // ── GET DEPOSIT ADDRESS (for sell modal) ────────────────────────────────
     if (body.action === 'getDepositAddress') {
       const { currency } = body;

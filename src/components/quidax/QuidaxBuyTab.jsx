@@ -3,7 +3,7 @@ import { ArrowRight, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { AnimatePresence } from 'framer-motion';
-import QuidaxOrderModal from './QuidaxOrderModal';
+import QuidaxBuyModal from './QuidaxBuyModal';
 import QuidaxOrderHistory from './QuidaxOrderHistory';
 import CoinIcon from '@/components/us/CoinIcon';
 
@@ -67,12 +67,13 @@ export default function QuidaxBuyTab() {
       const d = res.data;
       if (d?.error) return setError(d.error);
       setModal({
-        orderId:        d.orderId,
-        type:           'buy',
-        cryptoCurrency: crypto,
-        fiatAmount:     parseFloat(amount),
+        orderId:         d.orderId,
+        cryptoCurrency:  crypto,
+        fiatCurrency:    'NGN',
+        fiatAmount:      parseFloat(amount),
         estimatedCrypto: d.estimatedCrypto,
-        exchangeRate:   d.exchangeRate,
+        exchangeRate:    d.exchangeRate,
+        apiResponse:     d.apiResponse,
       });
       setAmount('');
       setWallet('');
@@ -176,10 +177,10 @@ export default function QuidaxBuyTab() {
       <button onClick={() => setShowHistory(v => !v)} className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-1">
         {showHistory ? 'Hide' : 'View'} buy history
       </button>
-      {showHistory && <QuidaxOrderHistory orderType="buy" onReopen={order => setModal({ orderId: order.id, type: 'buy', cryptoCurrency: order.crypto_currency, fiatAmount: order.fiat_amount })} />}
+      {showHistory && <QuidaxOrderHistory orderType="buy" onReopen={order => setModal({ orderId: order.id, cryptoCurrency: order.crypto_currency, fiatCurrency: order.fiat_currency || 'NGN', fiatAmount: order.fiat_amount, estimatedCrypto: order.estimated_crypto, exchangeRate: order.exchange_rate })} />}
 
       <AnimatePresence>
-        {modal && <QuidaxOrderModal {...modal} onClose={() => setModal(null)} />}
+        {modal && <QuidaxBuyModal {...modal} onClose={() => setModal(null)} />}
       </AnimatePresence>
     </div>
   );
