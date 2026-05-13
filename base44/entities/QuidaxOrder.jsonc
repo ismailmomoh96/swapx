@@ -1,0 +1,109 @@
+{
+  "name": "QuidaxOrder",
+  "type": "object",
+  "properties": {
+    "order_type": {
+      "type": "string",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "default": "buy",
+      "description": "buy = NGN\u2192Crypto, sell = Crypto\u2192NGN"
+    },
+    "quidax_order_id": {
+      "type": "string",
+      "description": "Quidax order ID"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "User email"
+    },
+    "fiat_amount": {
+      "type": "number",
+      "description": "NGN amount"
+    },
+    "fiat_currency": {
+      "type": "string",
+      "default": "NGN"
+    },
+    "crypto_currency": {
+      "type": "string"
+    },
+    "crypto_network": {
+      "type": "string"
+    },
+    "crypto_amount": {
+      "type": "number",
+      "description": "Amount of crypto (sell orders)"
+    },
+    "wallet_address": {
+      "type": "string",
+      "description": "Destination wallet (buy orders)"
+    },
+    "deposit_address": {
+      "type": "string",
+      "description": "Quidax deposit address (sell orders)"
+    },
+    "deposit_memo": {
+      "type": "string",
+      "description": "Memo/tag for deposit (XRP, etc.)"
+    },
+    "bank_name": {
+      "type": "string",
+      "description": "Nigerian bank name (sell orders)"
+    },
+    "account_number": {
+      "type": "string",
+      "description": "Bank account number (sell orders)"
+    },
+    "account_name": {
+      "type": "string",
+      "description": "Bank account name (sell orders)"
+    },
+    "bank_code": {
+      "type": "string",
+      "description": "Nigerian bank code"
+    },
+    "exchange_rate": {
+      "type": "number",
+      "description": "NGN/Crypto rate at time of order"
+    },
+    "estimated_crypto": {
+      "type": "number",
+      "description": "Estimated crypto to receive (buy)"
+    },
+    "estimated_fiat": {
+      "type": "number",
+      "description": "Estimated NGN to receive (sell)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "PROCESSING",
+        "AWAITING_DEPOSIT",
+        "PROCESSING_PAYOUT",
+        "DONE",
+        "FAILED"
+      ],
+      "default": "PENDING"
+    },
+    "webhook_payload": {
+      "type": "string",
+      "description": "Raw webhook JSON"
+    },
+    "raw_response": {
+      "type": "string",
+      "description": "Raw Quidax API response"
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "order_type",
+    "crypto_currency"
+  ]
+}

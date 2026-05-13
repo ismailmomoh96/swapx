@@ -1,0 +1,175 @@
+import { useState, useEffect, useMemo } from 'react';
+import { RefreshCw, Search, TrendingUp, TrendingDown, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { base44 } from '@/api/base44Client';
+
+const STATUS_COLORS = {
+  PENDING:           'text-yellow-400 bg-yellow-400/10',
+  PROCESSING:        'text-blue-400 bg-blue-400/10',
+  AWAITING_DEPOSIT:  'text-yellow-400 bg-yellow-400/10',
+  PROCESSING_PAYOUT: 'text-blue-400 bg-blue-400/10',
+  DONE:              'text-green-400 bg-green-400/10',
+  FAILED:            'text-red-400 bg-red-400/10',
+};
+
+function formatNgn(n) {
+  if (!n) return '—';
+  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
+}
+
+export default function QuidaxAdminTab() {
+  const [orders, setOrders]       = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [orderType, setOrderType] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [search, setSearch]       = useState('');
+
+  const loadOrders = async () => {
+    setLoading(true);
+    try {
+      const res = await base44.functions.invoke('quidax', {
+        action: 'adminListOrders',
+        orderType: orderType || undefined,
+        filterStatus: filterStatus || undefined,
+        limit: 200,
+      });
+      setOrders(res.data?.orders || []);
+    } catch (_) {}
+    setLoading(false);
+  };
+
+  useEffect(() => { loadOrders(); }, [orderType, filterStatus]);
+
+  const filtered = useMemo(() => {
+    if (!search) return orders;
+    const q = search.toLowerCase();
+    return orders.filter(o =>
+      o.user_email?.toLowerCase().includes(q) ||
+      o.crypto_currency?.toLowerCase().includes(q) ||
+      o.quidax_order_id?.toLowerCase().includes(q) ||
+      o.account_number?.includes(q)
+    );
+  }, [orders, search]);
+
+  const stats = useMemo(() => ({
+    total:     orders.length,
+    buy:       orders.filter(o => o.order_type === 'buy').length,
+    sell:      orders.filter(o => o.order_type === 'sell').length,
+    done:      orders.filter(o => o.status === 'DONE').length,
+    failed:    orders.filter(o => o.status === 'FAILED').length,
+    volumeNgn: orders.filter(o => o.status === 'DONE').reduce((s, o) => s + (o.fiat_amount || 0), 0),
+  }), [orders]);
+
+  return (
+    <div className="space-y-6">
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          { label: 'Total',   value: stats.total,               color: 'text-primary' },
+          { label: 'Buy',     value: stats.buy,                 color: 'text-green-400' },
+          { label: 'Sell',    value: stats.sell,                color: 'text-accent' },
+          { label: 'Done',    value: stats.done,                color: 'text-green-400' },
+          { label: 'Failed',  value: stats.failed,              color: 'text-red-400' },
+          { label: 'NGN Vol', value: formatNgn(stats.volumeNgn), color: 'text-yellow-400' },
+        ].map(s => (
+          <div key={s.label} className="glass rounded-xl p-3 border border-border text-center">
+            <p className={`text-lg font-bold ${s.color}`}>{s.value}</p>
+            <p className="text-[10px] text-muted-foreground">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <div className="relative flex-1 min-w-40">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <input value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="Search email, coin, order ID..."
+            className="w-full bg-secondary border border-border rounded-xl pl-9 pr-4 py-2 text-sm outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground" />
+        </div>
+        <select value={orderType} onChange={e => setOrderType(e.target.value)}
+          className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm outline-none text-foreground">
+          <option value="">All Types</option>
+          <option value="buy">Buy</option>
+          <option value="sell">Sell</option>
+        </select>
+        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
+          className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm outline-none text-foreground">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="AWAITING_DEPOSIT">Awaiting Deposit</option>
+          <option value="PROCESSING">Processing</option>
+          <option value="PROCESSING_PAYOUT">Processing Payout</option>
+          <option value="DONE">Done</option>
+          <option value="FAILED">Failed</option>
+        </select>
+        <Button variant="outline" size="sm" onClick={loadOrders} disabled={loading} className="gap-1.5">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+
+      <p className="text-xs text-muted-foreground">Showing {filtered.length} of {orders.length} orders</p>
+
+      {/* Table */}
+      <div className="glass rounded-2xl border border-border overflow-hidden">
+        {loading ? (
+          <div className="p-8 flex items-center justify-center">
+            <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="p-8 text-center text-muted-foreground text-sm">No Quidax orders found</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-border">
+                  {['Type', 'User', 'Crypto', 'Amount', 'NGN', 'Bank', 'Status', 'Date'].map(h => (
+                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map(order => (
+                  <tr key={order.id} className="hover:bg-secondary/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-lg font-medium flex items-center gap-1 w-fit ${
+                        order.order_type === 'buy' ? 'text-green-400 bg-green-400/10' : 'text-accent bg-accent/10'
+                      }`}>
+                        {order.order_type === 'buy' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                        {order.order_type?.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground max-w-28 truncate">{order.user_email || 'guest'}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-foreground">{order.crypto_currency}</td>
+                    <td className="px-4 py-3 text-xs text-foreground">
+                      {order.order_type === 'sell'
+                        ? `${order.crypto_amount || '—'} ${order.crypto_currency}`
+                        : `${formatNgn(order.fiat_amount)}`}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-foreground">
+                      {order.order_type === 'buy'
+                        ? `${order.estimated_crypto || '—'} ${order.crypto_currency}`
+                        : formatNgn(order.estimated_fiat)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground max-w-24 truncate">
+                      {order.bank_name || '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-lg font-medium ${STATUS_COLORS[order.status] || 'text-muted-foreground bg-secondary'}`}>
+                        {order.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {order.created_date ? new Date(order.created_date).toLocaleDateString() : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

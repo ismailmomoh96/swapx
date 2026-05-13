@@ -1,0 +1,371 @@
+/**
+ * Quidax NGN Buy/Sell Backend
+ * Actions: getTicker, getMarkets, createBuyOrder, createSellOrder,
+ *          getOrderStatus, listMyOrders, adminListOrders, webhook
+ */
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createHmac } from 'node:crypto';
+
+const API_KEY    = (Deno.env.get('QUIDAX_API_KEY')    || '').trim();
+const API_SECRET = (Deno.env.get('QUIDAX_API_SECRET') || '').trim();
+const WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
+const BASE_URL   = 'https://www.quidax.com/api/v1';
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function authHeaders() {
+  return {
+    'Authorization': `Bearer ${API_KEY}`,
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
+}
+
+async function quidaxGet(path) {
+  const res = await fetch(`${BASE_URL}${path}`, { headers: authHeaders() });
+  const text = await res.text();
+  try { return { status: res.status, data: JSON.parse(text) }; }
+  catch { return { status: res.status, data: { raw: text } }; }
+}
+
+async function quidaxPost(path, body) {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  try { return { status: res.status, data: JSON.parse(text) }; }
+  catch { return { status: res.status, data: { raw: text } }; }
+}
+
+// Map Quidax order states → SwapX internal states
+const BUY_STATUS_MAP = {
+  pending:    'PENDING',
+  processing: 'PROCESSING',
+  done:       'DONE',
+  completed:  'DONE',
+  failed:     'FAILED',
+  cancelled:  'FAILED',
+  wait:       'PENDING',
+};
+
+const SELL_STATUS_MAP = {
+  pending:    'AWAITING_DEPOSIT',
+  wait:       'AWAITING_DEPOSIT',
+  processing: 'PROCESSING_PAYOUT',
+  done:       'DONE',
+  completed:  'DONE',
+  failed:     'FAILED',
+  cancelled:  'FAILED',
+};
+
+function mapBuyStatus(s)  { return BUY_STATUS_MAP[(s||'').toLowerCase()]  || 'PENDING'; }
+function mapSellStatus(s) { return SELL_STATUS_MAP[(s||'').toLowerCase()] || 'AWAITING_DEPOSIT'; }
+
+// ── Main Handler ──────────────────────────────────────────────────────────────
+
+Deno.serve(async (req) => {
+  try {
+    if (req.method !== 'POST') {
+      return Response.json({ error: 'Method not allowed' }, { status: 405 });
+    }
+
+    const rawBody = await req.text();
+    const body = JSON.parse(rawBody || '{}');
+    const base44 = createClientFromRequest(req);
+
+    // ── GET MARKETS / TICKERS ────────────────────────────────────────────────
+    if (body.action === 'getMarkets') {
+      const { data, status } = await quidaxGet('/markets/tickers');
+      if (status !== 200) return Response.json({ error: 'Failed to fetch markets', detail: data }, { status: 502 });
+      return Response.json({ markets: data?.data || data });
+    }
+
+    if (body.action === 'getTicker') {
+      const { pair } = body; // e.g. "btcngn"
+      if (!pair) return Response.json({ error: 'pair required' }, { status: 400 });
+      const { data, status } = await quidaxGet(`/markets/${pair}/tickers`);
+      if (status !== 200) return Response.json({ error: 'Failed to fetch ticker', detail: data }, { status: 502 });
+      return Response.json({ ticker: data?.data || data });
+    }
+
+    // ── CREATE BUY ORDER (NGN → Crypto) ──────────────────────────────────────
+    if (body.action === 'createBuyOrder') {
+      const user = await base44.auth.me().catch(() => null);
+      const {
+        cryptoCurrency,   // e.g. "BTC"
+        fiatAmount,       // NGN amount
+        walletAddress,
+        network,
+      } = body.params || {};
+
+      if (!cryptoCurrency) return Response.json({ error: 'cryptoCurrency required' }, { status: 400 });
+      if (!fiatAmount || parseFloat(fiatAmount) <= 0) return Response.json({ error: 'Invalid fiat amount' }, { status: 400 });
+      if (!walletAddress) return Response.json({ error: 'walletAddress required' }, { status: 400 });
+
+      const pair = `${cryptoCurrency.toLowerCase()}ngn`;
+
+      // Fetch current ticker for rate display
+      let rate = null;
+      try {
+        const tickerRes = await quidaxGet(`/markets/${pair}/tickers`);
+        rate = parseFloat(tickerRes.data?.data?.ticker?.sell || tickerRes.data?.ticker?.sell) || null;
+      } catch (_) {}
+
+      // Create order via Quidax
+      const orderPayload = {
+        market:       pair,
+        side:         'buy',
+        volume:       String(fiatAmount),
+        ord_type:     'market',
+        ...(walletAddress && { withdrawal_address: walletAddress }),
+        ...(network && { network }),
+      };
+
+      const { status, data: qData } = await quidaxPost('/orders', orderPayload);
+      const qOrderId = qData?.data?.id || qData?.id || `qdx_buy_${Date.now()}`;
+      const estimatedCrypto = rate ? (parseFloat(fiatAmount) / rate).toFixed(8) : null;
+
+      // Save to DB
+      let savedId = null;
+      try {
+        const saved = await base44.asServiceRole.entities.QuidaxOrder.create({
+          order_type:      'buy',
+          quidax_order_id: String(qOrderId),
+          user_email:      user?.email || 'guest',
+          fiat_amount:     parseFloat(fiatAmount),
+          fiat_currency:   'NGN',
+          crypto_currency: cryptoCurrency.toUpperCase(),
+          crypto_network:  network || '',
+          wallet_address:  walletAddress,
+          exchange_rate:   rate,
+          estimated_crypto: estimatedCrypto ? parseFloat(estimatedCrypto) : null,
+          status:          status === 200 || status === 201 ? mapBuyStatus(qData?.data?.state || 'pending') : 'PENDING',
+          raw_response:    JSON.stringify(qData),
+          last_updated:    new Date().toISOString(),
+        });
+        savedId = saved.id;
+      } catch (dbErr) {
+        console.warn('[Quidax] DB save failed:', dbErr.message);
+      }
+
+      if (status !== 200 && status !== 201) {
+        console.warn('[Quidax] Buy order API error:', status, JSON.stringify(qData));
+      }
+
+      return Response.json({
+        orderId:         savedId,
+        quidaxOrderId:   String(qOrderId),
+        status:          'PENDING',
+        exchangeRate:    rate,
+        estimatedCrypto,
+        fiatAmount:      parseFloat(fiatAmount),
+        cryptoCurrency:  cryptoCurrency.toUpperCase(),
+        apiResponse:     qData,
+      });
+    }
+
+    // ── CREATE SELL ORDER (Crypto → NGN) ────────────────────────────────────
+    if (body.action === 'createSellOrder') {
+      const user = await base44.auth.me().catch(() => null);
+      const {
+        cryptoCurrency,
+        cryptoAmount,
+        network,
+        bankName,
+        accountNumber,
+        accountName,
+        bankCode,
+      } = body.params || {};
+
+      if (!cryptoCurrency) return Response.json({ error: 'cryptoCurrency required' }, { status: 400 });
+      if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return Response.json({ error: 'Invalid crypto amount' }, { status: 400 });
+      if (!accountNumber) return Response.json({ error: 'Bank account number required' }, { status: 400 });
+
+      const pair = `${cryptoCurrency.toLowerCase()}ngn`;
+
+      // Fetch current rate
+      let rate = null;
+      let estimatedNgn = null;
+      try {
+        const tickerRes = await quidaxGet(`/markets/${pair}/tickers`);
+        rate = parseFloat(tickerRes.data?.data?.ticker?.buy || tickerRes.data?.ticker?.buy) || null;
+        if (rate) estimatedNgn = (parseFloat(cryptoAmount) * rate).toFixed(2);
+      } catch (_) {}
+
+      // Get deposit wallet address from Quidax
+      let depositAddress = null;
+      let depositMemo = null;
+      try {
+        const walletRes = await quidaxGet(`/users/me/wallets/${cryptoCurrency.toLowerCase()}`);
+        depositAddress = walletRes.data?.data?.deposit_address || walletRes.data?.deposit_address || null;
+        depositMemo    = walletRes.data?.data?.deposit_memo    || walletRes.data?.deposit_memo    || null;
+      } catch (_) {}
+
+      // Create sell order
+      const orderPayload = {
+        market:   pair,
+        side:     'sell',
+        volume:   String(cryptoAmount),
+        ord_type: 'market',
+        ...(bankName && { bank_name: bankName }),
+        ...(accountNumber && { account_number: accountNumber }),
+        ...(accountName && { account_name: accountName }),
+        ...(bankCode && { bank_code: bankCode }),
+      };
+
+      const { status, data: qData } = await quidaxPost('/orders', orderPayload);
+      const qOrderId = qData?.data?.id || qData?.id || `qdx_sell_${Date.now()}`;
+
+      // Save to DB
+      let savedId = null;
+      try {
+        const saved = await base44.asServiceRole.entities.QuidaxOrder.create({
+          order_type:       'sell',
+          quidax_order_id:  String(qOrderId),
+          user_email:       user?.email || 'guest',
+          fiat_amount:      estimatedNgn ? parseFloat(estimatedNgn) : 0,
+          fiat_currency:    'NGN',
+          crypto_currency:  cryptoCurrency.toUpperCase(),
+          crypto_network:   network || '',
+          crypto_amount:    parseFloat(cryptoAmount),
+          deposit_address:  depositAddress || '',
+          deposit_memo:     depositMemo || '',
+          bank_name:        bankName || '',
+          account_number:   accountNumber || '',
+          account_name:     accountName || '',
+          bank_code:        bankCode || '',
+          exchange_rate:    rate,
+          estimated_fiat:   estimatedNgn ? parseFloat(estimatedNgn) : null,
+          status:           status === 200 || status === 201 ? mapSellStatus(qData?.data?.state || 'pending') : 'AWAITING_DEPOSIT',
+          raw_response:     JSON.stringify(qData),
+          last_updated:     new Date().toISOString(),
+        });
+        savedId = saved.id;
+      } catch (dbErr) {
+        console.warn('[Quidax] DB sell save failed:', dbErr.message);
+      }
+
+      return Response.json({
+        orderId:        savedId,
+        quidaxOrderId:  String(qOrderId),
+        status:         'AWAITING_DEPOSIT',
+        depositAddress,
+        depositMemo,
+        exchangeRate:   rate,
+        estimatedNgn,
+        cryptoAmount:   parseFloat(cryptoAmount),
+        cryptoCurrency: cryptoCurrency.toUpperCase(),
+      });
+    }
+
+    // ── GET ORDER STATUS ─────────────────────────────────────────────────────
+    if (body.action === 'getOrderStatus') {
+      const { orderId } = body;
+      if (!orderId) return Response.json({ error: 'orderId required' }, { status: 400 });
+
+      const orders = await base44.asServiceRole.entities.QuidaxOrder.filter({ id: orderId });
+      if (!orders.length) return Response.json({ error: 'Order not found' }, { status: 404 });
+
+      const order = orders[0];
+
+      // Sync live status from Quidax if we have a real order ID
+      if (order.quidax_order_id && !order.quidax_order_id.startsWith('qdx_')) {
+        try {
+          const { status: apiStatus, data } = await quidaxGet(`/orders/${order.quidax_order_id}`);
+          if (apiStatus === 200) {
+            const rawState = data?.data?.state || data?.state;
+            const mapped = order.order_type === 'sell' ? mapSellStatus(rawState) : mapBuyStatus(rawState);
+            if (mapped !== order.status) {
+              await base44.asServiceRole.entities.QuidaxOrder.update(order.id, {
+                status:       mapped,
+                raw_response: JSON.stringify(data),
+                last_updated: new Date().toISOString(),
+              });
+              order.status = mapped;
+            }
+          }
+        } catch (e) {
+          console.warn('[Quidax] Live status fetch failed:', e.message);
+        }
+      }
+
+      return Response.json({ order });
+    }
+
+    // ── LIST MY ORDERS ───────────────────────────────────────────────────────
+    if (body.action === 'listMyOrders') {
+      const user = await base44.auth.me().catch(() => null);
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+      const filter = { user_email: user.email };
+      if (body.orderType) filter.order_type = body.orderType;
+
+      const orders = await base44.asServiceRole.entities.QuidaxOrder.filter(filter, '-created_date', 30);
+      return Response.json({ orders });
+    }
+
+    // ── ADMIN: LIST ALL ORDERS ───────────────────────────────────────────────
+    if (body.action === 'adminListOrders') {
+      const user = await base44.auth.me().catch(() => null);
+      if (user?.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+      const { filterStatus, filterEmail, orderType, limit = 100 } = body;
+      const filter = {};
+      if (filterStatus) filter.status = filterStatus;
+      if (filterEmail)  filter.user_email = filterEmail;
+      if (orderType)    filter.order_type = orderType;
+
+      const orders = await base44.asServiceRole.entities.QuidaxOrder.filter(filter, '-created_date', limit);
+      return Response.json({ orders });
+    }
+
+    // ── WEBHOOK ──────────────────────────────────────────────────────────────
+    if (body.action === 'webhook') {
+      // Verify webhook signature if secret is set
+      const sig = req.headers?.get?.('x-quidax-signature') || body._sig || '';
+      if (WEBHOOK_SECRET && sig) {
+        const expected = createHmac('sha256', WEBHOOK_SECRET).update(rawBody).digest('hex');
+        if (sig !== expected) {
+          console.warn('[Quidax] Webhook signature mismatch');
+          return Response.json({ error: 'Invalid signature' }, { status: 401 });
+        }
+      }
+
+      const payload = body.payload || body;
+      const { id: qOrderId, state, type } = payload;
+
+      console.log('[Quidax] Webhook:', JSON.stringify(payload).substring(0, 300));
+
+      if (!qOrderId) return Response.json({ received: true, note: 'no order id' });
+
+      const isSell = type === 'sell' || payload.side === 'sell';
+      const mappedStatus = isSell ? mapSellStatus(state) : mapBuyStatus(state);
+
+      try {
+        const existing = await base44.asServiceRole.entities.QuidaxOrder.filter({
+          quidax_order_id: String(qOrderId),
+        });
+        if (existing.length > 0) {
+          await base44.asServiceRole.entities.QuidaxOrder.update(existing[0].id, {
+            status:          mappedStatus,
+            webhook_payload: JSON.stringify(payload),
+            last_updated:    new Date().toISOString(),
+          });
+          console.log('[Quidax] Webhook updated order', existing[0].id, '→', mappedStatus);
+        }
+      } catch (e) {
+        console.error('[Quidax] Webhook DB error:', e.message);
+      }
+
+      return Response.json({ received: true });
+    }
+
+    return Response.json({ error: 'Unknown action' }, { status: 400 });
+
+  } catch (err) {
+    console.error('[Quidax] Unhandled error:', err.message);
+    return Response.json({ error: err.message }, { status: 500 });
+  }
+});
