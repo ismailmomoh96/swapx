@@ -1,31 +1,34 @@
 import { useState, useEffect, useMemo } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, Activity } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
 
 const STATUS_COLORS = {
-  waiting:    'text-yellow-400 bg-yellow-400/10',
-  confirming: 'text-blue-400 bg-blue-400/10',
-  exchanging: 'text-purple-400 bg-purple-400/10',
-  sending:    'text-cyan-400 bg-cyan-400/10',
-  finished:   'text-green-400 bg-green-400/10',
-  failed:     'text-red-400 bg-red-400/10',
-  refunded:   'text-orange-400 bg-orange-400/10',
-  expired:    'text-muted-foreground bg-secondary',
-  DONE:       'text-green-400 bg-green-400/10',
-  FAILED:     'text-red-400 bg-red-400/10',
-  PENDING:    'text-yellow-400 bg-yellow-400/10',
+  AWAITING_DEPOSIT: 'text-yellow-400 bg-yellow-400/10',
+  RECEIVED:         'text-blue-400 bg-blue-400/10',
+  EXCHANGING:       'text-purple-400 bg-purple-400/10',
+  SENDING:          'text-cyan-400 bg-cyan-400/10',
+  DONE:             'text-green-400 bg-green-400/10',
+  FAILED:           'text-red-400 bg-red-400/10',
+  REFUNDED:         'text-orange-400 bg-orange-400/10',
+  EXPIRED:          'text-muted-foreground bg-secondary',
+  PENDING:          'text-yellow-400 bg-yellow-400/10',
 };
+
+const ALL_STATUSES = ['AWAITING_DEPOSIT', 'RECEIVED', 'EXCHANGING', 'SENDING', 'DONE', 'FAILED', 'REFUNDED', 'EXPIRED'];
 
 export default function ChangeNowAdminTab() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
 
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('changenow', { action: 'adminListOrders', limit: 200 });
+      const res = await base44.functions.invoke('changenow', { action: 'adminListOrders', params: { limit: 200 } });
       setOrders(res.data?.orders || []);
     } catch (e) {
       console.error('ChangeNOW admin load error:', e);
@@ -34,11 +37,34 @@ export default function ChangeNowAdminTab() {
     }
   };
 
-  useEffect(() => { loadOrders(); }, []);
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncMsg('');
+    try {
+      const res = await base44.functions.invoke('changenow', { action: 'syncStatuses', params: {} });
+      const d = res.data;
+      setSyncMsg(`Synced: ${d.updated} updated, ${d.failed} failed (${d.checked} checked)`);
+      await loadOrders();
+    } catch (e) {
+      setSyncMsg('Sync failed: ' + e.message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOrders();
+    // Auto-refresh every 30 seconds
+    const interval = setInterval(loadOrders, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const filtered = useMemo(() => {
     return orders.filter(o => {
-      if (search && !o.provider_order_id?.toLowerCase().includes(search.toLowerCase()) && !o.user_email?.toLowerCase().includes(search.toLowerCase())) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        if (!o.provider_order_id?.toLowerCase().includes(q) && !o.user_email?.toLowerCase().includes(q)) return false;
+      }
       if (filterStatus && o.status !== filterStatus) return false;
       return true;
     });
@@ -46,20 +72,20 @@ export default function ChangeNowAdminTab() {
 
   const stats = useMemo(() => ({
     total: orders.length,
-    done: orders.filter(o => ['DONE', 'finished'].includes(o.status)).length,
-    active: orders.filter(o => !['DONE', 'FAILED', 'EXPIRED', 'finished', 'failed', 'expired', 'refunded'].includes(o.status)).length,
+    done: orders.filter(o => o.status === 'DONE').length,
+    active: orders.filter(o => ['AWAITING_DEPOSIT', 'RECEIVED', 'EXCHANGING', 'SENDING'].includes(o.status)).length,
+    volume: orders.filter(o => o.status === 'DONE').reduce((s, o) => s + (o.volume_usd || 0), 0),
   }), [orders]);
-
-  const statuses = [...new Set(orders.map(o => o.status))].filter(Boolean).sort();
 
   return (
     <div className="space-y-5">
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Total Orders', value: stats.total, color: 'text-primary' },
           { label: 'Completed', value: stats.done, color: 'text-green-400' },
           { label: 'Active', value: stats.active, color: 'text-blue-400' },
+          { label: 'Volume (USD)', value: stats.volume > 0 ? `$${stats.volume.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—', color: 'text-accent' },
         ].map(s => (
           <div key={s.label} className="glass rounded-2xl p-4 border border-border">
             <p className={`text-2xl font-space font-bold ${s.color}`}>{s.value}</p>
@@ -67,6 +93,13 @@ export default function ChangeNowAdminTab() {
           </div>
         ))}
       </div>
+
+      {/* Sync message */}
+      {syncMsg && (
+        <div className="px-4 py-2 rounded-xl bg-green-400/10 border border-green-400/20 text-sm text-green-400">
+          {syncMsg}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="glass rounded-2xl border border-border p-4">
@@ -83,15 +116,19 @@ export default function ChangeNowAdminTab() {
           <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
             className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm outline-none text-foreground">
             <option value="">All Statuses</option>
-            {statuses.map(s => <option key={s} value={s}>{s}</option>)}
+            {ALL_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
+          <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing} className="gap-1.5">
+            {syncing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+            {syncing ? 'Syncing...' : 'Sync Statuses'}
+          </Button>
           <button onClick={loadOrders} disabled={loading}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-secondary border border-border text-sm text-muted-foreground hover:text-foreground transition-colors">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
         </div>
-        <p className="text-xs text-muted-foreground mt-2">Showing {filtered.length} of {orders.length} orders</p>
+        <p className="text-xs text-muted-foreground mt-2">Showing {filtered.length} of {orders.length} orders · Auto-refreshes every 30s</p>
       </div>
 
       {/* Table */}
@@ -101,13 +138,15 @@ export default function ChangeNowAdminTab() {
             <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-muted-foreground">No ChangeNOW orders found</div>
+          <div className="p-8 text-center text-muted-foreground">
+            {orders.length === 0 ? 'No ChangeNOW orders yet — orders appear here after the first swap.' : 'No orders match your filters'}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
-                  {['Order ID', 'From', 'To', 'Amount', 'User', 'Status', 'Date'].map(h => (
+                  {['Order ID', 'From', 'To', 'Send Amount', 'Receive', 'User', 'Status', 'Date'].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
@@ -115,10 +154,11 @@ export default function ChangeNowAdminTab() {
               <tbody className="divide-y divide-border">
                 {filtered.map(order => (
                   <tr key={order.id} className="hover:bg-secondary/30 transition-colors">
-                    <td className="px-4 py-3 text-xs font-mono text-primary">{(order.provider_order_id || order.id)?.slice(0, 12)}...</td>
+                    <td className="px-4 py-3 text-xs font-mono text-primary">{order.provider_order_id?.slice(0, 12)}...</td>
                     <td className="px-4 py-3 text-sm font-medium text-foreground">{order.from_currency || '—'}</td>
                     <td className="px-4 py-3 text-sm font-medium text-foreground">{order.to_currency || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-foreground">{order.from_amount || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-foreground">{order.from_amount ?? '—'}</td>
+                    <td className="px-4 py-3 text-sm text-primary">{order.to_amount ? `≈${order.to_amount}` : '—'}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground max-w-32 truncate">{order.user_email || 'Anon'}</td>
                     <td className="px-4 py-3">
                       <span className={`text-xs px-2 py-1 rounded-lg font-medium ${STATUS_COLORS[order.status] || 'text-muted-foreground bg-secondary'}`}>

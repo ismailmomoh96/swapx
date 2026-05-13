@@ -1,4 +1,4 @@
-// ChangeNOW API proxy — used exclusively by the /us page swap flow
+// ChangeNOW API proxy + order persistence engine
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const API_KEY = Deno.env.get("CHANGENOW_API_KEY");
@@ -9,14 +9,33 @@ const headers = () => ({
   'x-changenow-api-key': API_KEY,
 });
 
-async function getCurrencies() {
-  console.log('[ChangeNOW] Fetching available currencies');
-  const res = await fetch(`${BASE}/exchange/currencies?active=true&flow=standard`, { headers: headers() });
-  const data = await res.json();
-  return data;
+// ChangeNOW status → internal SwapX status
+const CN_STATUS_MAP = {
+  waiting:    'AWAITING_DEPOSIT',
+  confirming: 'RECEIVED',
+  exchanging: 'EXCHANGING',
+  sending:    'SENDING',
+  finished:   'DONE',
+  failed:     'FAILED',
+  refunded:   'REFUNDED',
+  expired:    'EXPIRED',
+  verifying:  'RECEIVED',
+};
+
+// Active statuses that still need polling
+const ACTIVE_CN_STATUSES = ['AWAITING_DEPOSIT', 'RECEIVED', 'EXCHANGING', 'SENDING'];
+
+function normalizeStatus(cnStatus) {
+  return CN_STATUS_MAP[cnStatus?.toLowerCase()] || 'PENDING';
 }
 
-// Build query params supporting both v2 (ticker+network) and legacy (ticker only)
+// ── ChangeNOW API calls ──────────────────────────────────────────────────────
+
+async function getCurrencies() {
+  const res = await fetch(`${BASE}/exchange/currencies?active=true&flow=standard`, { headers: headers() });
+  return res.json();
+}
+
 function ccyParams(prefix, ticker, network) {
   let p = `${prefix}Currency=${encodeURIComponent(ticker)}`;
   if (network && network !== ticker) p += `&${prefix}Network=${encodeURIComponent(network)}`;
@@ -24,23 +43,18 @@ function ccyParams(prefix, ticker, network) {
 }
 
 async function getMinAmount(fromTicker, toTicker, fromNetwork, toNetwork) {
-  console.log(`[ChangeNOW] Fetching min amount for ${fromTicker}(${fromNetwork}) → ${toTicker}(${toNetwork})`);
   const q = `${ccyParams('from', fromTicker, fromNetwork)}&${ccyParams('to', toTicker, toNetwork)}&flow=standard`;
   const res = await fetch(`${BASE}/exchange/min-amount?${q}`, { headers: headers() });
-  const data = await res.json();
-  return data;
+  return res.json();
 }
 
 async function getEstimate(fromTicker, toTicker, fromAmount, fromNetwork, toNetwork) {
-  console.log(`[ChangeNOW] Fetching swap rate: ${fromAmount} ${fromTicker}(${fromNetwork}) → ${toTicker}(${toNetwork})`);
   const q = `${ccyParams('from', fromTicker, fromNetwork)}&${ccyParams('to', toTicker, toNetwork)}&fromAmount=${fromAmount}&flow=standard&type=direct`;
   const res = await fetch(`${BASE}/exchange/estimated-amount?${q}`, { headers: headers() });
-  const data = await res.json();
-  return data;
+  return res.json();
 }
 
-async function createTransaction(fromTicker, toTicker, fromAmount, address, refundAddress, fromNetwork, toNetwork) {
-  console.log(`[ChangeNOW] Creating transaction: ${fromAmount} ${fromTicker}(${fromNetwork}) → ${toTicker}(${toNetwork})`);
+async function createCNTransaction(fromTicker, toTicker, fromAmount, address, refundAddress, fromNetwork, toNetwork) {
   const body = {
     fromCurrency: fromTicker,
     toCurrency: toTicker,
@@ -49,8 +63,6 @@ async function createTransaction(fromTicker, toTicker, fromAmount, address, refu
     flow: 'standard',
     type: 'direct',
   };
-  // Only include refundAddress if explicitly provided — it must match the FROM network.
-  // Never default it to the recipient (TO) address as that causes cross-network validation errors.
   if (refundAddress) body.refundAddress = refundAddress;
   if (fromNetwork && fromNetwork !== fromTicker) body.fromNetwork = fromNetwork;
   if (toNetwork && toNetwork !== toTicker) body.toNetwork = toNetwork;
@@ -59,16 +71,104 @@ async function createTransaction(fromTicker, toTicker, fromAmount, address, refu
     headers: headers(),
     body: JSON.stringify(body),
   });
-  const data = await res.json();
-  return data;
+  return res.json();
 }
 
-async function getTransaction(id) {
-  console.log(`[ChangeNOW] Fetching transaction status: ${id}`);
+async function getCNTransaction(id) {
   const res = await fetch(`${BASE}/exchange/by-id?id=${id}`, { headers: headers() });
-  const data = await res.json();
-  return data;
+  return res.json();
 }
+
+// ── Order persistence helpers ────────────────────────────────────────────────
+
+async function persistOrder(base44, cnData, params) {
+  const status = normalizeStatus(cnData.status);
+  const record = {
+    provider: 'changenow',
+    order_type: 'swap',
+    provider_order_id: cnData.id,
+    from_currency: (cnData.fromCurrency || params.fromCurrency || '').toUpperCase(),
+    to_currency: (cnData.toCurrency || params.toCurrency || '').toUpperCase(),
+    from_amount: cnData.fromAmount || params.fromAmount || 0,
+    to_amount: cnData.toAmount || cnData.expectedAmountTo || 0,
+    deposit_address: cnData.payinAddress || '',
+    recipient_address: cnData.payoutAddress || params.address || '',
+    user_email: params.email || null,
+    status,
+    status_history: JSON.stringify([{ status, timestamp: new Date().toISOString() }]),
+    raw_provider_response: JSON.stringify(cnData),
+    last_synced: new Date().toISOString(),
+    sandbox: Deno.env.get('SWAPX_SANDBOX') === 'true',
+  };
+
+  const created = await base44.asServiceRole.entities.InternalOrder.create(record);
+  console.log(`[ChangeNOW] Persisted order: ${cnData.id} → internal id: ${created.id}`);
+  return created;
+}
+
+async function logError(base44, action, message, context) {
+  try {
+    await base44.asServiceRole.entities.ErrorLog.create({
+      level: 'error',
+      source: 'changenow',
+      action,
+      message,
+      context: JSON.stringify(context),
+    });
+  } catch (e) {
+    console.error('[ChangeNOW] Failed to log error:', e.message);
+  }
+}
+
+// ── Sync engine ──────────────────────────────────────────────────────────────
+
+async function syncChangeNowStatuses(base44) {
+  // Fetch all active ChangeNOW internal orders
+  const allOrders = await base44.asServiceRole.entities.InternalOrder.filter(
+    { provider: 'changenow' }, '-created_date', 500
+  );
+
+  const active = (allOrders || []).filter(o => ACTIVE_CN_STATUSES.includes(o.status));
+  console.log(`[ChangeNOW Sync] ${active.length} active orders to check`);
+
+  let updated = 0, failed = 0;
+  const now = new Date();
+
+  for (const order of active) {
+    if (!order.provider_order_id) continue;
+    try {
+      const cn = await getCNTransaction(order.provider_order_id);
+      if (cn?.error) throw new Error(cn.message || cn.error);
+
+      const newStatus = normalizeStatus(cn.status);
+      const updatePayload = { last_synced: now.toISOString() };
+
+      if (newStatus !== order.status) {
+        const history = order.status_history ? JSON.parse(order.status_history) : [];
+        history.push({ status: newStatus, timestamp: now.toISOString() });
+        updatePayload.status = newStatus;
+        updatePayload.status_history = JSON.stringify(history);
+        console.log(`[ChangeNOW Sync] ${order.provider_order_id}: ${order.status} → ${newStatus}`);
+        updated++;
+      }
+
+      // Update to_amount when finalized
+      if (cn.amountTo && cn.amountTo !== order.to_amount) {
+        updatePayload.to_amount = cn.amountTo;
+      }
+
+      await base44.asServiceRole.entities.InternalOrder.update(order.id, updatePayload);
+    } catch (err) {
+      failed++;
+      console.error(`[ChangeNOW Sync] Failed for ${order.provider_order_id}: ${err.message}`);
+      await logError(base44, 'syncStatuses', err.message, { orderId: order.provider_order_id });
+    }
+  }
+
+  return { checked: active.length, updated, failed };
+}
+
+// ── Request handler ──────────────────────────────────────────────────────────
 
 Deno.serve(async (req) => {
   try {
@@ -82,22 +182,70 @@ Deno.serve(async (req) => {
       case 'getCurrencies':
         result = await getCurrencies();
         break;
+
       case 'getMinAmount':
         result = await getMinAmount(params.fromCurrency, params.toCurrency, params.fromNetwork, params.toNetwork);
         break;
+
       case 'getEstimate':
         result = await getEstimate(params.fromCurrency, params.toCurrency, params.fromAmount, params.fromNetwork, params.toNetwork);
         break;
-      case 'createTransaction':
-        result = await createTransaction(
+
+      case 'createTransaction': {
+        const cnData = await createCNTransaction(
           params.fromCurrency, params.toCurrency,
           params.fromAmount, params.address, params.refundAddress,
           params.fromNetwork, params.toNetwork
         );
+
+        if (cnData?.error) {
+          await logError(base44, 'createTransaction', cnData.message || cnData.error, params);
+          result = cnData;
+          break;
+        }
+
+        // Persist to InternalOrder (non-blocking — don't fail the swap if DB write fails)
+        try {
+          await persistOrder(base44, cnData, params);
+        } catch (e) {
+          console.error('[ChangeNOW] Order persistence failed:', e.message);
+          await logError(base44, 'persistOrder', e.message, { cnId: cnData.id });
+        }
+
+        result = cnData;
         break;
+      }
+
       case 'getTransaction':
-        result = await getTransaction(params.id);
+        result = await getCNTransaction(params.id);
         break;
+
+      case 'adminListOrders': {
+        // Admin: read persisted ChangeNOW orders from InternalOrder
+        const user = await base44.auth.me();
+        if (user?.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+        const orders = await base44.asServiceRole.entities.InternalOrder.filter(
+          { provider: 'changenow' }, '-created_date', params.limit || 200
+        );
+        result = { orders: orders || [] };
+        break;
+      }
+
+      case 'syncStatuses': {
+        const user = await base44.auth.me();
+        if (user?.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+        result = await syncChangeNowStatuses(base44);
+        break;
+      }
+
+      // Called by scheduled automation (no user auth — uses service role)
+      case 'scheduledSync': {
+        result = await syncChangeNowStatuses(base44);
+        break;
+      }
+
       default:
         return Response.json({ error: `Unknown action: ${action}` }, { status: 400 });
     }
