@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck } from 'lucide-react';
+import QRCode from 'react-qr-code';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
@@ -108,12 +109,15 @@ function CoinPicker({ value, onChange, label, coins }) {
   );
 }
 
-function CopyButton({ value }) {
+function CopyButton({ value, label = '' }) {
   const [copied, setCopied] = useState(false);
   return (
     <button onClick={() => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-      className="p-1.5 rounded-lg hover:bg-primary/10 transition-colors">
-      {copied ? <CheckCheck className="w-4 h-4 text-primary" /> : <Copy className="w-4 h-4 text-muted-foreground" />}
+      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors text-xs font-medium">
+      {copied
+        ? <><CheckCheck className="w-3.5 h-3.5 text-primary" /><span className="text-primary">Copied!</span></>
+        : <><Copy className="w-3.5 h-3.5 text-muted-foreground" />{label && <span className="text-muted-foreground">{label}</span>}</>
+      }
     </button>
   );
 }
@@ -281,6 +285,8 @@ export default function USSwapTab({ coins = [] }) {
           <h3 className="font-space font-bold text-lg text-foreground">Send Your Funds</h3>
           <p className="text-xs text-muted-foreground">Order ID: <span className="font-mono text-foreground">{order.id}</span></p>
         </div>
+
+        {/* Amount to send */}
         <div className="bg-secondary/50 rounded-xl p-3 border border-border">
           <p className="text-xs text-muted-foreground font-medium mb-1">Send exactly</p>
           <div className="flex items-center gap-2 mt-1">
@@ -288,13 +294,33 @@ export default function USSwapTab({ coins = [] }) {
             <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCoin.ticker.toUpperCase()}</span></p>
           </div>
         </div>
-        <div className="bg-secondary/50 rounded-xl p-3 border border-border">
-          <p className="text-xs text-muted-foreground font-medium mb-1">To this {fromCcy.toUpperCase()} address</p>
-          <div className="flex items-center gap-2">
-            <p className="font-mono text-xs text-foreground break-all flex-1">{order.payinAddress}</p>
-            <CopyButton value={order.payinAddress} />
+
+        {/* QR Code + Deposit Address */}
+        <div className="bg-secondary/50 rounded-xl p-4 border border-border space-y-3">
+          <p className="text-xs text-muted-foreground font-medium">To this {fromCoin.ticker.toUpperCase()} deposit address</p>
+
+          {/* QR Code */}
+          <div className="flex flex-col items-center gap-2">
+            <div className="bg-white p-3 rounded-2xl inline-block">
+              <QRCode
+                value={order.payinAddress}
+                size={160}
+                bgColor="#ffffff"
+                fgColor="#0a0f1e"
+                level="M"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
+          </div>
+
+          {/* Address + copy */}
+          <div className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2.5">
+            <p className="font-mono text-xs text-foreground break-all flex-1 leading-relaxed">{order.payinAddress}</p>
+            <CopyButton value={order.payinAddress} label="Copy" />
           </div>
         </div>
+
+        {/* You receive */}
         <div className="bg-secondary/40 rounded-xl p-3 border border-border flex items-center justify-between">
           <span className="text-xs text-muted-foreground">You will receive ≈</span>
           <div className="flex items-center gap-1.5">
@@ -302,6 +328,7 @@ export default function USSwapTab({ coins = [] }) {
             <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCoin.ticker.toUpperCase()}</span>
           </div>
         </div>
+
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
         <PoweredBy name="ChangeNOW" />
         <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); lastKey.current = ''; }} className="w-full">
