@@ -7,17 +7,16 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createHmac } from 'node:crypto';
 
 const WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
-const BASE_URL       = 'https://app.quidax.io/api/v1';
+const BASE_URL       = 'https://openapi.quidax.io/exchange-open-api/api/v1';
 
 // Always read keys fresh from env (never cached at module level)
-function getSecretKey()  { return (Deno.env.get('QUIDAX_SECRET_KEY') || '').trim(); }
 function getApiKey()     { return (Deno.env.get('QUIDAX_API_KEY')    || '').trim(); }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function authHeaders() {
   return {
-    'Authorization': `Bearer ${getSecretKey()}`,
+    'Authorization': `Bearer ${getApiKey()}`,
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
@@ -32,12 +31,15 @@ async function quidaxGet(path, { auth = true } = {}) {
 }
 
 async function quidaxPost(path, body) {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const url = `${BASE_URL}${path}`;
+  console.log(`[Quidax] POST ${url}`, JSON.stringify(body).substring(0, 300));
+  const res = await fetch(url, {
     method: 'POST',
     headers: authHeaders(),
     body: JSON.stringify(body),
   });
   const text = await res.text();
+  console.log(`[Quidax] POST response HTTP ${res.status}:`, text.substring(0, 300));
   try { return { status: res.status, data: JSON.parse(text) }; }
   catch { return { status: res.status, data: { raw: text } }; }
 }
@@ -94,13 +96,15 @@ Deno.serve(async (req) => {
       console.log(`[Quidax] getTicker ${pair} → HTTP ${status}`, JSON.stringify(data).substring(0, 200));
 
       if (status === 200 && !data?.raw) {
-        const ticker = data?.data?.ticker || data?.ticker || data?.data || data;
+        // Quidax returns nested structure: data.btcngn.ticker or data[pair].ticker
+        let ticker = data?.data?.[pair]?.ticker || data?.[pair]?.ticker || data?.data?.ticker || data?.ticker || data?.data || data;
+        
         // Validate ticker has actual prices (not all-zero / stale)
         const sellVal = parseFloat(ticker?.sell || ticker?.last || 0);
         if (sellVal > 0) {
           return Response.json({ ticker });
         }
-        console.log(`[Quidax] ${pair} ticker has zero/invalid prices, trying fallback`);
+        console.log(`[Quidax] ${pair} ticker has zero/invalid prices:`, JSON.stringify(ticker).substring(0, 300));
       }
 
       // GHS fallback: bridge via NGN pair + USDTGHS + USDTNGN rates
@@ -167,7 +171,7 @@ Deno.serve(async (req) => {
         console.log(`[Quidax] Buy ticker ${pair} → rate=${rate}`);
       } catch (_) {}
 
-      // Create order via Quidax
+      // Create order via Quidax (try /otc/orders endpoint)
       const orderPayload = {
         market:       pair,
         side:         'buy',
@@ -177,7 +181,7 @@ Deno.serve(async (req) => {
         ...(network && { network }),
       };
 
-      const { status, data: qData } = await quidaxPost('/orders', orderPayload);
+      const { status, data: qData } = await quidaxPost('/otc/orders', orderPayload);
       const qOrderId = qData?.data?.id || qData?.id || `qdx_buy_${Date.now()}`;
       const estimatedCrypto = rate ? (parseFloat(fiatAmount) / rate).toFixed(8) : null;
 
@@ -301,7 +305,7 @@ Deno.serve(async (req) => {
         ...(bankCode && { bank_code: bankCode }),
       };
 
-      const { status, data: qData } = await quidaxPost('/orders', orderPayload);
+      const { status, data: qData } = await quidaxPost('/otc/orders', orderPayload);
       const qOrderId = qData?.data?.id || qData?.id || `qdx_sell_${Date.now()}`;
 
       // Save to DB
@@ -568,33 +572,18 @@ Deno.serve(async (req) => {
 
     // ── DEBUG AUTH ───────────────────────────────────────────────────────────
     if (body.action === 'debugAuth') {
-      const sk = getSecretKey();
       const ak = getApiKey();
 
-      // Test 1: Bearer SECRET_KEY
-      const r1 = await fetch(`${BASE_URL}/users/me`, {
-        headers: { 'Authorization': `Bearer ${sk}`, 'Accept': 'application/json' }
-      });
-      const t1 = await r1.text();
-
-      // Test 2: Bearer API_KEY
-      const r2 = await fetch(`${BASE_URL}/users/me`, {
+      // Test: Bearer API_KEY (correct method)
+      const res = await fetch(`${BASE_URL}/users/me`, {
         headers: { 'Authorization': `Bearer ${ak}`, 'Accept': 'application/json' }
       });
-      const t2 = await r2.text();
-
-      // Test 3: Token API_KEY (alternative scheme)
-      const r3 = await fetch(`${BASE_URL}/users/me`, {
-        headers: { 'Authorization': `Token token=${ak}`, 'Accept': 'application/json' }
-      });
-      const t3 = await r3.text();
+      const body_text = await res.text();
 
       return Response.json({
-        sk_preview: sk ? sk.substring(0, 6) + '...' + sk.slice(-4) : '(empty)',
         ak_preview: ak ? ak.substring(0, 6) + '...' + ak.slice(-4) : '(empty)',
-        test_bearer_secret: { status: r1.status, body: t1.substring(0, 300) },
-        test_bearer_apikey: { status: r2.status, body: t2.substring(0, 300) },
-        test_token_apikey:  { status: r3.status, body: t3.substring(0, 300) },
+        base_url: BASE_URL,
+        test_auth: { status: res.status, body: body_text.substring(0, 500) },
       });
     }
 
