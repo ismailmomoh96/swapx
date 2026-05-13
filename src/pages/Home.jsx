@@ -58,10 +58,10 @@ export default function Home() {
             >
               <div className="mb-5">
                 <h2 className="text-xl font-space font-bold text-foreground">
-                  {createdOrder ? 'Send Your Deposit' : 'Start a Swap'}
+                  {createdOrder ? 'Send Your Deposit' : 'Exchange'}
                 </h2>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  {createdOrder ? 'Send funds to the address below to complete your swap' : 'Enter amount and select currencies to get started'}
+                  {createdOrder ? 'Send funds to the address below to complete your swap' : 'Swap, buy, or sell crypto instantly'}
                 </p>
               </div>
 

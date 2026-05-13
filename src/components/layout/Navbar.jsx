@@ -14,7 +14,6 @@ export default function Navbar({ theme, toggleTheme }) {
 
   const links = [
     { label: 'Swap', path: '/' },
-    { label: 'NGN', path: '/ngn' },
     { label: 'Track', path: '/track' },
     { label: 'FAQ', path: '/faq' },
     ...(isAuthenticated ? [{ label: 'My Orders', path: '/my-orders' }] : []),

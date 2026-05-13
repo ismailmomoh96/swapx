@@ -20,7 +20,6 @@ import AMLPolicy from '@/pages/AMLPolicy';
 import Referrals from '@/pages/Referrals';
 import US from '@/pages/US';
 import Dashboard from '@/pages/Dashboard';
-import NGN from '@/pages/NGN';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 const AuthenticatedApp = () => {
@@ -84,7 +83,6 @@ const AuthenticatedApp = () => {
         <Route path="/aml" element={<AMLPolicy />} />
         <Route path="/referrals" element={<Referrals />} />
         <Route path="/us" element={<US />} />
-        <Route path="/ngn" element={<NGN />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>
