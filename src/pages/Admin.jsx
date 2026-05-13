@@ -7,8 +7,8 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import OrderDetailModal from '@/components/admin/OrderDetailModal';
 import QuidaxAdminTab from '@/components/admin/QuidaxAdminTab';
-import TransfiAdminTab from '@/components/admin/TransfiAdminTab.jsx';
-import ChangeNowAdminTab from '@/components/admin/ChangeNowAdminTab.jsx';
+import TransfiAdminTab from '@/components/admin/TransfiAdminTab';
+import ChangeNowAdminTab from '@/components/admin/ChangeNowAdminTab';
 
 const STATUS_COLORS = {
   NEW: 'text-yellow-400 bg-yellow-400/10',
