@@ -9,11 +9,10 @@ import CountrySelector from './AssetSelectors/CountrySelector';
 import SimplePaymentMethodSelector from './AssetSelectors/SimplePaymentMethodSelector';
 import SimpleNetworkSelector from './AssetSelectors/SimpleNetworkSelector';
 import { validateWalletAddress, getWalletValidationError } from '@/utils/walletValidation';
-import { getDefaultNetworkForAsset, getBlockchainNetwork } from '@/config/cryptoConfig';
-import { getDefaultFiatForCountry } from '@/config/fiatConfig';
-import { getAllCryptoAssets } from '@/config/cryptoConfig';
+import { getBlockchainNetwork } from '@/config/cryptoConfig';
 import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
 import { getCountryByCode } from '@/config/countriesConfig';
+import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 
 export default function USBuyTab() {
   const [country, setCountry]         = useState('');
@@ -30,6 +29,8 @@ export default function USBuyTab() {
   const [initLoading, setInitLoading] = useState(true);
 
   const countryData = getCountryByCode(country);
+  const { cryptos } = useTransfiCryptos();
+  const { methods: paymentMethods } = useTransfiPaymentMethods(country);
 
   // Detect user country on mount
   useEffect(() => {
@@ -124,8 +125,6 @@ export default function USBuyTab() {
     );
   }
 
-  const assets = getAllCryptoAssets();
-
   return (
     <div className="space-y-4">
       {/* Country Selector */}
@@ -159,7 +158,7 @@ export default function USBuyTab() {
           }}
           className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground"
         >
-          {assets.map(asset => (
+          {cryptos.map(asset => (
             <option key={asset.symbol} value={asset.symbol}>
               {asset.name} ({asset.symbol})
             </option>

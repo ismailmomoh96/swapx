@@ -8,13 +8,10 @@ import SellOrderHistory from './SellOrderHistory';
 import CountrySelector from './AssetSelectors/CountrySelector';
 import SimpleNetworkSelector from './AssetSelectors/SimpleNetworkSelector';
 import SimplePaymentMethodSelector from './AssetSelectors/SimplePaymentMethodSelector';
-import { getAllCryptoAssets, getDefaultNetworkForAsset } from '@/config/cryptoConfig';
-import { getDefaultFiatForCountry } from '@/config/fiatConfig';
 import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
 import { getCountryByCode } from '@/config/countriesConfig';
 import PayoutDetailsForm from './PayoutDetailsForm';
-
-const SELL_ASSETS = ['BTC', 'ETH', 'USDT', 'USDC', 'BNB', 'SOL', 'XRP', 'DOGE'];
+import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 
 export default function USSellTab() {
   const [country, setCountry]               = useState('US');
@@ -31,7 +28,9 @@ export default function USSellTab() {
 
   const countryData = getCountryByCode(country);
   const fiat = getDefaultFiatForCountry(country);
-  const assets = getAllCryptoAssets().filter(a => SELL_ASSETS.includes(a.symbol));
+  const { cryptos: allCryptos } = useTransfiCryptos();
+  const { methods: paymentMethods } = useTransfiPaymentMethods(country);
+  const assets = allCryptos.filter(a => ['BTC','ETH','USDT','USDC','BNB','SOL','XRP','DOGE'].includes(a.symbol));
 
   useEffect(() => {
     getUserCountry().then(detected => {
