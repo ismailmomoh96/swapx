@@ -138,7 +138,7 @@ export default function USSwapTab({ coins = [] }) {
   const [error, setError] = useState('');
   const [step, setStep] = useState(1);
   const [toAddress, setToAddress] = useState('');
-  const [refundAddress, setRefundAddress] = useState('');
+  const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
   const [order, setOrder] = useState(null);
   const lastKey = useRef('');
@@ -248,7 +248,7 @@ export default function USSwapTab({ coins = [] }) {
           toNetwork: toCoin.network,
           fromAmount: parseFloat(fromAmount),
           address: toAddress.trim(),
-          refundAddress: refundAddress.trim() || toAddress.trim(),
+          ...(email.trim() && { email: email.trim() }),
         }
       });
       const d = res.data;
@@ -334,8 +334,8 @@ export default function USSwapTab({ coins = [] }) {
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Refund Address <span className="text-muted-foreground/50">(optional, same {fromCcy.toUpperCase()} address)</span></label>
-          <input value={refundAddress} onChange={e => setRefundAddress(e.target.value)} placeholder={`Your ${fromCcy.toUpperCase()} refund address`}
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Email <span className="text-muted-foreground/50">(optional — for status updates)</span></label>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com"
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
