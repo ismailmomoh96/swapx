@@ -2,53 +2,40 @@ import { useState, useEffect } from 'react';
 import { ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
-import { motion, AnimatePresence } from 'framer-motion';
-import CoinIcon from './CoinIcon';
+import { AnimatePresence } from 'framer-motion';
+import SellOrderModal from './SellOrderModal';
+import SellOrderHistory from './SellOrderHistory';
 import CountrySelector from './AssetSelectors/CountrySelector';
 import SimpleNetworkSelector from './AssetSelectors/SimpleNetworkSelector';
 import SimplePaymentMethodSelector from './AssetSelectors/SimplePaymentMethodSelector';
 import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
 import { getCountryByCode } from '@/config/countriesConfig';
-import { getDefaultFiatForCountry } from '@/lib/useTransfiAssets';
-import QuidaxSellModal from './QuidaxSellModal';
-import TransfiSellModal from './TransfiSellModal';
-import SellOrderHistory from './SellOrderHistory';
-
-const SUPPORTED_CRYPTOS = [
-  { symbol: 'BTC', name: 'Bitcoin' },
-  { symbol: 'ETH', name: 'Ethereum' },
-  { symbol: 'USDT', name: 'Tether' },
-  { symbol: 'USDC', name: 'USD Coin' },
-  { symbol: 'BNB', name: 'BNB' },
-  { symbol: 'SOL', name: 'Solana' },
-  { symbol: 'XRP', name: 'XRP' },
-  { symbol: 'DOGE', name: 'Dogecoin' },
-];
+import PayoutDetailsForm from './PayoutDetailsForm';
+import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 
 export default function USSellTab() {
-  const [country, setCountry] = useState('US');
-  const [crypto, setCrypto] = useState('BTC');
-  const [network, setNetwork] = useState('BTC');
-  const [cryptoAmount, setCryptoAmount] = useState('');
-  const [payoutMethod, setPayoutMethod] = useState('CARD');
-  const [provider, setProvider] = useState('transfi');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [modal, setModal] = useState(null);
-  const [showHistory, setShowHistory] = useState(false);
-  const [initLoading, setInitLoading] = useState(true);
+  const [country, setCountry]               = useState('US');
+  const [crypto, setCrypto]                 = useState('BTC');
+  const [network, setNetwork]               = useState('BTC');
+  const [cryptoAmount, setCryptoAmount]     = useState('');
+  const [payoutMethod, setPayoutMethod]     = useState('CARD');
+  const [payoutDetails, setPayoutDetails]   = useState({});
+  const [loading, setLoading]               = useState(false);
+  const [error, setError]                   = useState('');
+  const [modal, setModal]                   = useState(null);
+  const [showHistory, setShowHistory]       = useState(false);
+  const [initLoading, setInitLoading]       = useState(true);
 
   const countryData = getCountryByCode(country);
   const fiat = getDefaultFiatForCountry(country);
+  const { cryptos: allCryptos } = useTransfiCryptos();
+  const { methods: paymentMethods } = useTransfiPaymentMethods(country);
+  const assets = allCryptos.filter(a => ['BTC','ETH','USDT','USDC','BNB','SOL','XRP','DOGE'].includes(a.symbol));
 
-  // Detect user country on mount
   useEffect(() => {
     getUserCountry().then(detected => {
-      if (detected && getCountryByCode(detected)) {
-        setCountry(detected);
-      } else {
-        setCountry('US');
-      }
+      const c = detected && getCountryByCode(detected) ? detected : 'US';
+      setCountry(c);
       setInitLoading(false);
     });
   }, []);
@@ -56,9 +43,14 @@ export default function USSellTab() {
   const handleCountryChange = (c) => {
     setCountry(c);
     setStoredCountry(c);
-    setCryptoAmount('');
-    setError('');
     setPayoutMethod('CARD');
+    setPayoutDetails({});
+    setError('');
+  };
+
+  const handleCryptoChange = (symbol) => {
+    setCrypto(symbol);
+    setNetwork(getDefaultNetworkForAsset(symbol));
   };
 
   const handleSell = async () => {
@@ -70,59 +62,33 @@ export default function USSellTab() {
     setLoading(true);
 
     try {
-      if (provider === 'quidax') {
-        // Quidax sell flow
-        const res = await base44.functions.invoke('quidax', {
-          action: 'createSellOrder',
-          params: {
-            cryptoCurrency: crypto,
-            cryptoNetwork: network,
-            cryptoAmount: parseFloat(cryptoAmount),
-            fiatCurrency: fiat,
-            payoutMethod,
-            country,
-          },
-        });
-
-        const d = res.data;
-        if (d?.error) return setError(d.error || 'Failed to create sell order');
-
-        setModal({
-          provider: 'quidax',
-          orderId: d.orderId,
-          depositAddress: d.depositAddress,
-          depositMemo: d.depositMemo,
+      const res = await base44.functions.invoke('sellOrder', {
+        action: 'createSellOrder',
+        params: {
           cryptoCurrency: crypto,
-          cryptoAmount: parseFloat(cryptoAmount),
-        });
-      } else {
-        // Transfi sell flow
-        const res = await base44.functions.invoke('transfi', {
-          action: 'createSellOrder',
-          params: {
-            cryptoCurrency: crypto,
-            cryptoNetwork: network,
-            cryptoAmount: parseFloat(cryptoAmount),
-            fiatCurrency: fiat,
-            payoutMethod,
-            country,
-          },
-        });
+          cryptoNetwork:  network,
+          cryptoAmount:   parseFloat(cryptoAmount),
+          fiatCurrency:   fiat,
+          payoutMethod,
+          payoutDetails:  Object.keys(payoutDetails).length > 0 ? JSON.stringify(payoutDetails) : null,
+          country,
+        },
+      });
 
-        const d = res.data;
-        if (d?.error) return setError(d.error || 'Failed to create sell order');
+      const d = res.data;
+      if (d?.error) return setError(d.error || 'Failed to create sell order');
+      if (!d?.paymentUrl && !d?.depositAddress) return setError('Failed to create order. Please try again.');
 
-        setModal({
-          provider: 'transfi',
-          orderId: d.orderId,
-          paymentUrl: d.paymentUrl,
-          depositAddress: d.depositAddress,
-          cryptoCurrency: crypto,
-          cryptoAmount: parseFloat(cryptoAmount),
-        });
-      }
-
+      setModal({
+        orderId:        d.orderId,
+        paymentUrl:     d.paymentUrl,
+        depositAddress: d.depositAddress,
+        depositMemo:    d.depositMemo,
+        cryptoCurrency: crypto,
+        cryptoAmount:   parseFloat(cryptoAmount),
+      });
       setCryptoAmount('');
+      setPayoutDetails({});
     } catch (e) {
       setError(e.message || 'Something went wrong');
     } finally {
@@ -131,27 +97,14 @@ export default function USSellTab() {
   };
 
   const handleReopen = (order) => {
-    const modalData = {
-      orderId: order.id,
+    setModal({
+      orderId:        order.id,
+      paymentUrl:     order.payment_url,
+      depositAddress: order.deposit_address,
+      depositMemo:    order.deposit_memo,
       cryptoCurrency: order.crypto_currency,
-      cryptoAmount: order.crypto_amount,
-    };
-
-    if (order.provider === 'quidax') {
-      setModal({
-        ...modalData,
-        provider: 'quidax',
-        depositAddress: order.deposit_address,
-        depositMemo: order.deposit_memo,
-      });
-    } else {
-      setModal({
-        ...modalData,
-        provider: 'transfi',
-        paymentUrl: order.payment_url,
-        depositAddress: order.deposit_address,
-      });
-    }
+      cryptoAmount:   order.crypto_amount,
+    });
   };
 
   if (initLoading) {
@@ -173,7 +126,7 @@ export default function USSellTab() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+    <div className="space-y-4">
       {/* Info Banner */}
       <div className="flex items-start gap-2 bg-primary/5 border border-primary/20 rounded-xl px-3 py-2.5">
         <AlertCircle className="w-3.5 h-3.5 text-primary flex-shrink-0 mt-0.5" />
@@ -186,26 +139,20 @@ export default function USSellTab() {
       <CountrySelector value={country} onChange={handleCountryChange} label="Country/Region" />
 
       {/* Crypto Asset Selector */}
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-        <label className="text-xs font-medium text-muted-foreground mb-3 block">Crypto to Sell</label>
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Crypto to Sell</label>
         <div className="flex flex-wrap gap-2">
-          {SUPPORTED_CRYPTOS.map(asset => (
+          {assets.map(asset => (
             <button
               key={asset.symbol}
-              onClick={() => {
-                setCrypto(asset.symbol);
-                setNetwork(asset.symbol);
-              }}
-              className={`px-3 py-2 rounded-xl text-sm font-semibold border transition-all ${
+              onClick={() => handleCryptoChange(asset.symbol)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                 crypto === asset.symbol
                   ? 'bg-primary/10 border-primary/40 text-primary'
                   : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
               }`}
             >
-              <div className="flex items-center gap-1.5">
-                <CoinIcon ticker={asset.symbol} size={18} />
-                {asset.symbol}
-              </div>
+              {asset.symbol}
             </button>
           ))}
         </div>
@@ -215,9 +162,9 @@ export default function USSellTab() {
       <SimpleNetworkSelector value={network} onChange={setNetwork} asset={crypto} label="Blockchain Network" />
 
       {/* Amount */}
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-        <label className="text-xs font-medium text-muted-foreground mb-3 block">Amount to Sell</label>
-        <div className="flex items-center gap-2">
+      <div>
+        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Amount to Sell</label>
+        <div className="flex items-center bg-secondary border border-border rounded-xl px-4 py-3 gap-2 focus-within:border-primary/50 transition-colors">
           <input
             type="number"
             value={cryptoAmount}
@@ -225,7 +172,7 @@ export default function USSellTab() {
             placeholder="0.01"
             min="0"
             step="any"
-            className="flex-1 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
+            className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
           />
           <span className="text-xs font-semibold text-muted-foreground">{crypto}</span>
         </div>
@@ -234,30 +181,39 @@ export default function USSellTab() {
       {/* Payout Method */}
       <SimplePaymentMethodSelector
         value={payoutMethod}
-        onChange={setPayoutMethod}
+        onChange={(m) => {
+          setPayoutMethod(m);
+          setPayoutDetails({});
+        }}
         country={country}
         label="Payout Method"
       />
 
-      {/* Provider Selector */}
-      <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Provider</label>
-        <div className="flex gap-2">
-          {['transfi', 'quidax'].map(p => (
-            <button
-              key={p}
-              onClick={() => setProvider(p)}
-              className={`flex-1 px-3 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                provider === p
-                  ? 'bg-primary/10 border-primary/40 text-primary'
-                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {p === 'transfi' ? 'TransFi' : 'Quidax'}
-            </button>
-          ))}
+      {/* Payout Details Form */}
+      <PayoutDetailsForm
+        payoutMethod={payoutMethod}
+        country={country}
+        value={payoutDetails}
+        onChange={setPayoutDetails}
+      />
+
+      {/* Summary */}
+      {cryptoAmount && parseFloat(cryptoAmount) > 0 && (
+        <div className="bg-secondary/60 border border-border rounded-xl p-3 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">You sell</span>
+            <span className="font-semibold text-foreground">{cryptoAmount} {crypto}</span>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">You receive</span>
+            <span className="font-semibold text-primary">{fiat} (rate confirmed at TransFi)</span>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Payout via</span>
+            <span className="font-semibold text-foreground">{payoutMethod}</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {error && (
         <p className="text-sm text-destructive flex items-center gap-1">
@@ -275,7 +231,7 @@ export default function USSellTab() {
       </Button>
 
       <div className="text-center text-[10px] text-muted-foreground">
-        Powered by <span className="text-primary font-semibold">{provider === 'transfi' ? 'TransFi' : 'Quidax'}</span>
+        Powered by <span className="text-primary font-semibold">TransFi</span>
       </div>
 
       {/* History toggle */}
@@ -290,9 +246,10 @@ export default function USSellTab() {
 
       {/* Modal */}
       <AnimatePresence>
-        {modal && modal.provider === 'quidax' && (
-          <QuidaxSellModal
+        {modal && (
+          <SellOrderModal
             orderId={modal.orderId}
+            paymentUrl={modal.paymentUrl}
             depositAddress={modal.depositAddress}
             depositMemo={modal.depositMemo}
             cryptoCurrency={modal.cryptoCurrency}
@@ -301,18 +258,7 @@ export default function USSellTab() {
             onComplete={() => setModal(null)}
           />
         )}
-        {modal && modal.provider === 'transfi' && (
-          <TransfiSellModal
-            orderId={modal.orderId}
-            paymentUrl={modal.paymentUrl}
-            depositAddress={modal.depositAddress}
-            cryptoCurrency={modal.cryptoCurrency}
-            cryptoAmount={modal.cryptoAmount}
-            onClose={() => setModal(null)}
-            onComplete={() => setModal(null)}
-          />
-        )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }

@@ -133,7 +133,6 @@ function PoweredBy({ name }) {
 
 export default function USSwapTab({ coins = [] }) {
   // State uses legacyTicker (e.g. "btc", "usdttrc20") as the coin identifier
-  const [provider, setProvider] = useState('changenow');
   const [fromCcy, setFromCcy] = useState('btc');
   const [toCcy, setToCcy] = useState('eth');
   const [fromAmount, setFromAmount] = useState('');
@@ -146,7 +145,6 @@ export default function USSwapTab({ coins = [] }) {
   const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
   const [order, setOrder] = useState(null);
-  const [rateType, setRateType] = useState('float');
   const lastKey = useRef('');
 
   // Resolve coin object from legacyTicker for API calls (need ticker + network)
@@ -332,13 +330,13 @@ export default function USSwapTab({ coins = [] }) {
         </div>
 
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
-        <PoweredBy name={provider === 'changenow' ? 'ChangeNOW' : 'FixedFloat'} />
+        <PoweredBy name="ChangeNOW" />
         <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); lastKey.current = ''; }} className="w-full">
-           New Swap
-         </Button>
-        </div>
-        );
-        }
+          New Swap
+        </Button>
+      </div>
+    );
+  }
 
   // Step 2 — Address entry
   if (step === 2) {
@@ -371,11 +369,11 @@ export default function USSwapTab({ coins = [] }) {
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => setStep(1)} className="flex-1 h-11">Back</Button>
           <Button onClick={handleCreate} disabled={creating} className="flex-1 h-11 font-semibold glow-cyan">
-           {creating ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-           {creating ? 'Creating...' : 'Create Swap'}
+            {creating ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            {creating ? 'Creating...' : 'Create Swap'}
           </Button>
-          </div>
-          <PoweredBy name={provider === 'changenow' ? 'ChangeNOW' : 'FixedFloat'} />
+        </div>
+        <PoweredBy name="ChangeNOW" />
       </motion.div>
     );
   }
@@ -383,48 +381,6 @@ export default function USSwapTab({ coins = [] }) {
   // Step 1 — Rate calculator
   return (
     <div className="space-y-3">
-      {/* Provider Selector */}
-      <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Select Provider</label>
-        <div className="flex gap-2">
-          {['changenow', 'fixedfloat'].map(p => (
-            <button
-              key={p}
-              onClick={() => setProvider(p)}
-              className={`flex-1 px-3 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                provider === p
-                  ? 'bg-primary/10 border-primary/40 text-primary'
-                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {p === 'changenow' ? 'ChangeNOW' : 'FixedFloat'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Rate Type Toggle (FixedFloat only) */}
-      {provider === 'fixedfloat' && (
-        <div>
-          <label className="text-xs font-medium text-muted-foreground mb-2 block">Rate Type</label>
-          <div className="flex gap-2">
-            {['float', 'fixed'].map(t => (
-              <button
-                key={t}
-                onClick={() => setRateType(t)}
-                className={`flex-1 px-3 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                  rateType === t
-                    ? 'bg-primary/10 border-primary/40 text-primary'
-                    : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {t === 'float' ? 'Floating' : 'Fixed'}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <CoinPicker coins={coins} value={fromCcy} onChange={c => { setFromCcy(c); lastKey.current = ''; }} label="You send" />
         <input type="number" value={fromAmount} onChange={e => { setFromAmount(e.target.value); lastKey.current = ''; }}
@@ -460,7 +416,7 @@ export default function USSwapTab({ coins = [] }) {
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <PoweredBy name={provider === 'changenow' ? 'ChangeNOW' : 'FixedFloat'} />
+      <PoweredBy name="ChangeNOW" />
     </div>
   );
 }
