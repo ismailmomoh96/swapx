@@ -6,15 +6,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createHmac } from 'node:crypto';
 
-const SECRET_KEY     = (Deno.env.get('QUIDAX_SECRET_KEY')    || '').trim();
 const WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
 const BASE_URL       = 'https://app.quidax.io/api/v1';
+
+// Always read keys fresh from env (never cached at module level)
+function getSecretKey()  { return (Deno.env.get('QUIDAX_SECRET_KEY') || '').trim(); }
+function getApiKey()     { return (Deno.env.get('QUIDAX_API_KEY')    || '').trim(); }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function authHeaders() {
   return {
-    'Authorization': `Bearer ${SECRET_KEY}`,
+    'Authorization': `Bearer ${getSecretKey()}`,
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
@@ -561,6 +564,38 @@ Deno.serve(async (req) => {
       }
 
       return Response.json({ received: true });
+    }
+
+    // ── DEBUG AUTH ───────────────────────────────────────────────────────────
+    if (body.action === 'debugAuth') {
+      const sk = getSecretKey();
+      const ak = getApiKey();
+
+      // Test 1: Bearer SECRET_KEY
+      const r1 = await fetch(`${BASE_URL}/users/me`, {
+        headers: { 'Authorization': `Bearer ${sk}`, 'Accept': 'application/json' }
+      });
+      const t1 = await r1.text();
+
+      // Test 2: Bearer API_KEY
+      const r2 = await fetch(`${BASE_URL}/users/me`, {
+        headers: { 'Authorization': `Bearer ${ak}`, 'Accept': 'application/json' }
+      });
+      const t2 = await r2.text();
+
+      // Test 3: Token API_KEY (alternative scheme)
+      const r3 = await fetch(`${BASE_URL}/users/me`, {
+        headers: { 'Authorization': `Token token=${ak}`, 'Accept': 'application/json' }
+      });
+      const t3 = await r3.text();
+
+      return Response.json({
+        sk_preview: sk ? sk.substring(0, 6) + '...' + sk.slice(-4) : '(empty)',
+        ak_preview: ak ? ak.substring(0, 6) + '...' + ak.slice(-4) : '(empty)',
+        test_bearer_secret: { status: r1.status, body: t1.substring(0, 300) },
+        test_bearer_apikey: { status: r2.status, body: t2.substring(0, 300) },
+        test_token_apikey:  { status: r3.status, body: t3.substring(0, 300) },
+      });
     }
 
     return Response.json({ error: 'Unknown action' }, { status: 400 });
