@@ -6,16 +6,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createHmac } from 'node:crypto';
 
-const API_KEY    = (Deno.env.get('QUIDAX_API_KEY')    || '').trim();
-const API_SECRET = (Deno.env.get('QUIDAX_API_SECRET') || '').trim();
+const SECRET_KEY     = (Deno.env.get('QUIDAX_SECRET_KEY')    || '').trim();
 const WEBHOOK_SECRET = (Deno.env.get('QUIDAX_WEBHOOK_SECRET') || '').trim();
-const BASE_URL   = 'https://app.quidax.io/api/v1';
+const BASE_URL       = 'https://app.quidax.io/api/v1';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function authHeaders() {
   return {
-    'Authorization': `Bearer ${API_KEY}`,
+    'Authorization': `Bearer ${SECRET_KEY}`,
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
