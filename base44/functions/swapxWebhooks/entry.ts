@@ -11,7 +11,7 @@ import { createHmac } from 'node:crypto';
 
 const FF_API_SECRET      = (Deno.env.get('FIXEDFLOAT_API_SECRET')  || '').trim();
 const QUIDAX_WEBHOOK_SEC = (Deno.env.get('QUIDAX_WEBHOOK_SECRET')   || '').trim();
-const TRANSFI_SECRET     = (Deno.env.get('TRANSFI_SECRET')          || '').trim();
+const TRANSFI_SECRET     = (Deno.env.get('TRANSFI_WEBHOOK_SECRET')   || '').trim();
 
 // ── Status Normalization ──────────────────────────────────────────────────────
 const STATUS_MAP = {

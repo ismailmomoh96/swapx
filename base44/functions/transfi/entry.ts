@@ -1,59 +1,76 @@
-// TransFi Ramp — official API auth + dynamic config + order management
+// TransFi Ramp — new official merchant account (SXOQT4_NA_NA / swapxpro)
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { createHmac } from 'node:crypto';
 
-// Always read fresh from env — never cache at module level
-function getApiKey()    { return (Deno.env.get('TRANSFI_API_KEY')    || '').replace(/\s+/g, ''); }
-function getSecret()    { return (Deno.env.get('TRANSFI_SECRET')     || '').replace(/\s+/g, ''); }
-function getMid()       { return (Deno.env.get('TRANSFI_MID')        || '').replace(/\s+/g, ''); }
-function getWidgetBase(){ return (Deno.env.get('TRANSFI_WIDGET_URL') || 'https://sandbox-buy.transfi.com').replace(/\s+/g, '').replace(/\/+$/, ''); }
-function getApiBase()   { return (Deno.env.get('TRANSFI_BASE_URL')   || 'https://sandbox-api.transfi.com/v3').replace(/\s+/g, '').replace(/\/+$/, ''); }
+// ── Credentials (always read fresh from env) ──────────────────────────────────
+function getUsername()      { return (Deno.env.get('TRANSFI_USERNAME')       || '').trim(); }
+function getPassword()      { return (Deno.env.get('TRANSFI_PASSWORD')       || '').trim(); }
+function getMid()           { return (Deno.env.get('TRANSFI_MID')            || '').trim(); }
+function getWebhookSecret() { return (Deno.env.get('TRANSFI_WEBHOOK_SECRET') || '').trim(); }
 
-// ── Auth helpers ──────────────────────────────────────────────────────────────
+// Production endpoints only — no sandbox
+const WIDGET_BASE = 'https://buy.transfi.com';
+const API_BASE    = 'https://api.transfi.com/v2';
+const API_BASE_V1 = 'https://api.transfi.com/v1';
 
-function buildSignedUrl(params) {
-  const apiKey = getApiKey();
-  const secret = getSecret();
-  const ordered = { apiKey, ...params };
-  const qs = Object.entries(ordered)
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
-    .join('&');
-  const signature = createHmac('sha256', secret).update(qs).digest('base64');
-  return `${getWidgetBase()}/?${qs}&signature=${encodeURIComponent(signature)}`;
-}
+const REDIRECT_URL = 'https://swapx.pro/order-status';
+const WEBHOOK_URL  = 'https://swapx.pro/api/transfi-webhook';
 
+// ── Auth ──────────────────────────────────────────────────────────────────────
 function apiHeaders() {
-  // Official TransFi API: Basic Auth (apiKey:secret) + mid header
+  const token = btoa(`${getUsername()}:${getPassword()}`);
   return {
-    'Authorization': 'Basic ' + btoa(`${getApiKey()}:${getSecret()}`),
-    'mid': getMid(),
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
+    'Authorization': `Basic ${token}`,
+    'MID':           getMid(),
+    'Content-Type':  'application/json',
+    'Accept':        'application/json',
   };
 }
 
-async function transfiGet(path) {
-  const url = `${getApiBase()}${path}`;
-  const res = await fetch(url, { headers: apiHeaders() });
+async function transfiGet(path, baseUrl = API_BASE) {
+  const res  = await fetch(`${baseUrl}${path}`, { headers: apiHeaders() });
   const text = await res.text();
+  console.log(`[TransFi] GET ${path} → HTTP ${res.status}: ${text.substring(0, 300)}`);
   try { return { status: res.status, data: JSON.parse(text) }; }
   catch { return { status: res.status, data: { raw: text } }; }
 }
 
-// ── In-process cache (lives for the duration of the isolate) ─────────────────
+// ── Widget URL builder ────────────────────────────────────────────────────────
+// TransFi hosted widget: pass params as query string with HMAC-SHA256 signature
+function buildWidgetUrl(params) {
+  const mid      = getMid();
+  const password = getPassword();
+
+  // Build ordered param object
+  const ordered = {
+    mid,
+    redirectUrl: REDIRECT_URL,
+    webhookUrl:  WEBHOOK_URL,
+    ...params,
+  };
+
+  // Remove empty values
+  const entries = Object.entries(ordered).filter(([, v]) => v !== undefined && v !== null && v !== '');
+  const qs      = entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+
+  // Sign with HMAC-SHA256 using password as key
+  const signature = createHmac('sha256', password).update(qs).digest('hex');
+  return `${WIDGET_BASE}?${qs}&signature=${encodeURIComponent(signature)}`;
+}
+
+// ── In-process cache ──────────────────────────────────────────────────────────
 const _cache = {};
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const CACHE_TTL = 10 * 60 * 1000; // 10 min
 
 function cacheGet(key) {
-  const entry = _cache[key];
-  if (!entry) return null;
-  if (Date.now() - entry.ts > CACHE_TTL_MS) { delete _cache[key]; return null; }
-  return entry.data;
+  const e = _cache[key];
+  if (!e) return null;
+  if (Date.now() - e.ts > CACHE_TTL) { delete _cache[key]; return null; }
+  return e.data;
 }
 function cacheSet(key, data) { _cache[key] = { data, ts: Date.now() }; }
 
-// ── Status map: TransFi → internal ───────────────────────────────────────────
+// ── Status map ────────────────────────────────────────────────────────────────
 const STATUS_MAP = {
   COMPLETED:  'DONE',
   SUCCESS:    'DONE',
@@ -64,8 +81,9 @@ const STATUS_MAP = {
   CANCELLED:  'EXPIRED',
   EXPIRED:    'EXPIRED',
 };
+function mapStatus(s) { return STATUS_MAP[(s || '').toUpperCase()] || 'PENDING'; }
 
-// ── Static fallbacks (used when API is unavailable) ──────────────────────────
+// ── Static fallbacks ──────────────────────────────────────────────────────────
 const FALLBACK_CRYPTOS = [
   { symbol: 'BTC',  name: 'Bitcoin',   networks: ['BTC'] },
   { symbol: 'ETH',  name: 'Ethereum',  networks: ['ETH'] },
@@ -78,184 +96,148 @@ const FALLBACK_CRYPTOS = [
 ];
 
 const FALLBACK_FIATS = [
-  { code: 'USD', name: 'US Dollar',        symbol: '$' },
-  { code: 'EUR', name: 'Euro',             symbol: '€' },
-  { code: 'GBP', name: 'British Pound',    symbol: '£' },
-  { code: 'INR', name: 'Indian Rupee',     symbol: '₹' },
-  { code: 'BRL', name: 'Brazilian Real',   symbol: 'R$' },
-  { code: 'NGN', name: 'Nigerian Naira',   symbol: '₦' },
-  { code: 'GHS', name: 'Ghanaian Cedi',    symbol: '₵' },
-  { code: 'KES', name: 'Kenyan Shilling',  symbol: 'KSh' },
-  { code: 'AUD', name: 'Australian Dollar',symbol: 'A$' },
-  { code: 'SGD', name: 'Singapore Dollar', symbol: 'S$' },
+  { code: 'USD', name: 'US Dollar',         symbol: '$' },
+  { code: 'EUR', name: 'Euro',              symbol: '€' },
+  { code: 'GBP', name: 'British Pound',     symbol: '£' },
+  { code: 'INR', name: 'Indian Rupee',      symbol: '₹' },
+  { code: 'BRL', name: 'Brazilian Real',    symbol: 'R$' },
+  { code: 'NGN', name: 'Nigerian Naira',    symbol: '₦' },
+  { code: 'GHS', name: 'Ghanaian Cedi',     symbol: '₵' },
+  { code: 'KES', name: 'Kenyan Shilling',   symbol: 'KSh' },
+  { code: 'AUD', name: 'Australian Dollar', symbol: 'A$' },
+  { code: 'SGD', name: 'Singapore Dollar',  symbol: 'S$' },
 ];
 
 const FALLBACK_PAYMENT_METHODS = [
-  { id: 'CARD',          name: 'Credit/Debit Card',  countries: null },
-  { id: 'BANK_TRANSFER', name: 'Bank Transfer',      countries: ['NG','KE','ZA','GH','IN'] },
-  { id: 'UPI',           name: 'UPI',                countries: ['IN'] },
-  { id: 'PIX',           name: 'Pix',                countries: ['BR'] },
-  { id: 'SEPA',          name: 'SEPA Transfer',       countries: ['DE','FR','IT','ES','NL','BE','PL','SE','GB'] },
-  { id: 'ACH',           name: 'ACH Transfer',        countries: ['US','CA'] },
-  { id: 'MPESA',         name: 'M-Pesa',              countries: ['KE'] },
-  { id: 'GCASH',         name: 'GCash',               countries: ['PH'] },
-];
-
-const FALLBACK_COUNTRIES = [
-  'US','CA','GB','DE','FR','IT','ES','NL','BE','AU','NZ',
-  'SG','JP','IN','BR','PH','ID','TH','VN','MY','NG','KE','ZA','GH',
+  { id: 'CARD',          name: 'Credit/Debit Card', countries: null },
+  { id: 'BANK_TRANSFER', name: 'Bank Transfer',     countries: ['NG','KE','ZA','GH','IN'] },
+  { id: 'UPI',           name: 'UPI',               countries: ['IN'] },
+  { id: 'PIX',           name: 'Pix',               countries: ['BR'] },
+  { id: 'SEPA',          name: 'SEPA Transfer',      countries: ['DE','FR','IT','ES','NL','BE','PL','SE','GB'] },
+  { id: 'ACH',           name: 'ACH Transfer',       countries: ['US','CA'] },
 ];
 
 // ── Dynamic config fetchers ───────────────────────────────────────────────────
-
 async function fetchSupportedCryptos() {
   const cached = cacheGet('cryptos');
   if (cached) return cached;
 
-  try {
-    // TransFi v3: GET /tokens or /crypto-currencies
-    const { status, data } = await transfiGet('/tokens');
-    if (status === 200) {
-      const items = data?.data || data?.tokens || data || [];
-      const normalized = Array.isArray(items) ? items.map(t => ({
-        symbol:   (t.ticker || t.symbol || t.code || '').toUpperCase(),
-        name:     t.name || t.ticker || '',
-        networks: t.networks || t.supportedNetworks || [t.ticker],
-        minBuy:   t.minBuyAmount || t.min || null,
-        maxBuy:   t.maxBuyAmount || t.max || null,
-      })).filter(t => t.symbol) : [];
-
-      if (normalized.length > 0) {
-        cacheSet('cryptos', { items: normalized, source: 'api' });
-        return { items: normalized, source: 'api' };
+  // Try multiple possible TransFi API paths
+  const paths = ['/supported-currencies', '/currencies', '/crypto-currencies', '/tokens'];
+  for (const path of paths) {
+    try {
+      const { status, data } = await transfiGet(path);
+      if (status === 200) {
+        const raw = data?.data || data?.currencies || data?.tokens || data || [];
+        const items = Array.isArray(raw) ? raw : [];
+        // Filter to crypto entries only (have network/type fields)
+        const cryptos = items.filter(t => t.type === 'crypto' || t.isCrypto || t.ticker || t.networks);
+        const normalized = cryptos.map(t => ({
+          symbol:   (t.ticker || t.symbol || t.code || '').toUpperCase(),
+          name:     t.name || t.ticker || '',
+          networks: t.networks || t.supportedNetworks || [(t.ticker || t.symbol || '').toUpperCase()],
+        })).filter(t => t.symbol);
+        if (normalized.length > 0) { cacheSet('cryptos', { items: normalized }); return { items: normalized }; }
       }
-    }
-    console.warn('[TransFi] /tokens returned unexpected data, status:', status);
-  } catch (e) {
-    console.warn('[TransFi] fetchSupportedCryptos failed:', e.message);
+    } catch (e) { console.warn(`[TransFi] fetchSupportedCryptos ${path}:`, e.message); }
   }
 
-  return { items: FALLBACK_CRYPTOS, source: 'fallback' };
+  return { items: FALLBACK_CRYPTOS };
 }
 
 async function fetchSupportedFiats() {
   const cached = cacheGet('fiats');
   if (cached) return cached;
 
-  try {
-    const { status, data } = await transfiGet('/fiat-currencies');
-    if (status === 200) {
-      const items = data?.data || data?.currencies || data || [];
-      const normalized = Array.isArray(items) ? items.map(f => ({
-        code:   (f.code || f.ticker || f.currency || '').toUpperCase(),
-        name:   f.name || f.code || '',
-        symbol: f.symbol || f.code || '',
-        countries: f.countries || f.supportedCountries || null,
-      })).filter(f => f.code) : [];
-
-      if (normalized.length > 0) {
-        cacheSet('fiats', { items: normalized, source: 'api' });
-        return { items: normalized, source: 'api' };
+  const paths = ['/supported-currencies', '/currencies', '/fiat-currencies'];
+  for (const path of paths) {
+    try {
+      const { status, data } = await transfiGet(path);
+      if (status === 200) {
+        const raw = data?.data || data?.currencies || data || [];
+        const items = Array.isArray(raw) ? raw : [];
+        // Filter to fiat entries only
+        const fiats = items.filter(f => f.type === 'fiat' || f.isFiat || (!f.networks && !f.isCrypto));
+        const normalized = fiats.map(f => ({
+          code:   (f.code || f.ticker || f.currency || '').toUpperCase(),
+          name:   f.name || f.code || '',
+          symbol: f.symbol || f.code || '',
+        })).filter(f => f.code && f.code.length === 3);
+        if (normalized.length > 0) { cacheSet('fiats', { items: normalized }); return { items: normalized }; }
       }
-    }
-  } catch (e) {
-    console.warn('[TransFi] fetchSupportedFiats failed:', e.message);
+    } catch (e) { console.warn(`[TransFi] fetchSupportedFiats ${path}:`, e.message); }
   }
 
-  return { items: FALLBACK_FIATS, source: 'fallback' };
+  return { items: FALLBACK_FIATS };
 }
 
 async function fetchSupportedPaymentMethods(countryCode) {
-  const cacheKey = `payment_methods_${countryCode || 'all'}`;
-  const cached = cacheGet(cacheKey);
+  const key = `pm_${countryCode || 'all'}`;
+  const cached = cacheGet(key);
   if (cached) return cached;
 
-  try {
-    const path = countryCode
-      ? `/payment-methods?country=${countryCode}`
-      : '/payment-methods';
-    const { status, data } = await transfiGet(path);
-    if (status === 200) {
-      const items = data?.data || data?.paymentMethods || data || [];
-      const normalized = Array.isArray(items) ? items.map(m => ({
-        id:        m.code || m.id || m.method || '',
-        name:      m.name || m.label || m.code || '',
-        countries: m.countries || m.supportedCountries || null,
-      })).filter(m => m.id) : [];
+  const paths = countryCode
+    ? [`/payment-methods?country=${countryCode}`, `/payment-methods?countryCode=${countryCode}`, '/payment-methods']
+    : ['/payment-methods'];
 
-      if (normalized.length > 0) {
-        cacheSet(cacheKey, { items: normalized, source: 'api' });
-        return { items: normalized, source: 'api' };
+  for (const path of paths) {
+    try {
+      const { status, data } = await transfiGet(path);
+      if (status === 200) {
+        const items = data?.data || data?.paymentMethods || data || [];
+        const normalized = Array.isArray(items) ? items.map(m => ({
+          id:   m.code || m.id || m.method || '',
+          name: m.name || m.label || m.code || '',
+        })).filter(m => m.id) : [];
+        if (normalized.length > 0) { cacheSet(key, { items: normalized }); return { items: normalized }; }
       }
-    }
-  } catch (e) {
-    console.warn('[TransFi] fetchSupportedPaymentMethods failed:', e.message);
+    } catch (e) { console.warn(`[TransFi] fetchPaymentMethods ${path}:`, e.message); }
   }
 
   const fallback = countryCode
     ? FALLBACK_PAYMENT_METHODS.filter(m => !m.countries || m.countries.includes(countryCode))
     : FALLBACK_PAYMENT_METHODS;
-  return { items: fallback, source: 'fallback' };
+  return { items: fallback };
 }
 
 async function fetchSupportedCountries() {
   const cached = cacheGet('countries');
   if (cached) return cached;
 
-  try {
-    const { status, data } = await transfiGet('/supported-countries');
-    if (status === 200) {
-      const items = data?.data || data?.countries || data || [];
-      const normalized = Array.isArray(items)
-        ? items.map(c => typeof c === 'string' ? c : (c.code || c.iso || c.country || '')).filter(Boolean)
-        : [];
-
-      if (normalized.length > 0) {
-        cacheSet('countries', { items: normalized, source: 'api' });
-        return { items: normalized, source: 'api' };
+  const paths = ['/supported-countries', '/countries'];
+  for (const path of paths) {
+    try {
+      const { status, data } = await transfiGet(path);
+      if (status === 200) {
+        const items = data?.data || data?.countries || data || [];
+        const normalized = Array.isArray(items)
+          ? items.map(c => typeof c === 'string' ? c : (c.code || c.iso || c.countryCode || '')).filter(Boolean)
+          : [];
+        if (normalized.length > 0) { cacheSet('countries', { items: normalized }); return { items: normalized }; }
       }
-    }
-  } catch (e) {
-    console.warn('[TransFi] fetchSupportedCountries failed:', e.message);
+    } catch (e) { console.warn(`[TransFi] fetchSupportedCountries ${path}:`, e.message); }
   }
 
-  return { items: FALLBACK_COUNTRIES, source: 'fallback' };
+  return { items: [] };
 }
 
 // ── Main Handler ──────────────────────────────────────────────────────────────
-
 Deno.serve(async (req) => {
   try {
-    if (req.method !== 'POST') {
-      return Response.json({ error: 'Method not allowed' }, { status: 405 });
-    }
+    if (req.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
 
-    const body = await req.json().catch(() => ({}));
+    const body   = await req.json().catch(() => ({}));
     const base44 = createClientFromRequest(req);
 
-    // ── DYNAMIC CONFIG ENDPOINTS ─────────────────────────────────────────────
-
-    if (body.action === 'getSupportedCryptos') {
-      const result = await fetchSupportedCryptos();
-      return Response.json(result);
-    }
-
-    if (body.action === 'getSupportedFiats') {
-      const result = await fetchSupportedFiats();
-      return Response.json(result);
-    }
-
+    // ── Dynamic config endpoints ────────────────────────────────────────────
+    if (body.action === 'getSupportedCryptos')       return Response.json(await fetchSupportedCryptos());
+    if (body.action === 'getSupportedFiats')         return Response.json(await fetchSupportedFiats());
+    if (body.action === 'getSupportedCountries')     return Response.json(await fetchSupportedCountries());
     if (body.action === 'getSupportedPaymentMethods') {
-      const result = await fetchSupportedPaymentMethods(body.country || null);
-      return Response.json(result);
+      return Response.json(await fetchSupportedPaymentMethods(body.country || null));
     }
 
-    if (body.action === 'getSupportedCountries') {
-      const result = await fetchSupportedCountries();
-      return Response.json(result);
-    }
-
-    // ── CREATE ORDER ─────────────────────────────────────────────────────────
+    // ── Create order (generates hosted widget URL) ──────────────────────────
     if (body.action === 'createOrder') {
       const { walletAddress, fiatAmount, fiatCurrency, cryptoCurrency, cryptoNetwork, paymentType, country } = body.params || {};
 
@@ -265,19 +247,22 @@ Deno.serve(async (req) => {
 
       const user = await base44.auth.me().catch(() => null);
 
+      // Build widget params for TransFi hosted widget
       const widgetParams = {
         cryptoTicker:  cryptoCurrency.toUpperCase(),
         fiatTicker:    (fiatCurrency || 'USD').toUpperCase(),
         fiatAmount:    String(fiatAmount),
         walletAddress,
       };
-      if (cryptoNetwork)  widgetParams.cryptoNetwork = cryptoNetwork;
+      if (cryptoNetwork) widgetParams.network = cryptoNetwork;
       if (paymentType === 'bank') widgetParams.paymentCode = `${(fiatCurrency || 'USD').toUpperCase()}_BANK_TRANSFER`;
-      if (user?.email)    widgetParams.email = user.email;
+      if (user?.email)   widgetParams.email = user.email;
+      if (country)       widgetParams.country = country;
 
-      const paymentUrl = buildSignedUrl(widgetParams);
-      console.log('[TransFi] Widget URL generated for', cryptoCurrency, fiatAmount, fiatCurrency);
+      const paymentUrl = buildWidgetUrl(widgetParams);
+      console.log('[TransFi] Widget URL built for', cryptoCurrency, fiatAmount, fiatCurrency, 'MID:', getMid().substring(0, 6) + '...');
 
+      // Persist order intent
       let savedOrderId = null;
       try {
         const saved = await base44.asServiceRole.entities.TransfiOrder.create({
@@ -301,7 +286,7 @@ Deno.serve(async (req) => {
       return Response.json({ paymentUrl, orderId: savedOrderId });
     }
 
-    // ── GET ORDER STATUS ──────────────────────────────────────────────────────
+    // ── Get order status ────────────────────────────────────────────────────
     if (body.action === 'getOrderStatus') {
       const { orderId } = body;
       if (!orderId) return Response.json({ error: 'orderId required' }, { status: 400 });
@@ -311,11 +296,12 @@ Deno.serve(async (req) => {
 
       const order = orders[0];
 
+      // Try live sync if we have a real TransFi order ID
       if (order.transfi_order_id && !order.transfi_order_id.startsWith('intent_')) {
         try {
           const { status, data } = await transfiGet(`/orders/${order.transfi_order_id}`);
           if (status === 200 && data?.status) {
-            const mapped = STATUS_MAP[(data.status || '').toUpperCase()] || order.status;
+            const mapped = mapStatus(data.status);
             if (mapped !== order.status) {
               await base44.asServiceRole.entities.TransfiOrder.update(order.id, {
                 status:       mapped,
@@ -325,9 +311,7 @@ Deno.serve(async (req) => {
               order.status = mapped;
             }
           }
-        } catch (e) {
-          console.warn('[TransFi] Live status fetch failed:', e.message);
-        }
+        } catch (e) { console.warn('[TransFi] Live status fetch failed:', e.message); }
       }
 
       return Response.json({
@@ -345,58 +329,60 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ── LIST USER ORDERS ──────────────────────────────────────────────────────
+    // ── List user orders ────────────────────────────────────────────────────
     if (body.action === 'listMyOrders') {
       const user = await base44.auth.me().catch(() => null);
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
-      const orders = await base44.asServiceRole.entities.TransfiOrder.filter(
-        { user_email: user.email },
-        '-created_date',
-        20
-      );
+      const orders = await base44.asServiceRole.entities.TransfiOrder.filter({ user_email: user.email }, '-created_date', 20);
       return Response.json({ orders });
     }
 
-    // ── ADMIN: LIST ALL ORDERS ────────────────────────────────────────────────
+    // ── Admin: list all orders ──────────────────────────────────────────────
     if (body.action === 'adminListOrders') {
       const user = await base44.auth.me().catch(() => null);
       if (user?.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
-
       const { filterStatus, filterEmail, limit = 50 } = body;
       const filter = {};
-      if (filterStatus) filter.status = filterStatus;
+      if (filterStatus) filter.status    = filterStatus;
       if (filterEmail)  filter.user_email = filterEmail;
-
       const orders = await base44.asServiceRole.entities.TransfiOrder.filter(filter, '-created_date', limit);
       return Response.json({ orders });
     }
 
-    // ── WEBHOOK ───────────────────────────────────────────────────────────────
+    // ── Webhook (from TransFi → update order) ──────────────────────────────
     if (body.action === 'webhook') {
+      // Webhook signature verification using TRANSFI_WEBHOOK_SECRET
+      const rawSig = body._signature || '';
+      const secret = getWebhookSecret();
+      if (secret && rawSig) {
+        const expected = createHmac('sha256', secret).update(JSON.stringify(body.payload || body)).digest('hex');
+        if (rawSig !== expected) {
+          console.warn('[TransFi] Webhook signature mismatch');
+          return Response.json({ error: 'Invalid signature' }, { status: 401 });
+        }
+      }
+
       const payload = body.payload || body;
       const { orderId, status, transactionId } = payload;
 
       console.log('[TransFi] Webhook received:', JSON.stringify(payload).substring(0, 200));
 
-      if (!orderId && !transactionId) {
-        return Response.json({ received: true, note: 'no orderId' });
-      }
+      if (!orderId && !transactionId) return Response.json({ received: true, note: 'no orderId' });
 
-      const mappedStatus = STATUS_MAP[(status || '').toUpperCase()] || 'PENDING';
+      const mappedStatus = mapStatus(status);
+      const lookupId = orderId || transactionId;
 
       try {
-        const lookupId = orderId || transactionId;
         const orders = await base44.asServiceRole.entities.TransfiOrder.filter({ transfi_order_id: lookupId });
-
         if (orders.length > 0) {
           await base44.asServiceRole.entities.TransfiOrder.update(orders[0].id, {
             status:          mappedStatus,
             webhook_payload: JSON.stringify(payload),
             last_updated:    new Date().toISOString(),
           });
-          console.log('[TransFi] Webhook: updated order', orders[0].id, '→', mappedStatus);
+          console.log('[TransFi] Webhook updated order', orders[0].id, '→', mappedStatus);
         } else {
+          // Create new record from webhook if order not found (e.g. webhook arrived before DB save)
           await base44.asServiceRole.entities.TransfiOrder.create({
             transfi_order_id: lookupId,
             user_email:       payload.email || 'webhook',
