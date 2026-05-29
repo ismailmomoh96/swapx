@@ -271,11 +271,11 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
   const [idx, setIdx] = useState(0);
   const [failed, setFailed] = useState(false);
 
-  // Reset whenever the coin changes (key off first URL which encodes the coin identity)
+  // Reset whenever the coin identity changes (use the resolved base symbol as key)
   useEffect(() => {
     setIdx(0);
     setFailed(false);
-  }, [urls[0]]);
+  }, [base]);
 
   const handleError = () => {
     const next = idx + 1;
@@ -292,7 +292,7 @@ export default function CoinIcon({ legacyTicker, ticker, size = 20, className = 
 
   return (
     <img
-      key={urls[0]}
+      key={base}
       src={urls[idx]}
       alt={symbol}
       width={size}

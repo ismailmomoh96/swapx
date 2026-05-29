@@ -58,7 +58,7 @@ function CoinPicker({ coins, value, onChange, label }) {
         onClick={() => setOpen(o => !o)}
         className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-all"
       >
-        <CoinIcon ticker={selected?.code} size={22} />
+        <CoinIcon legacyTicker={selected?.code?.toLowerCase()} ticker={selected?.code} size={22} />
         <span className="font-semibold text-sm text-foreground">
           {selected?.code}
           {selected?.network && selected.network !== selected.code && (
@@ -88,7 +88,7 @@ function CoinPicker({ coins, value, onChange, label }) {
                 onClick={() => { onChange(c.code, c); setOpen(false); setSearch(''); }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm hover:bg-secondary transition-colors text-left ${value === c.code ? 'bg-primary/10 text-primary' : 'text-foreground'}`}
               >
-                <CoinIcon ticker={c.code} size={22} />
+                <CoinIcon legacyTicker={c.code?.toLowerCase()} ticker={c.code} size={22} />
                 <div className="flex-1 min-w-0">
                   <span className="font-semibold">{c.code}</span>
                   {c.network && c.network !== c.code && (
@@ -270,7 +270,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
         <div className="bg-secondary/50 rounded-xl p-3 border border-border">
           <p className="text-xs text-muted-foreground font-medium mb-1">Send exactly</p>
           <div className="flex items-center gap-2 mt-1">
-            <CoinIcon ticker={fromCcy} size={24} />
+            <CoinIcon legacyTicker={fromCcy?.toLowerCase()} ticker={fromCcy} size={24} />
             <p className="text-xl font-space font-bold text-foreground">
               {formatAmount(order.fromAmount)} <span className="text-primary">{fromCcy}</span>
             </p>
@@ -296,7 +296,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
         <div className="bg-secondary/40 rounded-xl p-3 border border-border flex items-center justify-between">
           <span className="text-xs text-muted-foreground">You will receive ≈</span>
           <div className="flex items-center gap-1.5">
-            <CoinIcon ticker={toCcy} size={16} />
+            <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} size={16} />
             <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCcy}</span>
           </div>
         </div>
@@ -317,7 +317,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
         {/* Trade summary */}
         <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
           <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon ticker={fromCcy} size={28} />
+            <CoinIcon legacyTicker={fromCcy?.toLowerCase()} ticker={fromCcy} size={28} />
             <p className="text-xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
             <p className="text-sm text-muted-foreground">{fromCcy}</p>
           </div>
@@ -325,7 +325,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
             <ArrowRight className="w-4 h-4 text-primary" />
           </div>
           <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon ticker={toCcy} size={28} />
+            <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} size={28} />
             <p className="text-xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
             <p className="text-sm text-muted-foreground">{toCcy}</p>
           </div>
