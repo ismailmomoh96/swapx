@@ -200,20 +200,20 @@ function SwapTab({ coins, onOrderCreated }) {
   };
 
   return (
-    <div className="w-full">
-      {/* Rate Type Toggle */}
-      <div className="flex gap-1 mb-5 bg-secondary/60 rounded-2xl p-1 border border-border">
+    <div className="w-full space-y-3">
+      {/* Compact Rate Type Toggle */}
+      <div className="flex items-center justify-end gap-1">
         {[
-          { type: 'float', label: 'Floating Rate' },
-          { type: 'fixed', label: 'Fixed Rate' },
+          { type: 'float', label: 'Float' },
+          { type: 'fixed', label: 'Fixed' },
         ].map(({ type, label }) => (
           <button
             key={type}
             onClick={() => { setRateType(type); setRate(null); setToAmount(''); lastFetchRef.current = null; }}
-            className={`flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200 border ${
               rateType === type
-                ? 'bg-card text-foreground shadow-sm border border-border'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-primary/10 border-primary/40 text-primary'
+                : 'border-border text-muted-foreground hover:text-foreground hover:border-border/80'
             }`}
           >
             {label}
@@ -222,72 +222,89 @@ function SwapTab({ coins, onOrderCreated }) {
       </div>
 
       {step === 1 ? (
-        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-          <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-            <CoinSelector coins={coins} selected={fromCcy} onSelect={setFromCcy} label="You send" />
-            <div className="mt-3">
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-3">
+          {/* You Send */}
+          <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-muted-foreground">You Send</span>
+              {limits && (
+                <span className="text-[10px] text-muted-foreground">
+                  Min: {limits.min} — Max: {limits.max} {fromCcy}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              <CoinSelector coins={coins} selected={fromCcy} onSelect={setFromCcy} />
               <input
                 type="number"
                 value={fromAmount}
                 onChange={e => { setFromAmount(e.target.value); lastFetchRef.current = null; }}
                 placeholder="0.00"
-                className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
+                className="flex-1 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 text-right"
               />
-              {limits && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Min: <span className="text-foreground/70">{limits.min}</span> — Max: <span className="text-foreground/70">{limits.max}</span> {fromCcy}
-                </p>
-              )}
             </div>
           </div>
 
-          <div className="flex justify-center my-2">
+          {/* Swap arrow */}
+          <div className="flex justify-center">
             <button
               onClick={handleSwapCurrencies}
-              className="w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all duration-200 group"
+              className="w-9 h-9 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all duration-200 group"
             >
               <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
             </button>
           </div>
 
+          {/* You Receive */}
           <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-            <CoinSelector coins={coins} selected={toCcy} onSelect={setToCcy} label="You receive" />
-            <div className="mt-3 flex items-center gap-2">
-              {rateLoading ? (
-                <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-              ) : (
-                <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>
-                  {toAmount || '0.00'}
-                </p>
-              )}
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-muted-foreground">You Receive</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <CoinSelector coins={coins} selected={toCcy} onSelect={setToCcy} />
+              <div className="flex-1 text-right">
+                {rateLoading ? (
+                  <Loader2 className="w-5 h-5 text-muted-foreground animate-spin ml-auto" />
+                ) : (
+                  <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>
+                    {toAmount || '0.00'}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
           <RateInfo rate={rate} loading={rateLoading} fromCcy={fromCcy} toCcy={toCcy} rateType={rateType} />
 
           {error && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 text-sm text-destructive text-center">
-              {error}
-            </motion.p>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
+              <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+              <p className="text-sm text-destructive">{error}</p>
+            </motion.div>
           )}
 
           <Button
             onClick={handleContinue}
             disabled={!fromAmount || rateLoading || !rate}
-            className="w-full mt-4 h-12 text-base font-semibold glow-cyan"
+            className="w-full h-12 text-base font-semibold glow-cyan"
           >
             Continue <ArrowRight className="ml-2 w-4 h-4" />
           </Button>
         </motion.div>
       ) : (
-        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-3">
+          {/* Trade summary */}
           <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
-            <div className="text-center">
+            <div>
+              <p className="text-xs text-muted-foreground mb-0.5">You Send</p>
               <p className="text-2xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
               <p className="text-sm text-muted-foreground">{fromCcy}</p>
             </div>
-            <ArrowRight className="w-5 h-5 text-primary" />
-            <div className="text-center">
+            <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <ArrowRight className="w-4 h-4 text-primary" />
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground mb-0.5">You Receive</p>
               <p className="text-2xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
               <p className="text-sm text-muted-foreground">{toCcy}</p>
             </div>
@@ -313,15 +330,16 @@ function SwapTab({ coins, onOrderCreated }) {
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="Enter your email for order updates (optional)"
+              placeholder="Email for order updates (optional)"
               className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
             />
           </div>
 
           {error && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-destructive">
-              {error}
-            </motion.p>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
+              <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+              <p className="text-sm text-destructive">{error}</p>
+            </motion.div>
           )}
 
           <div className="flex gap-3">
