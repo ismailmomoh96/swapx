@@ -10,6 +10,8 @@ import RateInfo from './RateInfo';
 import QuidaxOrderModal from '@/components/quidax/QuidaxOrderModal';
 import QuidaxOrderHistory from '@/components/quidax/QuidaxOrderHistory';
 import CoinIcon from '@/components/us/CoinIcon';
+import USBuyTab from '@/components/us/USBuyTab';
+import USSellTab from '@/components/us/USSellTab';
 
 const RATE_REFRESH_INTERVAL = 12000;
 
@@ -822,8 +824,8 @@ export default function SwapWidget({ onOrderCreated, coins = [] }) {
           transition={{ duration: 0.15 }}
         >
           {activeTab === 'swap' && <SwapTab coins={coins} onOrderCreated={onOrderCreated} />}
-          {activeTab === 'buy'  && <BuyTab />}
-          {activeTab === 'sell' && <SellTab />}
+          {activeTab === 'buy'  && <USBuyTab />}
+          {activeTab === 'sell' && <USSellTab />}
         </motion.div>
       </AnimatePresence>
     </div>
