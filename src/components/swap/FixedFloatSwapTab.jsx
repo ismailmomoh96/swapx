@@ -1,0 +1,476 @@
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle } from 'lucide-react';
+import QRCode from 'react-qr-code';
+import { Button } from '@/components/ui/button';
+import { motion } from 'framer-motion';
+import { base44 } from '@/api/base44Client';
+import { formatAmount } from '@/utils/format';
+import { useAuth } from '@/lib/AuthContext';
+import CoinIcon from '@/components/us/CoinIcon';
+
+const RATE_REFRESH_MS = 12000;
+
+const RATE_TYPE_KEY = 'swapx_rate_type';
+
+// Fallback coin list before FixedFloat API loads
+const DEFAULTS = [
+  { code: 'BTC',  name: 'Bitcoin',       network: 'BTC' },
+  { code: 'ETH',  name: 'Ethereum',      network: 'ETH' },
+  { code: 'SOL',  name: 'Solana',        network: 'SOL' },
+  { code: 'XRP',  name: 'XRP',           network: 'XRP' },
+  { code: 'LTC',  name: 'Litecoin',      network: 'LTC' },
+  { code: 'BNB',  name: 'BNB',           network: 'BSC' },
+  { code: 'DOGE', name: 'Dogecoin',      network: 'DOGE' },
+  { code: 'ADA',  name: 'Cardano',       network: 'ADA' },
+  { code: 'USDT', name: 'Tether (TRC20)',network: 'TRX' },
+  { code: 'USDT', name: 'Tether (ERC20)',network: 'ETH' },
+  { code: 'XMR',  name: 'Monero',        network: 'XMR' },
+  { code: 'TRX',  name: 'Tron',          network: 'TRX' },
+];
+
+// ─── Coin Picker (matches USSwapTab CoinPicker style) ─────────────────────────
+function CoinPicker({ coins, value, onChange, label }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const ref = useRef(null);
+
+  const list = (coins && coins.length) ? coins : DEFAULTS;
+  // value is coin.code (uppercase, e.g. "BTC")
+  const selected = list.find(c => c.code === value) || list[0];
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const q = search.toLowerCase();
+  const filtered = list.filter(c =>
+    c.code?.toLowerCase().includes(q) ||
+    c.name?.toLowerCase().includes(q) ||
+    c.network?.toLowerCase().includes(q)
+  ).slice(0, 50);
+
+  return (
+    <div ref={ref} className="relative">
+      <p className="text-xs text-muted-foreground font-medium mb-1.5">{label}</p>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-all"
+      >
+        <CoinIcon ticker={selected?.code} size={22} />
+        <span className="font-semibold text-sm text-foreground">
+          {selected?.code}
+          {selected?.network && selected.network !== selected.code && (
+            <span className="ml-1 text-[10px] text-muted-foreground font-normal">({selected.network})</span>
+          )}
+        </span>
+        <svg className="w-3 h-3 text-muted-foreground ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="absolute top-full left-0 mt-1.5 z-50 bg-card border border-border rounded-2xl shadow-xl w-64 overflow-hidden">
+          <div className="p-2 border-b border-border">
+            <input
+              autoFocus
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search coin or network…"
+              className="w-full bg-secondary rounded-lg px-3 py-1.5 text-sm outline-none text-foreground placeholder:text-muted-foreground"
+            />
+          </div>
+          <div className="max-h-52 overflow-y-auto p-1">
+            {filtered.map((c, i) => (
+              <button
+                key={`${c.code}-${c.network}-${i}`}
+                onClick={() => { onChange(c.code, c); setOpen(false); setSearch(''); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm hover:bg-secondary transition-colors text-left ${value === c.code ? 'bg-primary/10 text-primary' : 'text-foreground'}`}
+              >
+                <CoinIcon ticker={c.code} size={22} />
+                <div className="flex-1 min-w-0">
+                  <span className="font-semibold">{c.code}</span>
+                  {c.network && c.network !== c.code && (
+                    <span className="ml-1 text-[10px] text-muted-foreground bg-secondary px-1.5 py-0.5 rounded">{c.network}</span>
+                  )}
+                  <p className="text-[11px] text-muted-foreground truncate">{c.name}</p>
+                </div>
+              </button>
+            ))}
+            {filtered.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">No results</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CopyButton({ value }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={() => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
+      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors text-xs font-medium flex-shrink-0"
+    >
+      {copied
+        ? <><CheckCheck className="w-3.5 h-3.5 text-primary" /><span className="text-primary">Copied!</span></>
+        : <><Copy className="w-3.5 h-3.5 text-muted-foreground" /><span className="text-muted-foreground">Copy</span></>
+      }
+    </button>
+  );
+}
+
+// ─── Main Component ────────────────────────────────────────────────────────────
+export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
+  const { user } = useAuth();
+
+  const [rateType, setRateType] = useState(() => localStorage.getItem(RATE_TYPE_KEY) || 'float');
+  const [fromCcy, setFromCcy] = useState('BTC');
+  const [toCcy, setToCcy]     = useState('ETH');
+  const [fromCoin, setFromCoin] = useState(null);
+  const [toCoin, setToCoin]   = useState(null);
+  const [fromAmount, setFromAmount] = useState('');
+  const [toAmount, setToAmount]   = useState('');
+  const [rate, setRate]           = useState(null);
+  const [limits, setLimits]       = useState(null);
+  const [rateLoading, setRateLoading] = useState(false);
+  const [error, setError]         = useState('');
+  const [step, setStep]           = useState(1);
+  const [toAddress, setToAddress] = useState('');
+  const [email, setEmail]         = useState('');
+  const [creating, setCreating]   = useState(false);
+  const [order, setOrder]         = useState(null);
+
+  const lastFetchRef = useRef('');
+  const refreshTimer = useRef(null);
+
+  // Persist rate type choice
+  const handleRateType = (t) => {
+    setRateType(t);
+    localStorage.setItem(RATE_TYPE_KEY, t);
+    setRate(null); setToAmount(''); lastFetchRef.current = '';
+  };
+
+  // Resolve coin objects from the list
+  useEffect(() => {
+    const list = coins.length ? coins : DEFAULTS;
+    setFromCoin(list.find(c => c.code === fromCcy) || list[0]);
+    setToCoin(list.find(c => c.code === toCcy) || list[1]);
+  }, [fromCcy, toCcy, coins]);
+
+  const fetchRate = useCallback(async (fc, tc, amt) => {
+    if (!fc || !tc || !amt || isNaN(parseFloat(amt))) return;
+    const key = `${fc}${tc}${amt}${rateType}`;
+    if (lastFetchRef.current === key) return;
+    lastFetchRef.current = key;
+    setRateLoading(true);
+    setError('');
+    try {
+      const res = await base44.functions.invoke('fixedfloat', {
+        action: 'getRate',
+        params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: rateType }
+      });
+      const d = res.data;
+      if (d?.code === 0 && d?.data) {
+        setRate(d.data);
+        setLimits({ min: d.data.from?.min, max: d.data.from?.max });
+        setToAmount(String(d.data.to?.amount || ''));
+        setError('');
+      } else if (d?.msg) {
+        setError(d.code === -1 ? 'Rate temporarily unavailable — try again shortly.' : d.msg);
+        setRate(null); setToAmount('');
+      }
+    } catch {
+      setError('Failed to fetch rate. Please try again.');
+    } finally {
+      setRateLoading(false);
+    }
+  }, [rateType]);
+
+  useEffect(() => {
+    if (!fromAmount || isNaN(parseFloat(fromAmount))) { setToAmount(''); setRate(null); return; }
+    const t = setTimeout(() => fetchRate(fromCcy, toCcy, fromAmount), 500);
+    return () => clearTimeout(t);
+  }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
+
+  useEffect(() => {
+    if (refreshTimer.current) clearInterval(refreshTimer.current);
+    refreshTimer.current = setInterval(() => {
+      if (fromAmount) { lastFetchRef.current = ''; fetchRate(fromCcy, toCcy, fromAmount); }
+    }, RATE_REFRESH_MS);
+    return () => clearInterval(refreshTimer.current);
+  }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
+
+  const handleSwapCurrencies = () => {
+    setFromCcy(toCcy); setToCcy(fromCcy);
+    setFromAmount(toAmount); setToAmount('');
+    setRate(null); lastFetchRef.current = '';
+  };
+
+  const handleContinue = () => {
+    if (!fromAmount || isNaN(parseFloat(fromAmount))) return setError('Please enter an amount');
+    if (limits?.min && parseFloat(fromAmount) < parseFloat(limits.min)) return setError(`Minimum: ${limits.min} ${fromCcy}`);
+    if (limits?.max && parseFloat(fromAmount) > parseFloat(limits.max)) return setError(`Maximum: ${limits.max} ${fromCcy}`);
+    if (!rate) return setError('Waiting for rate — please try again');
+    setError(''); setStep(2);
+  };
+
+  const handleCreateOrder = async () => {
+    if (!toAddress.trim()) return setError('Recipient address is required');
+    setCreating(true); setError('');
+    try {
+      const res = await base44.functions.invoke('createOrder', {
+        from: fromCcy,
+        to: toCcy,
+        amount: parseFloat(fromAmount),
+        address: toAddress.trim(),
+        email: email.trim() || null,
+        userId: user?.email || null,
+        userAgent: navigator.userAgent,
+        language: navigator.language,
+        refSource: localStorage.getItem('swapx_ref') || 'direct',
+      });
+      const d = res.data;
+      if (d?.error) { setError(d.error); setCreating(false); return; }
+      const orderData = {
+        order_id: d.id,
+        token: d.token,
+        deposit_address: d.payinAddress,
+        from_amount: d.expectedAmount,
+        to_amount: d.receiveAmount,
+        from_currency: fromCcy,
+        to_currency: toCcy,
+        expires_at: d.expiresAt,
+        recipient_address: toAddress,
+        status: 'NEW',
+      };
+      setOrder({ ...orderData, payinAddress: d.payinAddress, fromAmount: d.expectedAmount, toAmount: d.receiveAmount, id: d.id });
+      setStep(3);
+      onOrderCreated?.(orderData);
+    } catch {
+      setError('Order creation failed. Please try again.');
+      setCreating(false);
+    }
+  };
+
+  // ── Step 3: Deposit instructions ────────────────────────────────────────────
+  if (step === 3 && order) {
+    return (
+      <div className="space-y-4">
+        <div className="text-center space-y-1">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
+            <ArrowRight className="w-6 h-6 text-primary" />
+          </div>
+          <h3 className="font-space font-bold text-lg text-foreground">Send Your Funds</h3>
+          <p className="text-xs text-muted-foreground">Order ID: <span className="font-mono text-foreground">{order.id}</span></p>
+        </div>
+
+        {/* Amount to send */}
+        <div className="bg-secondary/50 rounded-xl p-3 border border-border">
+          <p className="text-xs text-muted-foreground font-medium mb-1">Send exactly</p>
+          <div className="flex items-center gap-2 mt-1">
+            <CoinIcon ticker={fromCcy} size={24} />
+            <p className="text-xl font-space font-bold text-foreground">
+              {formatAmount(order.fromAmount)} <span className="text-primary">{fromCcy}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* QR + Address */}
+        <div className="bg-secondary/50 rounded-xl p-4 border border-border space-y-3">
+          <p className="text-xs text-muted-foreground font-medium">To this {fromCcy} deposit address</p>
+          <div className="flex flex-col items-center gap-2">
+            <div className="bg-white p-3 rounded-2xl inline-block">
+              <QRCode value={order.payinAddress} size={160} bgColor="#ffffff" fgColor="#0a0f1e" level="M" />
+            </div>
+            <p className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
+          </div>
+          <div className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2.5">
+            <p className="font-mono text-xs text-foreground break-all flex-1 leading-relaxed">{order.payinAddress}</p>
+            <CopyButton value={order.payinAddress} />
+          </div>
+        </div>
+
+        {/* You receive */}
+        <div className="bg-secondary/40 rounded-xl p-3 border border-border flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">You will receive ≈</span>
+          <div className="flex items-center gap-1.5">
+            <CoinIcon ticker={toCcy} size={16} />
+            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCcy}</span>
+          </div>
+        </div>
+
+        <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
+
+        <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); setRate(null); lastFetchRef.current = ''; }} className="w-full">
+          New Swap
+        </Button>
+      </div>
+    );
+  }
+
+  // ── Step 2: Address entry ────────────────────────────────────────────────────
+  if (step === 2) {
+    return (
+      <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-3">
+        {/* Trade summary */}
+        <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
+          <div className="text-center flex flex-col items-center gap-1">
+            <CoinIcon ticker={fromCcy} size={28} />
+            <p className="text-xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
+            <p className="text-sm text-muted-foreground">{fromCcy}</p>
+          </div>
+          <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+            <ArrowRight className="w-4 h-4 text-primary" />
+          </div>
+          <div className="text-center flex flex-col items-center gap-1">
+            <CoinIcon ticker={toCcy} size={28} />
+            <p className="text-xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
+            <p className="text-sm text-muted-foreground">{toCcy}</p>
+          </div>
+        </div>
+
+        {/* Rate type badge */}
+        <div className="flex items-center justify-center">
+          <span className={`text-xs px-3 py-1 rounded-full border font-medium ${rateType === 'fixed' ? 'bg-accent/10 border-accent/40 text-accent' : 'bg-primary/10 border-primary/40 text-primary'}`}>
+            {rateType === 'fixed' ? '🔒 Fixed Rate' : '〜 Floating Rate'}
+          </span>
+        </div>
+
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            Recipient {toCcy} Address <span className="text-destructive">*</span>
+          </label>
+          <input
+            value={toAddress}
+            onChange={e => setToAddress(e.target.value)}
+            placeholder={`Your ${toCcy} wallet address`}
+            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
+          />
+        </div>
+
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            Email <span className="text-muted-foreground/50">(optional — for status updates)</span>
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="your@email.com"
+            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
+          />
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
+            <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+            <p className="text-sm text-destructive">{error}</p>
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          <Button variant="outline" onClick={() => setStep(1)} className="flex-1 h-11">Back</Button>
+          <Button onClick={handleCreateOrder} disabled={creating} className="flex-1 h-11 font-semibold glow-cyan">
+            {creating ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            {creating ? 'Creating...' : 'Create Swap'}
+          </Button>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // ── Step 1: Rate calculator ──────────────────────────────────────────────────
+  return (
+    <div className="space-y-3">
+      {/* Compact Rate Type selector */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted-foreground font-medium">Rate type</span>
+        <div className="flex items-center gap-1 bg-secondary/60 rounded-full p-0.5 border border-border">
+          {[
+            { type: 'float', label: 'Floating' },
+            { type: 'fixed', label: 'Fixed' },
+          ].map(({ type, label }) => (
+            <button
+              key={type}
+              onClick={() => handleRateType(type)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200 ${
+                rateType === type
+                  ? 'bg-card text-foreground shadow-sm border border-border'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* You Send */}
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
+        <CoinPicker coins={coins} value={fromCcy} onChange={(code, coin) => { setFromCcy(code); if (coin) setFromCoin(coin); lastFetchRef.current = ''; }} label="You send" />
+        <input
+          type="number"
+          value={fromAmount}
+          onChange={e => { setFromAmount(e.target.value); lastFetchRef.current = ''; }}
+          placeholder="0.00"
+          className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3"
+        />
+        {limits && (
+          <p className="text-xs text-muted-foreground mt-1">
+            Min: <span className="text-foreground/80">{limits.min}</span> — Max: <span className="text-foreground/80">{limits.max}</span> {fromCcy}
+          </p>
+        )}
+      </div>
+
+      {/* Swap direction button */}
+      <div className="flex justify-center">
+        <button
+          onClick={handleSwapCurrencies}
+          className="w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
+        >
+          <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+        </button>
+      </div>
+
+      {/* You Receive */}
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+        <CoinPicker coins={coins} value={toCcy} onChange={(code, coin) => { setToCcy(code); if (coin) setToCoin(coin); lastFetchRef.current = ''; }} label="You receive" />
+        <div className="mt-3">
+          {rateLoading
+            ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount || '0.00'}</p>
+          }
+        </div>
+      </div>
+
+      {/* Rate info row */}
+      {toAmount && !rateLoading && rate && (
+        <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+          <span>
+            Rate: 1 {fromCcy} ≈ {rate.to?.rate ? parseFloat(rate.to.rate).toFixed(6) : '—'} {toCcy}
+          </span>
+          <span className={rateType === 'fixed' ? 'text-accent' : 'text-primary'}>
+            {rateType === 'fixed' ? '🔒 Fixed' : '〜 Floating'}
+          </span>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
+          <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+          <p className="text-sm text-destructive">{error}</p>
+        </div>
+      )}
+
+      <Button
+        onClick={handleContinue}
+        disabled={!fromAmount || rateLoading || !rate}
+        className="w-full h-12 text-base font-semibold glow-cyan"
+      >
+        Continue <ArrowRight className="ml-2 w-4 h-4" />
+      </Button>
+    </div>
+  );
+}
