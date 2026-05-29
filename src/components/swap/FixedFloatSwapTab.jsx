@@ -384,32 +384,21 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
   // ── Step 1: Rate calculator ──────────────────────────────────────────────────
   return (
     <div className="space-y-3">
-      {/* Compact Rate Type selector */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground font-medium">Rate type</span>
-        <div className="flex items-center gap-1 bg-secondary/60 rounded-full p-0.5 border border-border">
-          {[
-            { type: 'float', label: 'Floating' },
-            { type: 'fixed', label: 'Fixed' },
-          ].map(({ type, label }) => (
-            <button
-              key={type}
-              onClick={() => handleRateType(type)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all duration-200 ${
-                rateType === type
-                  ? 'bg-card text-foreground shadow-sm border border-border'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* You Send */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
-        <CoinPicker coins={coins} value={fromCcy} onChange={(code, coin) => { setFromCcy(code); if (coin) setFromCoin(coin); lastFetchRef.current = ''; }} label="You send" />
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="text-xs text-muted-foreground font-medium">You send</span>
+          <select
+            value={rateType}
+            onChange={e => handleRateType(e.target.value)}
+            className="bg-secondary/60 border border-border rounded-xl px-2.5 py-1 text-xs font-semibold text-muted-foreground outline-none cursor-pointer hover:border-primary/40 transition-colors appearance-none pr-5"
+            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 6px center' }}
+          >
+            <option value="float">Floating</option>
+            <option value="fixed">Fixed</option>
+          </select>
+        </div>
+        <CoinPicker coins={coins} value={fromCcy} onChange={(code, coin) => { setFromCcy(code); if (coin) setFromCoin(coin); lastFetchRef.current = ''; }} label="" />
         <input
           type="number"
           value={fromAmount}
@@ -436,7 +425,8 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
 
       {/* You Receive */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-        <CoinPicker coins={coins} value={toCcy} onChange={(code, coin) => { setToCcy(code); if (coin) setToCoin(coin); lastFetchRef.current = ''; }} label="You receive" />
+        <p className="text-xs text-muted-foreground font-medium mb-1.5">You receive</p>
+        <CoinPicker coins={coins} value={toCcy} onChange={(code, coin) => { setToCcy(code); if (coin) setToCoin(coin); lastFetchRef.current = ''; }} label="" />
         <div className="mt-3">
           {rateLoading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
