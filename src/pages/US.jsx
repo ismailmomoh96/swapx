@@ -7,6 +7,7 @@ import USTrustBar from '@/components/us/USTrustBar';
 import USSupportedCoins from '@/components/us/USSupportedCoins';
 import USProviders from '@/components/us/USProviders';
 import USFAQ from '@/components/us/USFAQ';
+import USFooter from '@/components/us/USFooter';
 
 export default function US() {
   const [coins, setCoins] = useState([]);
@@ -63,24 +64,8 @@ export default function US() {
         {/* FAQ */}
         <USFAQ />
 
-        {/* Footer CTA */}
-        <section className="py-16 px-4 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="max-w-2xl mx-auto space-y-4"
-          >
-            <h2 className="text-3xl font-space font-bold gradient-text">Ready to swap crypto?</h2>
-            <p className="text-muted-foreground">Join thousands of users trading crypto instantly with SwapX.</p>
-            <button
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex items-center gap-2 bg-primary text-primary-foreground font-semibold px-8 py-3 rounded-2xl hover:bg-primary/90 transition-all glow-cyan"
-            >
-              Get Started Now
-            </button>
-          </motion.div>
-        </section>
+        {/* Footer */}
+        <USFooter onSelectTab={(tab) => { setActiveTab(tab); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
       </main>
     </>
   );
