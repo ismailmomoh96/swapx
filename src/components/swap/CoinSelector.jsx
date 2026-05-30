@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Search, ChevronDown, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getCoinName, getActiveLang } from '@/lib/coinNames';
+import CoinIcon from '@/components/us/CoinIcon';
 
 export default function CoinSelector({ coins, selected, onSelect, label }) {
   const [open, setOpen] = useState(false);
@@ -19,7 +20,6 @@ export default function CoinSelector({ coins, selected, onSelect, label }) {
   }, [coins, search, lang]);
 
   const coin = coins?.find(c => c.code === selected);
-  const getImg = (c) => c?.logo || c?.image;
 
   return (
     <div className="relative">
@@ -29,13 +29,7 @@ export default function CoinSelector({ coins, selected, onSelect, label }) {
         className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-secondary border border-border hover:border-primary/50 transition-all duration-200 group"
       >
         <div className="flex items-center gap-2">
-          {getImg(coin) ? (
-            <img src={getImg(coin)} alt={coin.code} className="w-6 h-6 rounded-full" onError={(e) => { e.target.style.display='none'; }} />
-          ) : (
-            <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">
-              {selected?.slice(0,1) || '?'}
-            </div>
-          )}
+          <CoinIcon ticker={coin?.code} legacyTicker={coin?.code?.toLowerCase()} size={24} />
           <div className="text-left">
             <p className="font-semibold text-sm text-foreground">{coin?.code || 'Select'}</p>
             <p className="text-xs text-muted-foreground truncate max-w-[80px]">{coin?.network || getCoinName(coin?.code, coin?.name, lang) || ''}</p>
@@ -79,13 +73,7 @@ export default function CoinSelector({ coins, selected, onSelect, label }) {
                       onClick={() => { onSelect(c.code); setOpen(false); setSearch(''); }}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 hover:bg-primary/10 transition-colors ${selected === c.code ? 'bg-primary/10' : ''}`}
                     >
-                      {c.logo || c.image ? (
-                        <img src={c.logo || c.image} alt={c.code} className="w-7 h-7 rounded-full flex-shrink-0" onError={(e) => { e.target.style.display='none'; }} />
-                      ) : (
-                        <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary flex-shrink-0">
-                          {c.code?.slice(0,2)}
-                        </div>
-                      )}
+                      <CoinIcon ticker={c.code} legacyTicker={c.code?.toLowerCase()} size={28} />
                       <div className="text-left flex-1 min-w-0">
                         <p className="font-semibold text-sm text-foreground">{c.code}</p>
                         <p className="text-xs text-muted-foreground truncate">{getCoinName(c.code, c.name, lang)}</p>
