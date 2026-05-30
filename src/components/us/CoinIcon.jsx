@@ -14,7 +14,17 @@ function baseSymbol(legacyTicker = '', ticker = '') {
 
   // Strip concatenated network suffixes (legacyTicker style): "bnbbsc"→"bnb", "usdterc20"→"usdt"
   // Order matters — longer suffixes first
-  const suffixes = ['trc20', 'erc20', 'bep20', 'bep2', 'polygon', 'avax', 'bsc', 'arb', 'op20', 'sol'];
+  const suffixes = [
+    'trc20', 'erc20', 'bep20', 'bep2',
+    'polygon', 'avax', 'bsc', 'arb', 'op20',
+    // FixedFloat-specific suffixes
+    'arbitrum', 'optimism', 'base', 'cronos', 'fantom',
+    'ln',   // Lightning Network: BTCLN → BTC
+    'eth',  // e.g. AAVEETH → AAVE
+    'trx',  // e.g. USDTTRX → USDT
+    'sol',  // e.g. USDCSOL → USDC
+    'ton',
+  ];
   for (const s of suffixes) {
     if (raw.endsWith(s) && raw.length > s.length) {
       raw = raw.slice(0, -s.length);
