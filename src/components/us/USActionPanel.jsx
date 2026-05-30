@@ -11,8 +11,10 @@ const TABS = [
   { id: 'sell', label: 'Sell', icon: TrendingDown },
 ];
 
-export default function USActionPanel({ coins, coinsLoading }) {
-  const [activeTab, setActiveTab] = useState('swap');
+export default function USActionPanel({ coins, coinsLoading, activeTab: externalTab, setActiveTab: setExternalTab }) {
+  const [internalTab, setInternalTab] = useState('swap');
+  const activeTab = externalTab ?? internalTab;
+  const setActiveTab = setExternalTab ?? setInternalTab;
 
   return (
     <div className="w-full">

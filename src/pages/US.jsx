@@ -11,6 +11,7 @@ import USFAQ from '@/components/us/USFAQ';
 export default function US() {
   const [coins, setCoins] = useState([]);
   const [coinsLoading, setCoinsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('swap');
 
   useEffect(() => {
     console.log('[ChangeNOW] Fetching available currencies');
@@ -44,7 +45,7 @@ export default function US() {
                 transition={{ delay: 0.2 }}
                 className="glass rounded-3xl p-6 border border-border shadow-2xl"
               >
-                <USActionPanel coins={coins} coinsLoading={coinsLoading} />
+                <USActionPanel coins={coins} coinsLoading={coinsLoading} activeTab={activeTab} setActiveTab={setActiveTab} />
               </motion.div>
             </div>
           </div>
@@ -57,7 +58,7 @@ export default function US() {
         <USSupportedCoins coins={coins} />
 
         {/* Providers */}
-        <USProviders />
+        <USProviders onSelectTab={(tab) => { setActiveTab(tab); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
 
         {/* FAQ */}
         <USFAQ />
