@@ -9,6 +9,7 @@ import OrderDetailModal from '@/components/admin/OrderDetailModal';
 import QuidaxAdminTab from '@/components/admin/QuidaxAdminTab';
 import TransfiAdminTab from '@/components/admin/TransfiAdminTab';
 import ChangeNowAdminTab from '@/components/admin/ChangeNowAdminTab';
+import WaitlistAdminTab from '@/components/admin/WaitlistAdminTab';
 
 const STATUS_COLORS = {
   NEW: 'text-yellow-400 bg-yellow-400/10',
@@ -25,6 +26,7 @@ const PAGE_SIZE = 20;
 
 export default function Admin() {
   const [activeSection, setActiveSection] = useState('swaps');
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [maintenance, setMaintenance] = useState(false);
@@ -169,7 +171,7 @@ export default function Admin() {
 
         {/* Section tabs */}
         <div className="flex gap-2 mb-6">
-          {[{ id: 'swaps', label: 'Swaps (FixedFloat)' }, { id: 'quidax', label: 'Quidax NGN' }, { id: 'transfi', label: 'TransFi' }, { id: 'changenow', label: 'ChangeNOW' }].map(tab => (
+          {[{ id: 'swaps', label: 'Swaps (FixedFloat)' }, { id: 'quidax', label: 'Quidax NGN' }, { id: 'transfi', label: 'TransFi' }, { id: 'changenow', label: 'ChangeNOW' }, { id: 'waitlist', label: '📋 Waitlist' }].map(tab => (
             <button key={tab.id} onClick={() => setActiveSection(tab.id)}
               className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${activeSection === tab.id ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
               {tab.label}
@@ -205,7 +207,13 @@ export default function Admin() {
           </motion.div>
         )}
 
-        {activeSection !== 'quidax' && activeSection !== 'transfi' && activeSection !== 'changenow' && <>
+        {activeSection === 'waitlist' && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <WaitlistAdminTab />
+          </motion.div>
+        )}
+
+        {activeSection !== 'quidax' && activeSection !== 'transfi' && activeSection !== 'changenow' && activeSection !== 'waitlist' && <>
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[
