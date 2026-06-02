@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ArrowRight, AlertCircle, ChevronDown, Wallet, Globe, CreditCard, Clock } from 'lucide-react';
+import { ArrowRight, AlertCircle, ChevronDown, Wallet, CreditCard, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AnimatePresence, motion } from 'framer-motion';
 import { validateWalletAddress, getWalletValidationError } from '@/utils/walletValidation';
@@ -8,6 +8,7 @@ import { getCountryByCode } from '@/config/countriesConfig';
 import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 import CoinIcon from './CoinIcon';
 import WaitlistModal from './WaitlistModal';
+import CountryFiatDropdown from './CountryFiatDropdown';
 
 const PAYMENT_LABELS = {
   CARD: 'Credit / Debit Card',
@@ -109,19 +110,7 @@ export default function USBuyTab() {
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-muted-foreground">You Pay</span>
           {/* Country + Fiat */}
-          <div className="flex items-center gap-1.5">
-            <Globe className="w-3 h-3 text-muted-foreground" />
-            <select
-              value={country}
-              onChange={handleCountryChange}
-              className="bg-transparent text-xs font-semibold text-foreground outline-none cursor-pointer"
-            >
-              {['US','GB','EU','NG','GH','IN','BR','KE','ZA','AU','SG','CA'].map(c => {
-                const cd = getCountryByCode(c);
-                return cd ? <option key={c} value={c}>{cd.flag || c} {cd.fiatCurrency || c}</option> : null;
-              }).filter(Boolean)}
-            </select>
-          </div>
+          <CountryFiatDropdown value={country} onChange={(c) => handleCountryChange({ target: { value: c } })} includeEU={true} />
         </div>
         <div className="flex items-center gap-2">
           <span className="text-2xl font-space font-semibold text-muted-foreground/60">{fiatSymbol}</span>
@@ -167,7 +156,8 @@ export default function USBuyTab() {
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="absolute top-full mt-1.5 left-0 z-30 w-56 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                  className="absolute top-full mt-1.5 left-0 z-50 w-56 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                  style={{ backgroundColor: 'hsl(var(--card))' }}
                 >
                   <div className="p-2 max-h-52 overflow-y-auto">
                     {cryptos.map(asset => (

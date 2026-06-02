@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ArrowRight, AlertCircle, ChevronDown, Building2, Globe, Clock } from 'lucide-react';
+import { ArrowRight, AlertCircle, ChevronDown, Building2, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
@@ -7,6 +7,7 @@ import { getCountryByCode } from '@/config/countriesConfig';
 import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 import CoinIcon from './CoinIcon';
 import WaitlistModal from './WaitlistModal';
+import CountryFiatDropdown from './CountryFiatDropdown';
 
 const FIAT_SYMBOLS = { USD: '$', EUR: '€', GBP: '£', NGN: '₦', GHS: '₵', INR: '₹', BRL: 'R$', KES: 'KSh' };
 
@@ -135,7 +136,8 @@ export default function USSellTab() {
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="absolute top-full mt-1.5 left-0 z-30 w-56 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                  className="absolute top-full mt-1.5 left-0 z-50 w-56 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                  style={{ backgroundColor: 'hsl(var(--card))' }}
                 >
                   <div className="p-2 max-h-52 overflow-y-auto">
                     {assets.map(asset => (
@@ -200,19 +202,7 @@ export default function USSellTab() {
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-muted-foreground">You Receive</span>
-          <div className="flex items-center gap-1.5">
-            <Globe className="w-3 h-3 text-muted-foreground" />
-            <select
-              value={country}
-              onChange={handleCountryChange}
-              className="bg-transparent text-xs font-semibold text-foreground outline-none cursor-pointer"
-            >
-              {['US','GB','NG','GH','IN','BR','KE','ZA','AU','SG','CA'].map(c => {
-                const cd = getCountryByCode(c);
-                return cd ? <option key={c} value={c}>{cd.flag || c} {cd.fiatCurrency || c}</option> : null;
-              }).filter(Boolean)}
-            </select>
-          </div>
+          <CountryFiatDropdown value={country} onChange={(c) => handleCountryChange({ target: { value: c } })} includeEU={false} />
         </div>
         <div className="flex items-center gap-2">
           <span className="text-2xl font-space font-semibold text-muted-foreground/60">{fiatSymbol}</span>

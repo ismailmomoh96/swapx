@@ -37,7 +37,7 @@ export default function NetworkSelector({ value, onChange, crypto, label = 'Netw
       </button>
 
       {open && networks.length > 1 && (
-        <div className="absolute top-full left-0 mt-1 z-50 bg-card border border-border rounded-2xl shadow-xl w-full overflow-hidden">
+        <div className="absolute top-full left-0 mt-1 z-50 border border-border rounded-2xl shadow-xl w-full overflow-hidden" style={{ backgroundColor: 'hsl(var(--card))' }}>
           <div className="p-1">
             {networks.map(net => (
               <button

@@ -42,14 +42,14 @@ export default function CryptoSelector({ value, onChange, provider, label = 'Cry
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-1 z-50 bg-card border border-border rounded-2xl shadow-xl w-full min-w-max overflow-hidden">
+        <div className="absolute top-full left-0 mt-1 z-50 border border-border rounded-2xl shadow-xl w-full min-w-max overflow-hidden" style={{ backgroundColor: 'hsl(var(--card))' }}>
           <div className="p-2 border-b border-border">
             <input
               autoFocus
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search coin..."
-              className="w-full bg-secondary rounded-lg px-3 py-1.5 text-xs outline-none text-foreground placeholder:text-muted-foreground"
+              className="w-full rounded-lg px-3 py-1.5 text-xs outline-none text-foreground placeholder:text-muted-foreground border border-border" style={{ backgroundColor: 'hsl(var(--secondary))' }}
             />
           </div>
           <div className="max-h-48 overflow-y-auto p-1">
