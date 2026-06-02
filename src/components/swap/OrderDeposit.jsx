@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import CountdownTimer from '@/components/shared/CountdownTimer';
+import CoinIcon from '@/components/us/CoinIcon';
 
 
 function QRCodeDisplay({ value, size = 140 }) {
@@ -22,7 +23,7 @@ function QRCodeDisplay({ value, size = 140 }) {
 const ACTIVE_STATUSES = new Set(['NEW', 'PENDING']);
 const REDIRECT_STATUSES = new Set(['EXCHANGE', 'WITHDRAW', 'DONE']);
 
-export default function OrderDeposit({ order }) {
+export default function OrderDeposit({ order, coins = [] }) {
   console.log('ORDER_DEBUG:', JSON.stringify({ from_currency: order?.from_currency, to_currency: order?.to_currency, deposit_address: order?.deposit_address, from_amount: order?.from_amount, to_amount: order?.to_amount }));
   const [copied, setCopied] = useState('');
   const navigate = useNavigate();
@@ -72,6 +73,8 @@ const toAmount = order?.to_amount;
 const orderId = order?.order_id;
 const token = order?.token;
 const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : null;
+const fromCoin = coins.find(c => c.code === fromCcy);
+const toCoin = coins.find(c => c.code === toCcy);
 
 
   return (
@@ -123,6 +126,7 @@ const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : nul
         <p className="text-xs text-muted-foreground font-medium mb-2">Minimum Amount to Send</p>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
+            <CoinIcon legacyTicker={fromCcy?.toLowerCase()} ticker={fromCcy} logo={fromCoin?.logo} size={22} />
             <p className="text-xl font-space font-bold text-foreground">
               {formatAmount(depositAmount)} <span className="text-primary">{fromCcy}</span>
             </p>
@@ -139,6 +143,7 @@ const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : nul
           </button>
         </div>
         <div className="flex items-center gap-2 mt-2">
+          <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} logo={toCoin?.logo} size={16} />
           <p className="text-xs text-yellow-400">You will receive ≈{formatAmount(toAmount)} <span className="font-bold">{toCcy}</span></p>
         </div>
       </div>

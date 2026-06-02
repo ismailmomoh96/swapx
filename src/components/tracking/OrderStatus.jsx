@@ -3,6 +3,7 @@ import { formatAmount } from '@/utils/format';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import CountdownTimer from '@/components/shared/CountdownTimer';
+import CoinIcon from '@/components/us/CoinIcon';
 
 function QRCodeDisplay({ value, size = 130 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -77,8 +78,10 @@ function TxHash({ hash, network }) {
   );
 }
 
-export default function OrderStatus({ order }) {
+export default function OrderStatus({ order, coins = [] }) {
   if (!order) return null;
+  const fromCoin = coins.find(c => c.code === order.from_currency);
+  const toCoin = coins.find(c => c.code === order.to_currency);
 
   const status = order.status;
   const currentStep = STATUS_ORDER[status] ?? 0;
@@ -215,11 +218,17 @@ export default function OrderStatus({ order }) {
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Sending</p>
-            <p className="font-semibold text-foreground">{formatAmount(order.from_amount)} {order.from_currency}</p>
+            <div className="flex items-center gap-1.5">
+              <CoinIcon legacyTicker={order.from_currency?.toLowerCase()} ticker={order.from_currency} logo={fromCoin?.logo} size={18} />
+              <p className="font-semibold text-foreground">{formatAmount(order.from_amount)} {order.from_currency}</p>
+            </div>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Receiving</p>
-            <p className="font-semibold text-primary">{formatAmount(order.to_amount)} {order.to_currency}</p>
+            <div className="flex items-center gap-1.5">
+              <CoinIcon legacyTicker={order.to_currency?.toLowerCase()} ticker={order.to_currency} logo={toCoin?.logo} size={18} />
+              <p className="font-semibold text-primary">{formatAmount(order.to_amount)} {order.to_currency}</p>
+            </div>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Rate Type</p>

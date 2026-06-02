@@ -80,7 +80,7 @@ export default function Home() {
                 <AnimatePresence mode="wait">
                   {createdOrder ? (
                     <motion.div key="deposit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <OrderDeposit order={createdOrder} />
+                      <OrderDeposit order={createdOrder} coins={coins} />
                       <button
                         onClick={() => setCreatedOrder(null)}
                         className="mt-4 w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-2"

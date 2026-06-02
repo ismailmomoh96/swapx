@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import OrderStatus from '@/components/tracking/OrderStatus';
 
+
 const REFRESH_INTERVAL = 15000;
 
 const STATUS_MAP = {
@@ -25,10 +26,20 @@ export default function TrackOrder() {
 
   const [orderId, setOrderId] = useState(params.get('id') || '');
   const [order, setOrder] = useState(null);
+  const [coins, setCoins] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const timerRef = useRef(null);
+
+  useEffect(() => {
+    base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
+      .then(res => {
+        const d = res.data;
+        if (d?.data) setCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
+      })
+      .catch(() => {});
+  }, []);
 
   const fetchOrder = async (id) => {
     if (!id) return;
@@ -168,7 +179,7 @@ export default function TrackOrder() {
                 </button>
               </div>
             )}
-            <OrderStatus order={order} />
+            <OrderStatus order={order} coins={coins} />
           </div>
         )}
       </div>
