@@ -26,7 +26,7 @@ export default function USHero() {
       </h1>
 
       <p className="text-lg text-muted-foreground leading-relaxed">
-        Exchange 300+ cryptocurrencies instantly with deep liquidity and competitive rates. No sign-up required.
+        Exchange 1288+ cryptocurrencies instantly with deep liquidity and competitive rates. No sign-up required.
       </p>
 
       <div className="grid grid-cols-3 gap-3">
@@ -37,7 +37,7 @@ export default function USHero() {
           </div>
         ))}
         {[
-          { value: '300+', label: 'Cryptocurrencies' },
+          { value: '1288+', label: 'Cryptocurrencies' },
           { value: '< 5 min', label: 'Avg. Swap Time' },
           { value: '0 Fees', label: 'Hidden Charges' },
         ].map(({ value, label }) => (
