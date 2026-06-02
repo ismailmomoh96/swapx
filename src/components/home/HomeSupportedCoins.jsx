@@ -28,7 +28,7 @@ function CoinPill({ ticker, name }) {
 }
 
 export default function HomeSupportedCoins({ coins }) {
-  const total = coins.length || 188;
+  const total = 188;
 
   return (
     <section className="py-16 px-4">
