@@ -96,7 +96,6 @@ export default function USFooter({ onSelectTab }) {
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-secondary/30 hover:border-primary/40 hover:bg-secondary/60 transition-all w-fit"
                 >
                   <img src="https://kursoff.biz/public/uploads/images/logo_part_kursoff.png" alt="KursOff" className="h-4 w-auto" />
-                  <span className="text-xs text-muted-foreground">KursOff</span>
                 </a>
                 <a
                   href="http://www.okchanger.com/?a=70531"
@@ -137,12 +136,13 @@ export default function USFooter({ onSelectTab }) {
       </div>
 
       {/* ── Bottom Bar ───────────────────────────────────────── */}
-      <div className="border-t border-border">
-        <div className="max-w-6xl mx-auto px-6 py-5">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
-            <span className="text-xs text-muted-foreground/50">Powered by trusted liquidity, payment, and monitoring partners.</span>
-          </div>
+      <div className="max-w-6xl mx-auto px-6">
+        <div className="border-t border-border" />
+      </div>
+      <div className="max-w-6xl mx-auto px-6 py-5">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
+          <span className="text-xs text-muted-foreground/50">Powered by trusted liquidity, payment, and monitoring partners.</span>
         </div>
       </div>
     </footer>
