@@ -1,0 +1,23 @@
+{
+  "name": "WaitlistEntry",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Email address of the waitlist subscriber"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "buy",
+        "sell",
+        "both"
+      ],
+      "default": "buy",
+      "description": "Which service they signed up for"
+    }
+  },
+  "required": [
+    "email"
+  ]
+}

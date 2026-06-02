@@ -1,17 +1,33 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Mail, CheckCircle2, X } from 'lucide-react';
+import { Mail, CheckCircle2, X, Loader2 } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
 
 export default function WaitlistModal({ open, onClose, type = 'buy' }) {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (email) setSubmitted(true);
+    if (!email) return;
+    setLoading(true);
+    setErrorMsg('');
+    const res = await base44.functions.invoke('joinWaitlist', { email, type });
+    setLoading(false);
+    if (res.data?.alreadyExists) {
+      setErrorMsg("You're already on the waitlist.");
+      return;
+    }
+    if (res.data?.error) {
+      setErrorMsg(res.data.error);
+      return;
+    }
+    setSubmitted(true);
   };
 
-  const handleClose = () => { setEmail(''); setSubmitted(false); onClose(); };
+  const handleClose = () => { setEmail(''); setSubmitted(false); setErrorMsg(''); onClose(); };
 
   return (
     <AnimatePresence>
@@ -61,16 +77,18 @@ export default function WaitlistModal({ open, onClose, type = 'buy' }) {
                     type="email"
                     required
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
+                    onChange={e => { setEmail(e.target.value); setErrorMsg(''); }}
                     placeholder="Enter your email"
                     className="w-full h-10 rounded-xl bg-secondary border border-border px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-colors"
                   />
+                  {errorMsg && <p className="text-xs text-destructive">{errorMsg}</p>}
                   <button
                     type="submit"
-                    className="w-full h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
+                    disabled={loading}
+                    className="w-full h-10 rounded-xl text-sm font-semibold transition-all duration-200 border flex items-center justify-center gap-2 disabled:opacity-60"
                     style={{ background: 'hsl(262 80% 65% / 0.18)', borderColor: 'hsl(262 80% 65% / 0.4)', color: 'hsl(262 80% 65%)' }}
                   >
-                    Notify Me
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Notify Me'}
                   </button>
                 </form>
               </>
