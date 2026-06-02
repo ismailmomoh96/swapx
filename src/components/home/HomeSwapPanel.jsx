@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeftRight } from 'lucide-react';
 import SwapWidget from '@/components/swap/SwapWidget';
 import OrderDeposit from '@/components/swap/OrderDeposit';
 
@@ -9,14 +8,6 @@ export default function HomeSwapPanel({ coins, isRestricted }) {
 
   return (
     <div className="w-full">
-      {/* Tab header — matches USActionPanel style but single tab */}
-      <div className="flex gap-1 mb-6 bg-secondary/60 rounded-2xl p-1 border border-border">
-        <div className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold bg-card text-foreground shadow-sm border border-border">
-          <ArrowLeftRight className="w-4 h-4 text-primary" />
-          {createdOrder ? 'Send Deposit' : 'Swap Crypto'}
-        </div>
-      </div>
-
       {isRestricted ? (
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto">
