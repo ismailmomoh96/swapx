@@ -1,14 +1,92 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowRight, Loader2, AlertCircle, RefreshCw, ChevronDown, Wallet, Globe, CreditCard } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { ArrowRight, AlertCircle, ChevronDown, Wallet, Globe, CreditCard, Mail, CheckCircle2, X, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 import { AnimatePresence, motion } from 'framer-motion';
-import TransfiOrderModal from './TransfiOrderModal';
 import { validateWalletAddress, getWalletValidationError } from '@/utils/walletValidation';
 import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
 import { getCountryByCode } from '@/config/countriesConfig';
 import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 import CoinIcon from './CoinIcon';
+
+function WaitlistModal({ open, onClose }) {
+  const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (email) setSubmitted(true);
+  };
+
+  const handleClose = () => { setEmail(''); setSubmitted(false); onClose(); };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={handleClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+            transition={{ duration: 0.2 }}
+            className="glass rounded-3xl border border-accent/30 p-6 w-full max-w-sm relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <button onClick={handleClose} className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+            {submitted ? (
+              <div className="text-center py-4">
+                <div className="w-12 h-12 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle2 className="w-6 h-6 text-accent" />
+                </div>
+                <h3 className="font-space font-bold text-lg text-foreground mb-2">You're on the list!</h3>
+                <p className="text-sm text-muted-foreground">We'll notify you at <span className="text-foreground font-medium">{email}</span> when fiat buy launches.</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center">
+                    <Mail className="w-5 h-5 text-accent" />
+                  </div>
+                  <div>
+                    <h3 className="font-space font-bold text-lg text-foreground">Join the Waitlist</h3>
+                    <p className="text-xs text-muted-foreground">Fiat Buy — launching soon</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+                  Be the first to know when fiat buy services go live on SwapX.
+                </p>
+                <form onSubmit={handleSubmit} className="space-y-3">
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    className="w-full h-10 rounded-xl bg-secondary border border-border px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
+                    style={{ background: 'hsl(262 80% 65% / 0.18)', borderColor: 'hsl(262 80% 65% / 0.4)', color: 'hsl(262 80% 65%)' }}
+                  >
+                    Notify Me
+                  </button>
+                </form>
+              </>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 const PAYMENT_LABELS = {
   CARD: 'Credit / Debit Card',
@@ -29,9 +107,8 @@ export default function USBuyTab() {
   const [paymentMethod, setPaymentMethod] = useState('CARD');
   const [amount, setAmount]         = useState('');
   const [wallet, setWallet]         = useState('');
-  const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
-  const [modal, setModal]           = useState(null);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [initLoading, setInitLoading] = useState(true);
   const [showCryptoDropdown, setShowCryptoDropdown] = useState(false);
   const dropdownRef = useRef(null);
@@ -74,29 +151,7 @@ export default function USBuyTab() {
     setShowCryptoDropdown(false);
   };
 
-  const handleBuy = async () => {
-    if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
-    const walletError = getWalletValidationError(wallet, network);
-    if (walletError) return setError(walletError);
-    setError('');
-    setLoading(true);
-    try {
-      const res = await base44.functions.invoke('transfi', {
-        action: 'createOrder',
-        params: { walletAddress: wallet.trim(), fiatAmount: parseFloat(amount), fiatCurrency: fiat, cryptoCurrency: crypto, cryptoNetwork: network, paymentType: paymentMethod, country },
-      });
-      const d = res.data;
-      if (d?.error) return setError(d.error);
-      if (!d?.paymentUrl) return setError('Failed to create order. Please try again.');
-      setModal({ orderId: d.orderId, paymentUrl: d.paymentUrl });
-      setAmount('');
-      setWallet('');
-    } catch (e) {
-      setError(e.message || 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
+
 
   const walletValid = wallet ? validateWalletAddress(wallet, network) : true;
   const walletError = wallet && !walletValid ? getWalletValidationError(wallet, network) : null;
@@ -282,35 +337,18 @@ export default function USBuyTab() {
         )}
       </div>
 
-      {/* Error */}
-      {error && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
-          <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
-          <p className="text-sm text-destructive">{error}</p>
-        </motion.div>
-      )}
-
       {/* CTA */}
       <Button
-        onClick={handleBuy}
-        disabled={loading || !amount || !walletValid || !!walletError}
-        className="w-full h-12 text-base font-semibold glow-cyan"
+        onClick={() => setWaitlistOpen(true)}
+        className="w-full h-12 text-base font-semibold"
+        style={{ background: 'hsl(262 80% 65% / 0.18)', borderColor: 'hsl(262 80% 65% / 0.4)', color: 'hsl(262 80% 65%)', border: '1px solid hsl(262 80% 65% / 0.4)' }}
       >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-        {loading ? 'Creating Order…' : <>Buy {crypto} <ArrowRight className="ml-2 w-4 h-4" /></>}
+        <Clock className="w-4 h-4 mr-2" />
+        Join Waitlist
       </Button>
+      <p className="text-center text-xs text-muted-foreground/70">Fiat Buy &amp; Sell launching soon.</p>
 
-      {/* Modal */}
-      <AnimatePresence>
-        {modal && (
-          <TransfiOrderModal
-            orderId={modal.orderId}
-            paymentUrl={modal.paymentUrl}
-            onClose={() => setModal(null)}
-            onComplete={() => setModal(null)}
-          />
-        )}
-      </AnimatePresence>
+      <WaitlistModal open={waitlistOpen} onClose={() => setWaitlistOpen(false)} />
     </div>
   );
 }
