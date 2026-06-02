@@ -29,22 +29,19 @@ export default function USHero() {
         Exchange 300+ cryptocurrencies instantly with deep liquidity and competitive rates. No sign-up required.
       </p>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="grid grid-cols-3 gap-3">
         {badges.map(({ icon: Icon, label }) => (
-          <div key={label} className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-2">
-            <Icon className="w-4 h-4 text-primary" />
+          <div key={label} className="flex items-center justify-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-2">
+            <Icon className="w-4 h-4 text-primary flex-shrink-0" />
             <span className="text-sm font-medium text-foreground">{label}</span>
           </div>
         ))}
-      </div>
-
-      <div className="grid grid-cols-3 gap-4 pt-2">
         {[
           { value: '300+', label: 'Cryptocurrencies' },
           { value: '< 5 min', label: 'Avg. Swap Time' },
-          { value: '0 fees', label: 'Hidden Charges' },
+          { value: '0 Fees', label: 'Hidden Charges' },
         ].map(({ value, label }) => (
-          <div key={label} className="text-center">
+          <div key={label} className="text-center pt-1">
             <p className="text-2xl font-space font-bold text-primary">{value}</p>
             <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
           </div>
