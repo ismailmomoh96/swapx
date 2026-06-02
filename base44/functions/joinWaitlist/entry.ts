@@ -18,8 +18,8 @@ Deno.serve(async (req) => {
     // Save to DB
     await base44.asServiceRole.entities.WaitlistEntry.create({ email, type });
 
-    // Send confirmation email
-    await base44.asServiceRole.integrations.Core.SendEmail({
+    // Send confirmation email (non-blocking — don't fail the request if email fails)
+    base44.asServiceRole.integrations.Core.SendEmail({
       to: email,
       subject: 'Welcome to the SwapX Buy & Sell Waitlist',
       body: `Hello,
@@ -33,7 +33,7 @@ As a waitlist member, you'll be among the first to know when Buy & Sell launches
 Thank you for your interest in SwapX.
 
 The SwapX Team`,
-    });
+    }).catch(() => {});
 
     return Response.json({ success: true });
   } catch (error) {
