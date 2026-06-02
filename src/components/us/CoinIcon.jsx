@@ -261,10 +261,15 @@ function Placeholder({ symbol, size }) {
  * Build the ordered list of URLs to try for a given coin.
  * Falls through each on error until one loads, then shows placeholder.
  */
-function buildUrls(legacyTicker, ticker) {
+function buildUrls(legacyTicker, ticker, logo) {
   const base = baseSymbol(legacyTicker, ticker);
   const lt = (legacyTicker || ticker || '').toLowerCase();
   const urls = [];
+
+  // 0. FixedFloat native logo — highest priority, provider-supplied
+  if (logo && logo.startsWith('http')) {
+    urls.push(logo);
+  }
 
   // 1. CoinGecko — most reliable for top ~500 coins
   const cg = COINGECKO_ID[base];
@@ -302,10 +307,10 @@ function buildUrls(legacyTicker, ticker) {
  *   size          number (pixels), default 20
  *   className     extra tailwind classes
  */
-export default function CoinIcon({ legacyTicker, ticker, size = 20, className = '' }) {
+export default function CoinIcon({ legacyTicker, ticker, logo, size = 20, className = '' }) {
   const base = baseSymbol(legacyTicker, ticker);
   const symbol = base.toUpperCase();
-  const urls = buildUrls(legacyTicker, ticker);
+  const urls = buildUrls(legacyTicker, ticker, logo);
 
   const [idx, setIdx] = useState(0);
   const [failed, setFailed] = useState(false);
