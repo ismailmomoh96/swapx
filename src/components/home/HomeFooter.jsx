@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeftRight, Search } from 'lucide-react';
+import { ArrowLeftRight, Search, ShoppingCart, TrendingDown } from 'lucide-react';
 
 const TRUST_SIGNALS = [
   { label: 'Non-Custodial' },
@@ -10,8 +10,10 @@ const TRUST_SIGNALS = [
 ];
 
 const PRODUCTS = [
-  { label: 'Crypto Swaps',  icon: ArrowLeftRight, to: '/' },
-  { label: 'Track Orders',  icon: Search,         to: '/track' },
+  { label: 'Crypto Swaps',  icon: ArrowLeftRight, to: '/',       comingSoon: false },
+  { label: 'Buy Crypto',    icon: ShoppingCart,   to: '/?tab=buy',  comingSoon: true  },
+  { label: 'Sell Crypto',   icon: TrendingDown,   to: '/?tab=sell', comingSoon: true  },
+  { label: 'Track Orders',  icon: Search,         to: '/track',  comingSoon: false },
 ];
 
 const RESOURCES = [
@@ -59,14 +61,17 @@ export default function HomeFooter() {
           <div className="space-y-5">
             <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50">Products</h4>
             <ul className="space-y-3">
-              {PRODUCTS.map(({ label, icon: Icon, to }) => (
+              {PRODUCTS.map(({ label, icon: Icon, to, comingSoon }) => (
                 <li key={label}>
                   <Link
                     to={to}
                     className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors group"
                   >
                     <Icon className="w-3.5 h-3.5 text-primary/50 group-hover:text-primary transition-colors flex-shrink-0" />
-                    {label}
+                    <span>{label}</span>
+                    {comingSoon && (
+                      <span className="text-[10px] font-medium text-muted-foreground/50 ml-0.5">(Coming Soon)</span>
+                    )}
                   </Link>
                 </li>
               ))}
