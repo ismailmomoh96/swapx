@@ -1,13 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowRight, Loader2, AlertCircle, RefreshCw, ChevronDown, Building2, Globe } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { ArrowRight, AlertCircle, ChevronDown, Building2, Globe, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 import { AnimatePresence, motion } from 'framer-motion';
-import SellOrderModal from './SellOrderModal';
 import { getUserCountry, setStoredCountry } from '@/lib/countryDetection';
 import { getCountryByCode } from '@/config/countriesConfig';
 import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, getDefaultNetworkForAsset } from '@/lib/useTransfiAssets';
 import CoinIcon from './CoinIcon';
+import WaitlistModal from './WaitlistModal';
 
 const FIAT_SYMBOLS = { USD: '$', EUR: '€', GBP: '£', NGN: '₦', GHS: '₵', INR: '₹', BRL: 'R$', KES: 'KSh' };
 
@@ -42,10 +41,9 @@ export default function USSellTab() {
   const [cryptoAmount, setCryptoAmount] = useState('');
   const [payoutMethod, setPayoutMethod] = useState('BANK_TRANSFER');
   const [payoutDetails, setPayoutDetails] = useState({});
-  const [loading, setLoading]         = useState(false);
   const [error, setError]             = useState('');
-  const [modal, setModal]             = useState(null);
   const [initLoading, setInitLoading] = useState(true);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [showCryptoDropdown, setShowCryptoDropdown] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -85,35 +83,7 @@ export default function USSellTab() {
     setShowCryptoDropdown(false);
   };
 
-  const handleSell = async () => {
-    if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return setError('Enter a valid amount to sell');
-    setError('');
-    setLoading(true);
-    try {
-      const res = await base44.functions.invoke('sellOrder', {
-        action: 'createSellOrder',
-        params: {
-          cryptoCurrency: crypto,
-          cryptoNetwork: network,
-          cryptoAmount: parseFloat(cryptoAmount),
-          fiatCurrency: fiat,
-          payoutMethod,
-          payoutDetails: Object.keys(payoutDetails).length > 0 ? JSON.stringify(payoutDetails) : null,
-          country,
-        },
-      });
-      const d = res.data;
-      if (d?.error) return setError(d.error);
-      if (!d?.paymentUrl && !d?.depositAddress) return setError('Failed to create order. Please try again.');
-      setModal({ orderId: d.orderId, paymentUrl: d.paymentUrl, depositAddress: d.depositAddress, depositMemo: d.depositMemo, cryptoCurrency: crypto, cryptoAmount: parseFloat(cryptoAmount) });
-      setCryptoAmount('');
-      setPayoutDetails({});
-    } catch (e) {
-      setError(e.message || 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
+
 
   if (initLoading) {
     return (
@@ -310,39 +280,18 @@ export default function USSellTab() {
         </motion.div>
       )}
 
-      {/* Error */}
-      {error && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-3 py-2.5">
-          <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
-          <p className="text-sm text-destructive">{error}</p>
-        </motion.div>
-      )}
-
       {/* CTA */}
       <Button
-        onClick={handleSell}
-        disabled={loading || !cryptoAmount || parseFloat(cryptoAmount) <= 0}
-        className="w-full h-12 text-base font-semibold glow-cyan"
+        onClick={() => setWaitlistOpen(true)}
+        className="w-full h-12 text-base font-semibold"
+        style={{ background: 'hsl(262 80% 65% / 0.18)', borderColor: 'hsl(262 80% 65% / 0.4)', color: 'hsl(262 80% 65%)', border: '1px solid hsl(262 80% 65% / 0.4)' }}
       >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-        {loading ? 'Creating Order…' : <>Sell {crypto} for {fiat} <ArrowRight className="ml-2 w-4 h-4" /></>}
+        <Clock className="w-4 h-4 mr-2" />
+        Join Waitlist
       </Button>
+      <p className="text-center text-xs text-muted-foreground/70">Fiat Buy &amp; Sell coming soon.</p>
 
-      {/* Modal */}
-      <AnimatePresence>
-        {modal && (
-          <SellOrderModal
-            orderId={modal.orderId}
-            paymentUrl={modal.paymentUrl}
-            depositAddress={modal.depositAddress}
-            depositMemo={modal.depositMemo}
-            cryptoCurrency={modal.cryptoCurrency}
-            cryptoAmount={modal.cryptoAmount}
-            onClose={() => setModal(null)}
-            onComplete={() => setModal(null)}
-          />
-        )}
-      </AnimatePresence>
+      <WaitlistModal open={waitlistOpen} onClose={() => setWaitlistOpen(false)} type="sell" />
     </div>
   );
 }
