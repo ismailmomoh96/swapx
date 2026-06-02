@@ -1,5 +1,6 @@
-import { motion } from 'framer-motion';
-import { ExternalLink, CheckCircle2, ShieldCheck, Zap, Globe, Clock, Lock } from 'lucide-react';
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ExternalLink, CheckCircle2, ShieldCheck, Zap, Globe, Clock, Lock, X, Mail } from 'lucide-react';
 
 const TRUST_INDICATORS = [
   { icon: Lock,         label: 'SSL Secured' },
@@ -40,7 +41,7 @@ const PROVIDERS = [
     badgeColor: 'text-primary bg-primary/10 border-primary/25',
     tagline: 'Instant Crypto Swaps',
     desc: 'Swap between 100+ cryptocurrencies instantly with deep liquidity and competitive rates. Choose between floating and fixed exchange rates.',
-    features: ['100+ supported assets', 'Float & fixed rate swaps', 'Best market rates', 'Deep liquidity access'],
+    features: ['188+ supported assets', 'Float & fixed rate swaps', 'Best market rates', 'Deep liquidity access'],
     accentColor: 'hsl(186 100% 50%)',
     glowColor: 'rgba(0,255,255,0.10)',
     borderColor: 'border-primary/20',
@@ -68,8 +69,99 @@ const PROVIDERS = [
   },
 ];
 
-export default function HomeProviders() {
+function WaitlistModal({ open, onClose, type }) {
+  const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (email) setSubmitted(true);
+  };
+
+  const handleClose = () => {
+    setEmail('');
+    setSubmitted(false);
+    onClose();
+  };
+
   return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={handleClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+            transition={{ duration: 0.2 }}
+            className="glass rounded-3xl border border-accent/30 p-6 w-full max-w-sm relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <button onClick={handleClose} className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+
+            {submitted ? (
+              <div className="text-center py-4">
+                <div className="w-12 h-12 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle2 className="w-6 h-6 text-accent" />
+                </div>
+                <h3 className="font-space font-bold text-lg text-foreground mb-2">You're on the list!</h3>
+                <p className="text-sm text-muted-foreground">We'll notify you at <span className="text-foreground font-medium">{email}</span> when fiat {type} launches.</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center">
+                    <Mail className="w-5 h-5 text-accent" />
+                  </div>
+                  <div>
+                    <h3 className="font-space font-bold text-lg text-foreground">Join the Waitlist</h3>
+                    <p className="text-xs text-muted-foreground">Fiat {type} — launching soon</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+                  Be the first to know when fiat {type} services go live on SwapX.
+                </p>
+                <form onSubmit={handleSubmit} className="space-y-3">
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    className="w-full h-10 rounded-xl bg-secondary border border-border px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
+                    style={{ background: 'hsl(262 80% 65% / 0.18)', borderColor: 'hsl(262 80% 65% / 0.4)', color: 'hsl(262 80% 65%)' }}
+                  >
+                    Notify Me
+                  </button>
+                </form>
+              </>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export default function HomeProviders() {
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const [waitlistType, setWaitlistType] = useState('buy');
+
+  const openWaitlist = (type) => { setWaitlistType(type); setWaitlistOpen(true); };
+
+  return (
+    <>
     <section className="py-20 px-4 relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-1/2 left-1/4 w-80 h-80 bg-primary/5 rounded-full blur-3xl -translate-y-1/2" />
@@ -142,15 +234,15 @@ export default function HomeProviders() {
                 <div className="relative z-10">
                   <div className="flex gap-2 mb-3">
                     <button
-                      disabled
-                      className="flex-1 h-10 rounded-xl text-sm font-semibold border opacity-60 cursor-not-allowed"
+                      onClick={() => openWaitlist('buy')}
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold border transition-all duration-200 hover:opacity-90"
                       style={{ background: `${provider.accentColor}18`, borderColor: `${provider.accentColor}40`, color: provider.accentColor }}
                     >
                       {provider.ctaLabel} → Join Waitlist
                     </button>
                     <button
-                      disabled
-                      className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground opacity-60 cursor-not-allowed"
+                      onClick={() => openWaitlist('sell')}
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200"
                     >
                       {provider.secondaryCtaLabel} → Join Waitlist
                     </button>
@@ -191,5 +283,7 @@ export default function HomeProviders() {
         </motion.p>
       </div>
     </section>
+    <WaitlistModal open={waitlistOpen} onClose={() => setWaitlistOpen(false)} type={waitlistType} />
+    </>
   );
 }
