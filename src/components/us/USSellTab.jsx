@@ -8,6 +8,7 @@ import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, 
 import CoinIcon from './CoinIcon';
 import WaitlistModal from './WaitlistModal';
 import CountryFiatDropdown from './CountryFiatDropdown';
+import PaymentMethodDropdown from './PaymentMethodDropdown';
 
 const FIAT_SYMBOLS = { USD: '$', EUR: '€', GBP: '£', NGN: '₦', GHS: '₵', INR: '₹', BRL: 'R$', KES: 'KSh' };
 
@@ -217,21 +218,11 @@ export default function USSellTab() {
         <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5 block">
           <Building2 className="w-3.5 h-3.5" /> Payout Method
         </label>
-        <div className="flex flex-wrap gap-1.5">
-          {(paymentMethods.length > 0 ? paymentMethods : [{ id: 'BANK_TRANSFER', name: 'Bank Transfer' }]).map(m => (
-            <button
-              key={m.id}
-              onClick={() => { setPayoutMethod(m.id); setPayoutDetails({}); }}
-              className={`text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all ${
-                payoutMethod === m.id
-                  ? 'bg-primary/10 border-primary/40 text-primary'
-                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {PAYOUT_LABELS[m.id] || m.name || m.id}
-            </button>
-          ))}
-        </div>
+        <PaymentMethodDropdown
+          value={payoutMethod}
+          onChange={(id) => { setPayoutMethod(id); setPayoutDetails({}); }}
+          methods={paymentMethods.length > 0 ? paymentMethods : [{ id: 'BANK_TRANSFER', name: 'Bank Transfer' }, { id: 'CARD', name: 'Card' }]}
+        />
       </div>
 
       {/* Dynamic Payout Fields */}

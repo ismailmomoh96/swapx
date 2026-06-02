@@ -9,6 +9,7 @@ import { useTransfiCryptos, useTransfiPaymentMethods, getDefaultFiatForCountry, 
 import CoinIcon from './CoinIcon';
 import WaitlistModal from './WaitlistModal';
 import CountryFiatDropdown from './CountryFiatDropdown';
+import PaymentMethodDropdown from './PaymentMethodDropdown';
 
 const PAYMENT_LABELS = {
   CARD: 'Credit / Debit Card',
@@ -208,21 +209,11 @@ export default function USBuyTab() {
         <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5 block">
           <CreditCard className="w-3.5 h-3.5" /> Payment Method
         </label>
-        <div className="flex flex-wrap gap-1.5">
-          {(paymentMethods.length > 0 ? paymentMethods : [{ id: 'CARD', name: 'Card' }]).map(m => (
-            <button
-              key={m.id}
-              onClick={() => setPaymentMethod(m.id)}
-              className={`text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all ${
-                paymentMethod === m.id
-                  ? 'bg-primary/10 border-primary/40 text-primary'
-                  : 'bg-secondary border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {PAYMENT_LABELS[m.id] || m.name || m.id}
-            </button>
-          ))}
-        </div>
+        <PaymentMethodDropdown
+          value={paymentMethod}
+          onChange={setPaymentMethod}
+          methods={paymentMethods.length > 0 ? paymentMethods : [{ id: 'CARD', name: 'Card' }, { id: 'ACH', name: 'ACH Transfer' }]}
+        />
       </div>
 
       {/* Wallet Address */}
