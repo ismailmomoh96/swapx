@@ -2,12 +2,37 @@ import { useState, useEffect } from 'react';
 
 // Normalise any ticker/legacyTicker/label to a clean base symbol for icon lookup.
 // Handles: "bnbbsc"→"bnb", "usdttrc20"→"usdt", "BNB (BSC)"→"bnb", "AAVE eth"→"aave"
+// Alias map — applied twice: once on full raw string, once after suffix stripping
+const ALIASES = {
+  // Full coin names
+  dogecoin:         'doge',
+  litecoin:         'ltc',
+  tron:             'trx',
+  solana:           'sol',
+  bitcoincash:      'bch',
+  ethclassic:       'etc',
+  ethereumclassic:  'etc',
+  monero:           'xmr',
+  stellar:          'xlm',
+  xlmstellar:       'xlm',
+  arbitrum:         'arb',
+  // Network-specific variants
+  bnbopbnb:         'bnb',
+  // Wrapped tokens (caught on full string OR after suffix strip)
+  wbnb:             'bnb',
+  wbtc:             'btc',
+  weth:             'eth',
+};
+
 function baseSymbol(legacyTicker = '', ticker = '') {
   // Prefer ticker (already the base symbol in ChangeNOW data), fall back to legacyTicker
   let raw = (ticker || legacyTicker).toLowerCase().trim();
 
-  // Strip parenthesised suffixes e.g. "(BSC)", "(TRC20)", "(ERC20)", "(Polygon)"
+  // Step 1: Strip parenthesised suffixes e.g. "(BSC)", "(TRC20)", "(ERC20)", "(Polygon)"
   raw = raw.replace(/\s*\([^)]*\)/g, '').trim();
+
+  // Step 2: Apply alias map (exact match on full raw string)
+  if (ALIASES[raw]) return ALIASES[raw];
 
   // Strip trailing network/chain label words (space-separated)
   raw = raw.replace(/\s+(bsc|trc20|erc20|bep20|bep2|sol|solana|polygon|matic|avax|avalanche|arb|arbitrum|op|optimism|eth|ethereum|btc|bitcoin|ton|trx|tron|base|near|cronos|fantom|ftm)$/i, '').trim();
@@ -34,6 +59,10 @@ function baseSymbol(legacyTicker = '', ticker = '') {
 
   // Strip "w" prefix for wrapped tokens: "wbtc"→"btc", "weth"→"eth", "wbnb"→"bnb"
   // but only if the unwrapped version is a known coin (handled by COINGECKO_ID lookup)
+
+  // Step 5: Re-apply alias map after suffix stripping (catches e.g. wbnbbsc → wbnb → bnb)
+  if (ALIASES[raw]) return ALIASES[raw];
+
   return raw || (ticker || legacyTicker).toLowerCase();
 }
 
