@@ -122,11 +122,10 @@ function CopyButton({ value, label = '' }) {
   );
 }
 
-function PoweredBy({ name }) {
+function PoweredBy() {
   return (
     <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
-      <span>Powered by</span>
-      <span className="text-primary font-semibold">{name}</span>
+      <span className="text-primary font-semibold">Trusted Liquidity Network</span>
     </div>
   );
 }
@@ -330,7 +329,7 @@ export default function USSwapTab({ coins = [] }) {
         </div>
 
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
-        <PoweredBy name="ChangeNOW" />
+        <PoweredBy />
         <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); lastKey.current = ''; }} className="w-full">
           New Swap
         </Button>
@@ -373,7 +372,7 @@ export default function USSwapTab({ coins = [] }) {
             {creating ? 'Creating...' : 'Create Swap'}
           </Button>
         </div>
-        <PoweredBy name="ChangeNOW" />
+        <PoweredBy />
       </motion.div>
     );
   }
@@ -416,7 +415,7 @@ export default function USSwapTab({ coins = [] }) {
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <PoweredBy name="ChangeNOW" />
+      <PoweredBy />
     </div>
   );
 }

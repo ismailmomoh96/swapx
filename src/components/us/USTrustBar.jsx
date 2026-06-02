@@ -1,10 +1,9 @@
 import { motion } from 'framer-motion';
-import { ShieldCheck, Zap, Lock, Globe, Star, Clock } from 'lucide-react';
+import { ShieldCheck, Zap, Globe, Star, Clock } from 'lucide-react';
 
 const ITEMS = [
   { icon: ShieldCheck, label: 'Non-Custodial', desc: 'You control your keys' },
   { icon: Zap, label: 'Instant Swaps', desc: 'Avg. under 5 minutes' },
-  { icon: Lock, label: 'No KYC', desc: 'No account required' },
   { icon: Globe, label: '300+ Coins', desc: 'All major blockchains' },
   { icon: Star, label: 'Best Rates', desc: 'Aggregated liquidity' },
   { icon: Clock, label: '24/7 Live', desc: 'Always available' },
@@ -18,7 +17,7 @@ export default function USTrustBar() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6"
         >
           {ITEMS.map(({ icon: Icon, label, desc }) => (
             <div key={label} className="flex flex-col items-center text-center gap-2">

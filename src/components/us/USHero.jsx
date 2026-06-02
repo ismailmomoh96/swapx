@@ -26,8 +26,7 @@ export default function USHero() {
       </h1>
 
       <p className="text-lg text-muted-foreground leading-relaxed">
-        Exchange 300+ cryptocurrencies at the best rates. No sign-up, no KYC, no limits. 
-        Powered by ChangeNOW and Transfi for maximum liquidity.
+        Exchange 300+ cryptocurrencies instantly with deep liquidity and competitive rates. No sign-up required.
       </p>
 
       <div className="flex flex-wrap gap-3">
