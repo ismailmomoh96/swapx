@@ -71,7 +71,7 @@ export default function HeroSection() {
                 {coin}
               </span>
             ))}
-            <span className="text-xs text-muted-foreground">+ 100 more</span>
+            <span className="text-xs text-muted-foreground">+ 180 more</span>
           </motion.div>
         </div>
       </div>

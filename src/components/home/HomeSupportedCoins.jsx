@@ -28,7 +28,7 @@ function CoinPill({ ticker, name }) {
 }
 
 export default function HomeSupportedCoins({ coins }) {
-  const total = coins.length || 100;
+  const total = coins.length || 188;
 
   return (
     <section className="py-16 px-4">
@@ -40,7 +40,7 @@ export default function HomeSupportedCoins({ coins }) {
           className="text-center mb-10"
         >
           <h2 className="text-2xl font-space font-bold text-foreground mb-2">
-            Swap <span className="gradient-text">{total}+ Cryptocurrencies</span>
+            Swap <span className="gradient-text">{total}+ Supported Assets</span>
           </h2>
           <p className="text-muted-foreground">All major coins and tokens supported across every major blockchain.</p>
         </motion.div>
