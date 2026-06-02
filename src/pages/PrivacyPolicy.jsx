@@ -8,6 +8,8 @@ const sections = [
     title: '1. Introduction',
     content: `SwapX ("we", "us", "our") is committed to protecting the privacy of all Users of this Platform. This Privacy Policy describes how we collect, use, store, and share information when you access or use the SwapX Platform.
 
+SwapX is a non-custodial aggregation platform that connects users with independent third-party providers — including ChangeNOW for crypto swap services and TransFi for fiat on-ramp and off-ramp services. This policy covers data collected and processed by SwapX directly. Third-party providers maintain their own independent privacy policies and data practices.
+
 By using the Platform, you acknowledge that you have read and understood this Privacy Policy. If you do not agree with our practices, please discontinue use of the Platform.
 
 This policy is intended to comply with applicable data protection laws, including the General Data Protection Regulation (GDPR) where applicable.`,
@@ -17,30 +19,34 @@ This policy is intended to comply with applicable data protection laws, includin
     title: '2. Information We Collect',
     content: `We collect only the minimum information necessary to provide our services:
 
-Email Address (Optional): If you choose to provide your email address, we may use it to send transaction-related updates. This is entirely voluntary.
+Email Address (Optional): If you choose to provide your email address during a transaction, we may use it to send transaction-related status updates. This is entirely voluntary.
 
-Transaction Data: When you initiate a swap, we record transaction metadata, including currency pairs, amounts, deposit and recipient wallet addresses, order IDs, and transaction status. This data is necessary to facilitate and track your swap.
+Transaction Metadata: When you initiate a swap, buy, or sell transaction, we record metadata including currency pairs, transaction amounts, deposit and recipient wallet addresses, order IDs, transaction status, and timestamps. This data is necessary to facilitate, track, and support your transaction.
 
-Device and Browser Information: We may automatically collect technical information about your device, browser type, operating system, IP address, and referring URL for security, fraud prevention, and service improvement purposes.
+Device and Technical Information: We automatically collect technical information including your device type, browser type and version, operating system, IP address, and referring URL. This data is used for security monitoring, fraud prevention, geographic access analysis, and service improvement.
 
 Usage Analytics: We collect anonymized data about how users interact with the Platform (e.g., pages visited, features used, session duration) to improve Platform performance and user experience.
 
-We do not collect names, government identification, payment card information, or other sensitive personal data.`,
+Geolocation Data: We may derive approximate geographic location (country, region) from your IP address for the purposes of access control, provider routing, and compliance screening.
+
+We do not directly collect names, government-issued identification, or payment card numbers. Where such information is required by a transaction (e.g., for fiat payments), it is collected and processed directly by the relevant Third-Party Provider (e.g., TransFi) under their own privacy policy.`,
   },
   {
     id: '3',
     title: '3. How We Use Your Information',
     content: `Information collected is used for the following purposes:
 
-Transaction Processing: To facilitate, track, and record cryptocurrency swap transactions and communicate their status.
+Transaction Processing: To facilitate, route, track, and record transactions and communicate their status to users.
 
-Platform Improvement: To analyze usage patterns, diagnose technical issues, and enhance the reliability and functionality of the Platform.
+Security and Fraud Prevention: To detect and prevent unauthorized access, suspicious activity, fraudulent transactions, abuse, and violations of our Terms of Service. This includes behavioral analysis, IP-based risk scoring, and transaction pattern monitoring.
 
-Security and Fraud Prevention: To detect and prevent unauthorized access, fraudulent activity, abuse, and violations of our Terms of Service.
+Compliance Monitoring: To support our obligations under applicable AML, CTF, and sanctions laws, including detection of transactions involving sanctioned addresses or restricted jurisdictions.
+
+Platform Improvement: To analyze usage patterns, diagnose technical issues, and enhance the reliability, performance, and functionality of the Platform.
 
 Customer Support: To respond to inquiries, resolve disputes, and provide assistance related to your transactions.
 
-Legal Compliance: To comply with applicable legal obligations, including regulatory requirements, court orders, and law enforcement requests.`,
+Legal Compliance: To comply with applicable legal obligations, including regulatory requirements, court orders, and lawful requests from competent authorities.`,
   },
   {
     id: '4',
@@ -49,23 +55,25 @@ Legal Compliance: To comply with applicable legal obligations, including regulat
 
 Consent: Where you voluntarily provide your email address, processing is based on your consent. You may withdraw consent at any time by contacting us.
 
-Contract Performance: Processing of transaction data is necessary to fulfill the services you have requested through the Platform.
+Contract Performance: Processing of transaction metadata is necessary to fulfill the services you have requested through the Platform.
 
-Legitimate Interests: We process device, usage, and analytics data based on our legitimate interest in maintaining Platform security, preventing fraud, and improving our services — provided such interests are not overridden by your fundamental rights.
+Legitimate Interests: We process device data, usage analytics, and security monitoring data based on our legitimate interest in maintaining Platform security, preventing fraud, and improving our services — provided such interests are not overridden by your fundamental rights.
 
-Legal Obligation: We may process data where required by applicable law, regulation, or governmental authority.`,
+Legal Obligation: We may process data where required by applicable law, regulation, court order, or governmental authority, including AML and sanctions compliance obligations.`,
   },
   {
     id: '5',
     title: '5. Data Sharing',
     content: `SwapX does not sell, rent, or trade your personal data to any third party.
 
-We may share limited transaction-related data with Third-Party Providers (such as exchange APIs) solely to the extent necessary to execute your requested swap. These providers receive only the data required to complete the transaction.
+We share limited transaction-related data with Third-Party Providers solely to the extent necessary to process your requested transaction. This includes:
 
-We may disclose data to:
-— Regulatory or law enforcement authorities, when required by law or valid legal process;
-— Service providers and technical infrastructure partners operating under data processing agreements with appropriate safeguards;
-— Successor entities in the event of a merger, acquisition, or sale of assets, subject to the same privacy commitments.
+— ChangeNOW: receives currency pair information, transaction amounts, and wallet addresses to execute crypto swap transactions.
+— TransFi: receives wallet addresses, fiat amounts, currency preferences, and payment method details to process fiat purchase and sale transactions. TransFi independently collects and processes additional user data (including identity verification where required) under their own privacy policy.
+— Compliance and Blockchain Analytics Partners: we may share wallet addresses and transaction data with blockchain analytics or compliance screening tools to support AML and sanctions screening.
+— Regulatory and Law Enforcement Authorities: when required by law, valid legal process, or to comply with obligations under applicable AML, CTF, or sanctions laws.
+— Technical Infrastructure Partners: service providers and infrastructure operators who process data on our behalf under appropriate data processing agreements.
+— Successor Entities: in the event of a merger, acquisition, or sale of assets, subject to equivalent privacy commitments.
 
 All third parties with whom we share data are required to maintain appropriate confidentiality and security standards.`,
   },
@@ -76,7 +84,7 @@ All third parties with whom we share data are required to maintain appropriate c
 
 Essential Cookies: Required for the Platform to function correctly, including session management and security.
 
-Preference Cookies: Used to remember your settings, such as your selected language, to provide a consistent experience across sessions.
+Preference Cookies: Used to remember your settings, such as your selected language or theme, to provide a consistent experience across sessions.
 
 Analytics Cookies: Used to collect anonymized data about Platform usage to improve performance and features.
 
@@ -87,18 +95,20 @@ You may disable non-essential cookies via your browser settings; however, this m
     title: '7. Data Retention',
     content: `We retain personal data only for as long as necessary to fulfill the purposes described in this Privacy Policy, unless a longer retention period is required or permitted by law.
 
-Transaction records may be retained for up to five (5) years to comply with regulatory requirements, resolve disputes, and enforce our agreements.
+Transaction records, including wallet addresses, IP addresses, and transaction metadata, may be retained for up to five (5) years to comply with AML, CTF, and other regulatory requirements, to resolve disputes, and to enforce our agreements.
 
-Analytics and usage data is typically retained in anonymized form for analytical purposes.
+Security and fraud-monitoring logs may be retained for up to two (2) years.
 
-Upon request, we will delete or anonymize your personal data where we are not legally required to retain it, subject to technical feasibility.`,
+Analytics and usage data is typically retained in anonymized or aggregated form for analytical purposes.
+
+Upon request, we will delete or anonymize your personal data where we are not legally required to retain it, subject to technical feasibility and applicable obligations.`,
   },
   {
     id: '8',
     title: '8. Security Measures',
     content: `We implement reasonable and appropriate administrative, technical, and organizational safeguards designed to protect your information from unauthorized access, disclosure, alteration, or destruction.
 
-These measures include encrypted data transmission (HTTPS/TLS), access controls, and regular review of our security practices.
+These measures include encrypted data transmission (HTTPS/TLS), role-based access controls, secure storage, and regular review of our security practices.
 
 However, no method of transmission over the Internet or method of electronic storage is 100% secure. We cannot guarantee the absolute security of your data and disclaim liability for breaches that are beyond our reasonable control.
 
@@ -113,7 +123,7 @@ Right of Access: You may request a copy of the personal data we hold about you.
 
 Right to Rectification: You may request correction of inaccurate or incomplete data.
 
-Right to Erasure: You may request deletion of your personal data, subject to legal retention obligations.
+Right to Erasure: You may request deletion of your personal data, subject to legal retention obligations, including those arising from AML and regulatory requirements.
 
 Right to Object: You may object to processing based on legitimate interests, including direct marketing.
 
@@ -121,21 +131,21 @@ Right to Restriction: You may request that we limit how we use your data in cert
 
 Right to Data Portability: You may request that your data be provided in a structured, machine-readable format.
 
-To exercise any of these rights, please contact us. We will respond to verifiable requests within a reasonable timeframe and in accordance with applicable law.`,
+To exercise any of these rights, please contact us at support@swapx.pro. We will respond to verifiable requests within a reasonable timeframe and in accordance with applicable law.`,
   },
   {
     id: '10',
-    title: '10. Third-Party Links and Services',
-    content: `The Platform may contain links to or integrations with third-party services, including exchange providers such as FixedFloat. These services operate independently and are governed by their own privacy policies and terms of service.
+    title: '10. Third-Party Services and Links',
+    content: `The Platform integrates with and may link to independent third-party services, including ChangeNOW and TransFi. These services operate independently and are governed by their own privacy policies and terms of service.
 
-SwapX is not responsible for the data practices of any third party. We encourage you to review the privacy policies of any third-party services you interact with before providing personal information.`,
+SwapX is not responsible for the data collection, storage, or processing practices of any Third-Party Provider. We encourage you to review the privacy policies of ChangeNOW (changenow.io), TransFi (transfi.com), and any other third-party services you interact with in connection with your transactions.`,
   },
   {
     id: '11',
-    title: '11. International Users',
-    content: `SwapX operates globally and your data may be processed in jurisdictions other than the one in which you reside. Data protection laws in these jurisdictions may differ from those in your country.
+    title: '11. International Data Processing',
+    content: `SwapX operates globally and your data may be processed in jurisdictions other than the one in which you reside. This includes jurisdictions in which our Third-Party Providers operate, which may have different data protection standards than your country of residence.
 
-By using the Platform, you consent to the transfer of your information to these jurisdictions. Where required by applicable law, we will implement appropriate transfer mechanisms (such as standard contractual clauses) to ensure your data receives an adequate level of protection.`,
+By using the Platform, you acknowledge and consent to the transfer and processing of your information in these jurisdictions. Where required by applicable law, we will implement appropriate transfer mechanisms — such as standard contractual clauses or equivalent safeguards — to ensure your data receives an adequate level of protection during international transfers.`,
   },
   {
     id: '12',
@@ -144,7 +154,7 @@ By using the Platform, you consent to the transfer of your information to these 
 
 We encourage you to review this page periodically. Your continued use of the Platform following any changes constitutes your acceptance of the revised Privacy Policy.
 
-If you have any questions about this Privacy Policy or our data practices, please refer to the contact information available on the Platform.`,
+If you have any questions about this Privacy Policy or our data practices, please contact us at support@swapx.pro.`,
   },
 ];
 
@@ -154,7 +164,7 @@ export default function PrivacyPolicy() {
       icon={<Shield className="w-6 h-6 text-primary" />}
       title="Privacy Policy"
       subtitle="Your privacy is important to us. This policy explains how we handle your data."
-      lastUpdated="April 4, 2025"
+      lastUpdated="June 2, 2026"
     >
       {sections.map((section, i) => (
         <motion.div
