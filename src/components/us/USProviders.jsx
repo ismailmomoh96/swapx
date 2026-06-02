@@ -43,8 +43,8 @@ const PROVIDERS = [
     badge: 'Crypto-to-Crypto',
     badgeColor: 'text-[#01C26E] bg-[#01C26E]/10 border-[#01C26E]/25',
     tagline: 'Instant Crypto Swaps',
-    desc: 'Swap between 300+ cryptocurrencies instantly. No registration, no KYC. Best rates aggregated from top exchanges.',
-    features: ['300+ trading pairs', 'No account needed', 'Best market rates', 'Float & fixed rates'],
+    desc: 'Swap between 300+ cryptocurrencies instantly with deep liquidity and competitive rates aggregated from top exchanges.',
+    features: ['300+ trading pairs', 'Instant crypto swaps', 'Best market rates', 'Float & fixed rates'],
     accentColor: '#01C26E',
     glowColor: 'rgba(1,194,110,0.12)',
     borderColor: 'border-[#01C26E]/20',
@@ -152,7 +152,7 @@ export default function USProviders({ onSelectTab }) {
               <div className="flex gap-2 relative z-10">
                 <button
                   onClick={e => { e.stopPropagation(); onSelectTab?.(ctaTab); }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 border"
+                  className="flex-1 h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
                   style={{
                     background: `${accentColor}18`,
                     borderColor: `${accentColor}40`,
@@ -166,7 +166,7 @@ export default function USProviders({ onSelectTab }) {
                 {secondaryCta && (
                   <button
                     onClick={e => { e.stopPropagation(); onSelectTab?.(secondaryTab); }}
-                    className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200"
+                    className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200"
                   >
                     {secondaryCta}
                   </button>
