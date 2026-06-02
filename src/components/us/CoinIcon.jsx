@@ -261,12 +261,17 @@ function Placeholder({ symbol, size }) {
  * Build the ordered list of URLs to try for a given coin.
  * Falls through each on error until one loads, then shows placeholder.
  */
-function buildUrls(legacyTicker, ticker, logo) {
+function buildUrls(legacyTicker, ticker, logo, displayLogo) {
   const base = baseSymbol(legacyTicker, ticker);
   const lt = (legacyTicker || ticker || '').toLowerCase();
   const urls = [];
 
-  // 0. FixedFloat native logo — highest priority, provider-supplied
+  // 0a. ChangeNOW native image — exact URL with hash suffix (e.g. btc_1_527dc9ec3c.svg)
+  if (displayLogo && displayLogo.startsWith('http')) {
+    urls.push(displayLogo);
+  }
+
+  // 0b. FixedFloat native logo — provider-supplied SVG
   if (logo && logo.startsWith('http')) {
     urls.push(logo);
   }
@@ -307,10 +312,10 @@ function buildUrls(legacyTicker, ticker, logo) {
  *   size          number (pixels), default 20
  *   className     extra tailwind classes
  */
-export default function CoinIcon({ legacyTicker, ticker, logo, size = 20, className = '' }) {
+export default function CoinIcon({ legacyTicker, ticker, logo, displayLogo, size = 20, className = '' }) {
   const base = baseSymbol(legacyTicker, ticker);
   const symbol = base.toUpperCase();
-  const urls = buildUrls(legacyTicker, ticker, logo);
+  const urls = buildUrls(legacyTicker, ticker, logo, displayLogo);
 
   const [idx, setIdx] = useState(0);
   const [failed, setFailed] = useState(false);
