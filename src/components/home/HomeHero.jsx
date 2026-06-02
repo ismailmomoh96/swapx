@@ -20,12 +20,12 @@ export default function HomeHero() {
       </div>
 
       <h1 className="text-4xl lg:text-5xl font-space font-bold text-foreground leading-tight">
-        Swap Crypto{' '}
-        <span className="gradient-text">Instantly & Privately</span>
+        Buy, Sell &amp; Swap{' '}
+        <span className="gradient-text">Crypto Instantly</span>
       </h1>
 
       <p className="text-lg text-muted-foreground leading-relaxed">
-        Exchange 188+ supported assets instantly with deep liquidity and competitive rates. No sign-up required.
+        Buy, sell, and swap 188+ supported assets with deep liquidity, competitive rates, and a seamless user experience.
       </p>
 
       <div className="grid grid-cols-3 gap-3">
