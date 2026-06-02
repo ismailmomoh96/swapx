@@ -132,8 +132,11 @@ export default function HomeFooter() {
         <div className="border-t border-border" />
       </div>
       <div className="max-w-6xl mx-auto px-6 py-5">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-0">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
+            <span className="text-xs text-muted-foreground/50">Qman Intercontinental Trading Company LLC</span>
+          </div>
           <span className="text-xs text-muted-foreground/50">Powered by trusted liquidity and monitoring partners.</span>
         </div>
       </div>
