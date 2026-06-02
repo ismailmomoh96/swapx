@@ -20,26 +20,60 @@ function FixedFloatLogo({ size = 40 }) {
   );
 }
 
-const PROVIDER = {
-  id: 'fixedfloat',
-  name: 'FixedFloat',
-  badge: 'Crypto-to-Crypto',
-  badgeColor: 'text-primary bg-primary/10 border-primary/25',
-  tagline: 'Instant Crypto Swaps',
-  desc: 'Swap between 100+ cryptocurrencies instantly with deep liquidity and competitive rates. Choose between floating and fixed exchange rates.',
-  features: ['100+ supported assets', 'Float & fixed rate swaps', 'Best market rates', 'Deep liquidity access'],
-  accentColor: 'hsl(186 100% 50%)',
-  glowColor: 'rgba(0,255,255,0.10)',
-  borderColor: 'border-primary/20',
-  hoverBorderColor: 'hover:border-primary/50',
-  Logo: FixedFloatLogo,
-};
+function TransFiLogo({ size = 40 }) {
+  return (
+    <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
+      <svg viewBox="0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
+        <rect x="6" y="13" width="28" height="5" rx="2.5" fill="hsl(262 80% 65%)" opacity="0.9" />
+        <rect x="6" y="22" width="20" height="5" rx="2.5" fill="hsl(262 80% 65%)" opacity="0.55" />
+        <circle cx="32" cy="24.5" r="3.5" fill="hsl(262 80% 65%)" opacity="0.85" />
+      </svg>
+    </div>
+  );
+}
+
+const PROVIDERS = [
+  {
+    id: 'fixedfloat',
+    name: 'FixedFloat',
+    badge: 'Crypto-to-Crypto',
+    badgeColor: 'text-primary bg-primary/10 border-primary/25',
+    tagline: 'Instant Crypto Swaps',
+    desc: 'Swap between 100+ cryptocurrencies instantly with deep liquidity and competitive rates. Choose between floating and fixed exchange rates.',
+    features: ['100+ supported assets', 'Float & fixed rate swaps', 'Best market rates', 'Deep liquidity access'],
+    accentColor: 'hsl(186 100% 50%)',
+    glowColor: 'rgba(0,255,255,0.10)',
+    borderColor: 'border-primary/20',
+    hoverBorderColor: 'hover:border-primary/50',
+    Logo: FixedFloatLogo,
+    comingSoon: false,
+  },
+  {
+    id: 'transfi',
+    name: 'TransFi',
+    badge: 'Fiat On/Off Ramp',
+    badgeColor: 'text-accent bg-accent/10 border-accent/25',
+    tagline: 'Buy & Sell with Fiat',
+    desc: 'Buy and sell cryptocurrency with trusted global payment infrastructure and compliance-first processing.',
+    features: ['Buy crypto with fiat', 'Sell crypto to fiat', 'Global payment coverage', 'Secure & compliant processing'],
+    accentColor: 'hsl(262 80% 65%)',
+    glowColor: 'rgba(139,92,246,0.10)',
+    borderColor: 'border-accent/20',
+    hoverBorderColor: 'hover:border-accent/50',
+    Logo: TransFiLogo,
+    comingSoon: true,
+    ctaLabel: 'Buy Crypto',
+    secondaryCtaLabel: 'Sell Crypto',
+    comingSoonNote: 'Fiat buy/sell services are launching soon. Join the waitlist to be notified when available.',
+  },
+];
 
 export default function HomeProviders() {
   return (
     <section className="py-20 px-4 relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 -translate-x-1/2" />
+        <div className="absolute top-1/2 left-1/4 w-80 h-80 bg-primary/5 rounded-full blur-3xl -translate-y-1/2" />
+        <div className="absolute top-1/2 right-1/4 w-80 h-80 bg-accent/5 rounded-full blur-3xl -translate-y-1/2" />
       </div>
 
       <div className="relative max-w-5xl mx-auto">
@@ -52,53 +86,80 @@ export default function HomeProviders() {
         >
           <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 mb-4">
             <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-            <span className="text-xs font-semibold text-primary tracking-wide uppercase">Infrastructure Partner</span>
+            <span className="text-xs font-semibold text-primary tracking-wide uppercase">Infrastructure Partners</span>
           </div>
           <h2 className="text-3xl font-space font-bold text-foreground mb-4">
             Powered by Industry Leaders
           </h2>
           <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            SwapX routes all swap transactions through FixedFloat — a trusted, battle-tested crypto exchange provider delivering instant swaps, real-time rates, and reliable execution.
+            SwapX intelligently routes transactions through trusted liquidity and payment partners to provide the best rates, fast execution, and compliant fiat access.
           </p>
         </motion.div>
 
-        {/* Provider Card — centred single card */}
-        <div className="flex justify-center mb-10">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            whileHover={{ y: -4, transition: { duration: 0.2 } }}
-            className={`glass rounded-3xl p-6 border ${PROVIDER.borderColor} ${PROVIDER.hoverBorderColor} transition-all duration-300 cursor-default group relative overflow-hidden w-full max-w-lg`}
-          >
-            <div
-              className="absolute inset-0 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
-              style={{ boxShadow: `inset 0 0 40px ${PROVIDER.glowColor}, 0 0 30px ${PROVIDER.glowColor}` }}
-            />
+        {/* Provider Cards */}
+        <div className="grid md:grid-cols-2 gap-6 mb-10">
+          {PROVIDERS.map((provider, i) => (
+            <motion.div
+              key={provider.id}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.1 }}
+              whileHover={{ y: -4, transition: { duration: 0.2 } }}
+              className={`glass rounded-3xl p-6 border ${provider.borderColor} ${provider.hoverBorderColor} transition-all duration-300 cursor-default group relative overflow-hidden flex flex-col`}
+            >
+              <div
+                className="absolute inset-0 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
+                style={{ boxShadow: `inset 0 0 40px ${provider.glowColor}, 0 0 30px ${provider.glowColor}` }}
+              />
 
-            <div className="flex items-start gap-4 mb-5 relative z-10">
-              <PROVIDER.Logo size={48} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <h3 className="font-space font-bold text-xl text-foreground">{PROVIDER.name}</h3>
-                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${PROVIDER.badgeColor}`}>{PROVIDER.badge}</span>
+              <div className="flex items-start gap-4 mb-5 relative z-10">
+                <provider.Logo size={48} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <h3 className="font-space font-bold text-xl text-foreground">{provider.name}</h3>
+                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${provider.badgeColor}`}>{provider.badge}</span>
+                  </div>
+                  <p className="text-sm font-medium text-muted-foreground">{provider.tagline}</p>
                 </div>
-                <p className="text-sm font-medium text-muted-foreground">{PROVIDER.tagline}</p>
+                {!provider.comingSoon && (
+                  <ExternalLink className="w-4 h-4 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors flex-shrink-0 mt-1" />
+                )}
               </div>
-              <ExternalLink className="w-4 h-4 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors flex-shrink-0 mt-1" />
-            </div>
 
-            <p className="text-sm text-muted-foreground mb-5 leading-relaxed relative z-10">{PROVIDER.desc}</p>
+              <p className="text-sm text-muted-foreground mb-5 leading-relaxed relative z-10">{provider.desc}</p>
 
-            <ul className="space-y-2 relative z-10">
-              {PROVIDER.features.map(f => (
-                <li key={f} className="flex items-center gap-2.5 text-sm text-foreground">
-                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-primary" />
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </motion.div>
+              <ul className="space-y-2 mb-6 relative z-10 flex-1">
+                {provider.features.map(f => (
+                  <li key={f} className="flex items-center gap-2.5 text-sm text-foreground">
+                    <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color: provider.accentColor }} />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+
+              {provider.comingSoon && (
+                <div className="relative z-10">
+                  <div className="flex gap-2 mb-3">
+                    <button
+                      disabled
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold border opacity-60 cursor-not-allowed"
+                      style={{ background: `${provider.accentColor}18`, borderColor: `${provider.accentColor}40`, color: provider.accentColor }}
+                    >
+                      {provider.ctaLabel} → Join Waitlist
+                    </button>
+                    <button
+                      disabled
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground opacity-60 cursor-not-allowed"
+                    >
+                      {provider.secondaryCtaLabel} → Join Waitlist
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground/70 leading-relaxed text-center">{provider.comingSoonNote}</p>
+                </div>
+              )}
+            </motion.div>
+          ))}
         </div>
 
         {/* Trust Indicators */}
@@ -126,7 +187,7 @@ export default function HomeProviders() {
           transition={{ delay: 0.3 }}
           className="text-center text-xs text-muted-foreground/70 max-w-2xl mx-auto leading-relaxed"
         >
-          SwapX provides a unified interface while leveraging FixedFloat for swap liquidity, rate discovery, and exchange execution.
+          SwapX provides a unified interface while leveraging industry-leading partners for liquidity, exchange execution, and fiat payment processing.
         </motion.p>
       </div>
     </section>
