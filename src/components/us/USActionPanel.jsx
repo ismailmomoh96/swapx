@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeftRight, TrendingUp, TrendingDown } from 'lucide-react';
 import USSwapTab from './USSwapTab';
 import USBuyTab from './USBuyTab';
 import USSellTab from './USSellTab';
+import FixedFloatSwapTab from '@/components/swap/FixedFloatSwapTab';
+import ProviderSelector from '@/components/swap/ProviderSelector';
+import { detectUserCountry } from '@/lib/countryDetection';
+import { base44 } from '@/api/base44Client';
 
 const TABS = [
   { id: 'swap', label: 'Swap', icon: ArrowLeftRight },
@@ -15,6 +19,31 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
   const [internalTab, setInternalTab] = useState('swap');
   const activeTab = externalTab ?? internalTab;
   const setActiveTab = setExternalTab ?? setInternalTab;
+
+  const [provider, setProvider] = useState('changenow');
+  const [isUS, setIsUS] = useState(null);
+  const [ffCoins, setFfCoins] = useState([]);
+
+  useEffect(() => {
+    detectUserCountry().then(code => setIsUS(code === 'US'));
+  }, []);
+
+  // Load FixedFloat coins when FF is selected
+  useEffect(() => {
+    if (provider === 'fixedfloat' && ffCoins.length === 0) {
+      base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
+        .then(res => {
+          const d = res.data;
+          if (d?.data) setFfCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
+        })
+        .catch(() => {});
+    }
+  }, [provider]);
+
+  const handleProviderChange = (p) => {
+    setProvider(p);
+    // Reset is handled by key prop on tab content
+  };
 
   return (
     <div className="w-full">
@@ -44,7 +73,17 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.15 }}
         >
-          {activeTab === 'swap' && <USSwapTab coins={coins} coinsLoading={coinsLoading} />}
+          {activeTab === 'swap' && (
+            <div className="space-y-3">
+              <ProviderSelector provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+              <div key={provider}>
+                {provider === 'changenow'
+                  ? <USSwapTab coins={coins} coinsLoading={coinsLoading} />
+                  : <FixedFloatSwapTab coins={ffCoins} />
+                }
+              </div>
+            </div>
+          )}
           {activeTab === 'buy' && <USBuyTab />}
           {activeTab === 'sell' && <USSellTab />}
         </motion.div>
