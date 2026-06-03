@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Lock, Globe, ArrowLeftRight, CreditCard, TrendingDown, Search, FileText, Eye } from 'lucide-react';
+import { ArrowLeftRight, ShoppingCart, TrendingDown, Search } from 'lucide-react';
 
 const TRUST_SIGNALS = [
   { label: 'Non-Custodial' },
@@ -10,10 +10,10 @@ const TRUST_SIGNALS = [
 ];
 
 const PRODUCTS = [
-  { label: 'Crypto Swaps',  icon: ArrowLeftRight, action: 'swap' },
-  { label: 'Buy Crypto',    icon: CreditCard,     action: 'buy' },
-  { label: 'Sell Crypto',   icon: TrendingDown,   action: 'sell' },
-  { label: 'Track Orders',  icon: Search,         to: '/track' },
+  { label: 'Crypto Swaps', icon: ArrowLeftRight, to: '/us',          comingSoon: false },
+  { label: 'Buy Crypto',   icon: ShoppingCart,   to: '/us?tab=buy',  comingSoon: true  },
+  { label: 'Sell Crypto',  icon: TrendingDown,   to: '/us?tab=sell', comingSoon: true  },
+  { label: 'Track Orders', icon: Search,         to: '/track',       comingSoon: false },
 ];
 
 const RESOURCES = [
@@ -24,7 +24,7 @@ const RESOURCES = [
   { label: 'Contact Support',  href: 'mailto:support@swapx.pro' },
 ];
 
-export default function USFooter({ onSelectTab }) {
+export default function USFooter() {
   return (
     <footer className="relative border-t border-border overflow-hidden">
       {/* Top accent line */}
@@ -62,25 +62,18 @@ export default function USFooter({ onSelectTab }) {
           <div className="space-y-5">
             <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50">Products</h4>
             <ul className="space-y-3">
-              {PRODUCTS.map(({ label, icon: Icon, action, to }) => (
+              {PRODUCTS.map(({ label, icon: Icon, to, comingSoon }) => (
                 <li key={label}>
-                  {action ? (
-                    <button
-                      onClick={() => onSelectTab?.(action)}
-                      className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors group w-full text-left"
-                    >
-                      <Icon className="w-3.5 h-3.5 text-primary/50 group-hover:text-primary transition-colors flex-shrink-0" />
-                      {label}
-                    </button>
-                  ) : (
-                    <Link
-                      to={to}
-                      className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors group"
-                    >
-                      <Icon className="w-3.5 h-3.5 text-primary/50 group-hover:text-primary transition-colors flex-shrink-0" />
-                      {label}
-                    </Link>
-                  )}
+                  <Link
+                    to={to}
+                    className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors group"
+                  >
+                    <Icon className="w-3.5 h-3.5 text-primary/50 group-hover:text-primary transition-colors flex-shrink-0" />
+                    <span>{label}</span>
+                    {comingSoon && (
+                      <span className="text-[10px] font-medium text-muted-foreground/50 ml-0.5">(Coming Soon)</span>
+                    )}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -140,9 +133,12 @@ export default function USFooter({ onSelectTab }) {
         <div className="border-t border-border" />
       </div>
       <div className="max-w-6xl mx-auto px-6 py-5">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
-          <span className="text-xs text-muted-foreground/50">Powered by trusted liquidity, payment, and monitoring partners.</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-0">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
+            <span className="text-xs text-muted-foreground/50">Qman Intercontinental Trading Company LLC</span>
+          </div>
+          <span className="text-xs text-muted-foreground/50">Powered by trusted liquidity and monitoring partners.</span>
         </div>
       </div>
     </footer>
