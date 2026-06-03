@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeftRight, ShoppingCart, TrendingDown, Search } from 'lucide-react';
+import { ArrowLeftRight, ShoppingCart, TrendingDown, Search, Zap } from 'lucide-react';
 
 const TRUST_SIGNALS = [
   { label: 'Non-Custodial' },
@@ -38,10 +38,10 @@ export default function USFooter() {
           {/* Column 1 — Brand */}
           <div className="space-y-5">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center flex-shrink-0">
-                <ArrowLeftRight className="w-4 h-4 text-primary-foreground" />
+              <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center pulse-glow flex-shrink-0">
+                <Zap className="w-4 h-4 text-primary" />
               </div>
-              <span className="font-space font-bold text-xl text-foreground">SwapX</span>
+              <span className="font-space font-bold text-xl gradient-text">SwapX</span>
             </div>
 
             <p className="text-sm text-muted-foreground leading-relaxed">
