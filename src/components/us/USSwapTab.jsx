@@ -380,7 +380,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
   // Step 1 — Rate calculator
   return (
-    <div className="relative space-y-3">
+    <div className="space-y-3">
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <CoinPicker coins={coins} value={fromCcy} onChange={c => { setFromCcy(c); lastKey.current = ''; }} label="You send" />
         <input type="number" value={fromAmount} onChange={e => { setFromAmount(e.target.value); lastKey.current = ''; }}
@@ -388,23 +388,20 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         {minAmount && <p className="text-xs text-muted-foreground mt-1">Min: <span className="text-foreground/80">{minAmount}</span> {fromCcy.toUpperCase()}</p>}
       </div>
 
-      {/* Middle row: provider selector left, swap button truly centered via pointer-events overlay */}
-      <div className="relative h-10">
-        {/* Swap button — centered relative to the full widget width */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <button
-            onClick={handleSwap}
-            className="w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group pointer-events-auto"
-          >
-            <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-          </button>
-        </div>
-        {/* Provider selector — left-aligned, independent of swap button position */}
-        <div className="absolute left-0 top-1/2 -translate-y-1/2">
+      <div className="relative flex items-center h-10">
+        {/* Provider selector — left-aligned, does not affect center */}
+        <div className="flex-none">
           {provider && setProvider && (
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           )}
         </div>
+        {/* Swap button — always centered in the widget */}
+        <button
+          onClick={handleSwap}
+          className="absolute left-1/2 -translate-x-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
+        >
+          <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+        </button>
       </div>
 
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
