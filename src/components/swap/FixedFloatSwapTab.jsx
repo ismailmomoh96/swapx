@@ -303,6 +303,10 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
 
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
 
+        <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+          <span className="text-primary font-semibold">Trusted Liquidity Network</span>
+        </div>
+
         <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); setRate(null); lastFetchRef.current = ''; }} className="w-full">
           New Swap
         </Button>
@@ -376,6 +380,9 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
             {creating ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
             {creating ? 'Creating...' : 'Create Swap'}
           </Button>
+        </div>
+        <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+          <span className="text-primary font-semibold">Trusted Liquidity Network</span>
         </div>
       </motion.div>
     );
@@ -461,6 +468,10 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
       >
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
+
+      <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+        <span className="text-primary font-semibold">Trusted Liquidity Network</span>
+      </div>
     </div>
   );
 }
