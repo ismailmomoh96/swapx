@@ -20,7 +20,7 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
   const activeTab = externalTab ?? internalTab;
   const setActiveTab = setExternalTab ?? setInternalTab;
 
-  const [provider, setProvider] = useState('changenow');
+  const [provider, setProvider] = useState(null);
   const [isUS, setIsUS] = useState(null);
   const [ffCoins, setFfCoins] = useState([]);
 
@@ -76,10 +76,18 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
         >
           {activeTab === 'swap' && (
             <div key={provider} style={{ overflow: 'visible' }}>
-              {provider === 'changenow'
-                ? <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
-                : <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
-              }
+              {!provider && (
+                <div className="flex flex-col items-center justify-center py-12 gap-4">
+                  <p className="text-sm text-muted-foreground">Select a provider to get started</p>
+                  <ProviderSelector provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+                </div>
+              )}
+              {provider === 'changenow' && (
+                <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+              )}
+              {provider === 'fixedfloat' && (
+                <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+              )}
             </div>
           )}
           {activeTab === 'buy' && <USBuyTab />}
