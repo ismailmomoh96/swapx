@@ -39,14 +39,14 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
   };
 
   return (
-    <div ref={ref} className="relative w-auto max-w-[160px]">
+    <div ref={ref} className="relative inline-block max-w-[160px]">
       {/* Trigger pill */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all text-sm font-medium text-foreground w-full"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all text-sm font-medium text-foreground"
       >
         <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: current.color }} />
-        <span className="flex-1 text-left truncate">{current.name}</span>
+        <span className="text-left">{current.name}</span>
         <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
 
