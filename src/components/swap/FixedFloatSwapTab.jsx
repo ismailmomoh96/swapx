@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle } from 'lucide-react';
+import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle, Lock, TrendingUp } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
@@ -388,15 +388,32 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-xs text-muted-foreground font-medium">You send</span>
-          <select
-            value={rateType}
-            onChange={e => handleRateType(e.target.value)}
-            className="bg-secondary/60 border border-border rounded-xl px-2.5 py-1 text-xs font-semibold text-muted-foreground outline-none cursor-pointer hover:border-primary/40 transition-colors appearance-none pr-5"
-            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 6px center' }}
-          >
-            <option value="float">Floating</option>
-            <option value="fixed">Fixed</option>
-          </select>
+          <div className="flex items-center gap-0.5 bg-secondary border border-border rounded-xl p-0.5">
+            <button
+              type="button"
+              onClick={() => handleRateType('float')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                rateType === 'float'
+                  ? 'bg-primary/15 text-primary border border-primary/30'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <TrendingUp className="w-3 h-3" />
+              Floating Rate
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRateType('fixed')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                rateType === 'fixed'
+                  ? 'bg-accent/15 text-accent border border-accent/30'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Lock className="w-3 h-3" />
+              Fixed Rate
+            </button>
+          </div>
         </div>
         <CoinPicker coins={coins} value={fromCcy} onChange={(code, coin) => { setFromCcy(code); if (coin) setFromCoin(coin); lastFetchRef.current = ''; }} label="" />
         <input
@@ -461,6 +478,10 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
       >
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
+
+      <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+        <span className="text-primary font-semibold">Trusted Liquidity Network</span>
+      </div>
     </div>
   );
 }
