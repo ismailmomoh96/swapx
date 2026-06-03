@@ -4,7 +4,7 @@ import { ShieldCheck, Zap, Globe, Star, Clock } from 'lucide-react';
 const ITEMS = [
   { icon: ShieldCheck, label: 'Non-Custodial', desc: 'You control your keys' },
   { icon: Zap, label: 'Instant Swaps', desc: 'Avg. under 5 minutes' },
-  { icon: Globe, label: '1288+ Coins', desc: 'All major blockchains' },
+  { icon: Globe, label: '488+ Coins', desc: 'All major blockchains' },
   { icon: Star, label: 'Best Rates', desc: 'Aggregated liquidity' },
   { icon: Clock, label: '24/7 Live', desc: 'Always available' },
 ];
