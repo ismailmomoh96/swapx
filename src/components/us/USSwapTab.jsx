@@ -390,7 +390,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
       <div className="relative h-10" style={{ overflow: 'visible' }}>
         {/* Provider selector — anchored left, fixed width, never affects arrow position */}
-        {provider && setProvider && (
+        {setProvider && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>

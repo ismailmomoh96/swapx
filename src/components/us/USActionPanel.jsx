@@ -78,7 +78,7 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
             <div key={provider || 'changenow'} style={{ overflow: 'visible' }}>
               {(provider === 'fixedfloat')
                 ? <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
-                : <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider || 'changenow'} setProvider={handleProviderChange} isUS={isUS} />
+                : <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
               }
             </div>
           )}
