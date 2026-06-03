@@ -388,7 +388,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         {minAmount && <p className="text-xs text-muted-foreground mt-1">Min: <span className="text-foreground/80">{minAmount}</span> {fromCcy.toUpperCase()}</p>}
       </div>
 
-      <div className="relative h-10">
+      <div className="relative h-10" style={{ overflow: 'visible' }}>
         {/* Provider selector — anchored left, fixed width, never affects arrow position */}
         {provider && setProvider && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">

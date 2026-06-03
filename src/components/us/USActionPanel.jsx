@@ -72,9 +72,10 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.15 }}
+          style={{ overflow: 'visible' }}
         >
           {activeTab === 'swap' && (
-            <div key={provider}>
+            <div key={provider} style={{ overflow: 'visible' }}>
               {provider === 'changenow'
                 ? <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
                 : <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />

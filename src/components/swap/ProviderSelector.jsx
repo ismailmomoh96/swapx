@@ -56,7 +56,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 top-full mt-2 z-50 w-64 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            className="absolute left-0 top-full mt-2 z-[9999] w-64 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="p-2 border-b border-border">
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60 px-2 py-1">Choose Provider</p>
