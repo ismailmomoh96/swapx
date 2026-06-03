@@ -20,7 +20,7 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
   const activeTab = externalTab ?? internalTab;
   const setActiveTab = setExternalTab ?? setInternalTab;
 
-  const [provider, setProvider] = useState('changenow');
+  const [provider, setProvider] = useState(null);
   const [isUS, setIsUS] = useState(null);
   const [ffCoins, setFfCoins] = useState([]);
 
@@ -75,10 +75,10 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
           style={{ overflow: 'visible' }}
         >
           {activeTab === 'swap' && (
-            <div key={provider} style={{ overflow: 'visible' }}>
-              {provider === 'changenow'
-                ? <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
-                : <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+            <div key={provider || 'changenow'} style={{ overflow: 'visible' }}>
+              {(provider === 'fixedfloat')
+                ? <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+                : <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider || 'changenow'} setProvider={handleProviderChange} isUS={isUS} />
               }
             </div>
           )}
