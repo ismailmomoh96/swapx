@@ -44,7 +44,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all text-sm font-medium text-foreground"
       >
         <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: current.color }} />
-        <span className="text-left">{current.name}</span>
+        <span className="text-left">Choose Provider</span>
         <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
 
