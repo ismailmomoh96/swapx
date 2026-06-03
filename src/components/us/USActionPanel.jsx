@@ -74,14 +74,11 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
           transition={{ duration: 0.15 }}
         >
           {activeTab === 'swap' && (
-            <div className="space-y-3">
-              <ProviderSelector provider={provider} setProvider={handleProviderChange} isUS={isUS} />
-              <div key={provider}>
-                {provider === 'changenow'
-                  ? <USSwapTab coins={coins} coinsLoading={coinsLoading} />
-                  : <FixedFloatSwapTab coins={ffCoins} />
-                }
-              </div>
+            <div key={provider}>
+              {provider === 'changenow'
+                ? <USSwapTab coins={coins} coinsLoading={coinsLoading} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+                : <FixedFloatSwapTab coins={ffCoins} provider={provider} setProvider={handleProviderChange} isUS={isUS} />
+              }
             </div>
           )}
           {activeTab === 'buy' && <USBuyTab />}

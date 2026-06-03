@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle } from 'lucide-react';
+import ProviderSelector from '@/components/swap/ProviderSelector';
 import QRCode from 'react-qr-code';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
@@ -122,7 +123,7 @@ function CopyButton({ value }) {
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
-export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
+export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider, setProvider, isUS }) {
   const { user } = useAuth();
 
   const [rateType, setRateType] = useState(() => localStorage.getItem(RATE_TYPE_KEY) || 'float');
@@ -420,14 +421,17 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated }) {
         )}
       </div>
 
-      {/* Swap direction button */}
-      <div className="flex justify-center">
+      {/* Swap direction button + Provider selector */}
+      <div className="flex items-center gap-2">
         <button
           onClick={handleSwapCurrencies}
-          className="w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
+          className="w-10 h-10 flex-shrink-0 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
         >
           <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </button>
+        {provider && setProvider && (
+          <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
+        )}
       </div>
 
       {/* You Receive */}
