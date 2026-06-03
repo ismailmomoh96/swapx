@@ -71,8 +71,9 @@ const AuthenticatedApp = () => {
     <>
       <Navbar theme={theme} toggleTheme={toggleTheme} />
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/Home" element={<Navigate to="/" replace />} />
+        <Route path="/" element={<US />} />
+        <Route path="/home" element={<Home />} />
+        <Route path="/Home" element={<Navigate to="/home" replace />} />
         <Route path="/track" element={<TrackOrder />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/admin" element={<Admin />} />
