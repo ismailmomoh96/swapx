@@ -7,14 +7,12 @@ const PROVIDERS = [
     id: 'changenow',
     name: 'ChangeNOW',
     tagline: 'Best for most swaps',
-    features: ['488+ assets', 'Instant swaps', 'No account needed'],
     color: '#00e5cc',
   },
   {
     id: 'fixedfloat',
     name: 'FixedFloat',
     tagline: 'Fixed & floating rates',
-    features: ['188+ assets', 'Fixed & floating rates', 'Fast execution'],
     color: '#a78bfa',
     usRestricted: true,
   },
@@ -80,20 +78,16 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
                         : 'hover:bg-secondary border border-transparent'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
                         <span className="font-semibold text-sm text-foreground">{p.name}</span>
-                        {disabled && <span className="text-[10px] text-muted-foreground/60 font-normal">(US unavailable)</span>}
                       </div>
                       {active && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
                     </div>
-                    <p className="text-[11px] text-muted-foreground mb-1.5 pl-4">{p.tagline}</p>
-                    <div className="flex flex-wrap gap-1 pl-4">
-                      {p.features.map(f => (
-                        <span key={f} className="text-[10px] px-1.5 py-0.5 rounded-md bg-secondary text-muted-foreground">{f}</span>
-                      ))}
-                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1 pl-4">
+                      {disabled ? 'Not available in US' : p.tagline}
+                    </p>
                   </button>
                 );
               })}
