@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeftRight, CreditCard, CheckCircle2, ExternalLink, ShieldCheck, Zap, Globe, Clock, Lock } from 'lucide-react';
+import { CheckCircle2, ExternalLink, ShieldCheck, Zap, Globe, Clock, Lock } from 'lucide-react';
+import WaitlistModal from '@/components/us/WaitlistModal';
 
 const TRUST_INDICATORS = [
   { icon: Lock,         label: 'SSL Secured' },
@@ -66,15 +68,20 @@ const PROVIDERS = [
     borderColor: 'border-accent/20',
     hoverBorderColor: 'hover:border-accent/50',
     ctaLabel: 'Buy Crypto',
-    ctaTab: 'buy',
-    secondaryCta: 'Sell Crypto',
-    secondaryTab: 'sell',
+    secondaryCtaLabel: 'Sell Crypto',
+    comingSoon: true,
+    comingSoonNote: 'Fiat Buy & Sell coming soon. Join the waitlist to be notified when available.',
     Logo: TransFiLogo,
   },
 ];
 
 export default function USProviders({ onSelectTab }) {
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const [waitlistType, setWaitlistType] = useState('buy');
+  const openWaitlist = (type) => { setWaitlistType(type); setWaitlistOpen(true); };
+
   return (
+    <>
     <section className="py-20 px-4 relative overflow-hidden">
       {/* Subtle background */}
       <div className="absolute inset-0 pointer-events-none">
@@ -104,7 +111,7 @@ export default function USProviders({ onSelectTab }) {
 
         {/* Provider Cards */}
         <div className="grid md:grid-cols-2 gap-6 mb-10">
-          {PROVIDERS.map(({ id, name, badge, badgeColor, tagline, desc, features, accentColor, glowColor, borderColor, hoverBorderColor, ctaLabel, ctaTab, secondaryCta, secondaryTab, Logo }, i) => (
+          {PROVIDERS.map(({ id, name, badge, badgeColor, tagline, desc, features, accentColor, glowColor, borderColor, hoverBorderColor, ctaLabel, ctaTab, secondaryCtaLabel, comingSoon, comingSoonNote, Logo }, i) => (
             <motion.div
               key={id}
               initial={{ opacity: 0, y: 24 }}
@@ -149,27 +156,38 @@ export default function USProviders({ onSelectTab }) {
               </ul>
 
               {/* CTAs */}
-              <div className="flex gap-2 relative z-10">
-                <button
-                  onClick={e => { e.stopPropagation(); onSelectTab?.(ctaTab); }}
-                  className="flex-1 h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
-                  style={{
-                    background: `${accentColor}18`,
-                    borderColor: `${accentColor}40`,
-                    color: accentColor,
-                  }}
-                  onMouseEnter={e => { e.currentTarget.style.background = `${accentColor}28`; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = `${accentColor}18`; }}
-                >
-                  {ctaLabel}
-                </button>
-                {secondaryCta && (
-                  <button
-                    onClick={e => { e.stopPropagation(); onSelectTab?.(secondaryTab); }}
-                    className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200"
-                  >
-                    {secondaryCta}
-                  </button>
+              <div className="relative z-10">
+                {comingSoon ? (
+                  <>
+                    <div className="flex gap-2 mb-3">
+                      <button
+                        onClick={e => { e.stopPropagation(); openWaitlist('buy'); }}
+                        className="flex-1 h-10 rounded-xl text-sm font-semibold border transition-all duration-200 hover:opacity-90"
+                        style={{ background: `${accentColor}18`, borderColor: `${accentColor}40`, color: accentColor }}
+                      >
+                        {ctaLabel} → Join Waitlist
+                      </button>
+                      <button
+                        onClick={e => { e.stopPropagation(); openWaitlist('sell'); }}
+                        className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200"
+                      >
+                        {secondaryCtaLabel} → Join Waitlist
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground/70 leading-relaxed text-center">{comingSoonNote}</p>
+                  </>
+                ) : (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={e => { e.stopPropagation(); onSelectTab?.(ctaTab); }}
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
+                      style={{ background: `${accentColor}18`, borderColor: `${accentColor}40`, color: accentColor }}
+                      onMouseEnter={e => { e.currentTarget.style.background = `${accentColor}28`; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = `${accentColor}18`; }}
+                    >
+                      {ctaLabel}
+                    </button>
+                  </div>
                 )}
               </div>
             </motion.div>
@@ -206,5 +224,7 @@ export default function USProviders({ onSelectTab }) {
         </motion.p>
       </div>
     </section>
+    <WaitlistModal open={waitlistOpen} onClose={() => setWaitlistOpen(false)} type={waitlistType} />
+    </>
   );
 }
