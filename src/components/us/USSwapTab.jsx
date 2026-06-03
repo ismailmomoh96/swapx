@@ -152,8 +152,9 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   const fromCoin = coinList.find(c => c.legacyTicker === fromCcy) || coinList[0];
   const toCoin = coinList.find(c => c.legacyTicker === toCcy) || coinList[1];
 
-  // Fetch min amount whenever pair changes — uses ticker+network (v2 API format)
+  // Fetch min amount whenever pair changes — only when provider is selected
   useEffect(() => {
+    if (!provider) return;
     setMinAmount(null);
     setToAmount('');
     lastKey.current = '';
@@ -172,7 +173,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         }
       })
       .catch(() => {});
-  }, [fromCcy, toCcy]);
+  }, [fromCcy, toCcy, provider]);
 
   const fetchEstimate = useCallback(async (fc, tc, amt) => {
     if (!fc || !tc || !amt || isNaN(parseFloat(amt))) return;
@@ -211,16 +212,16 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   }, []);
 
   useEffect(() => {
-    if (!fromAmount || isNaN(parseFloat(fromAmount))) { setToAmount(''); return; }
+    if (!provider || !fromAmount || isNaN(parseFloat(fromAmount))) { setToAmount(''); return; }
     const t = setTimeout(() => fetchEstimate(fromCcy, toCcy, fromAmount), 600);
     return () => clearTimeout(t);
-  }, [fromCcy, toCcy, fromAmount, fetchEstimate]);
+  }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider]);
 
   useEffect(() => {
-    if (!fromAmount) return;
+    if (!provider || !fromAmount) return;
     const id = setInterval(() => { lastKey.current = ''; fetchEstimate(fromCcy, toCcy, fromAmount); }, REFRESH_MS);
     return () => clearInterval(id);
-  }, [fromCcy, toCcy, fromAmount, fetchEstimate]);
+  }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider]);
 
   const handleSwap = () => {
     setFromCcy(toCcy); setToCcy(fromCcy);
@@ -378,33 +379,37 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
     );
   }
 
+  const noProvider = !provider;
+
   // Step 1 — Rate calculator
   return (
     <div className="space-y-3">
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+      {/* You Send */}
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <CoinPicker coins={coins} value={fromCcy} onChange={c => { setFromCcy(c); lastKey.current = ''; }} label="You send" />
         <input type="number" value={fromAmount} onChange={e => { setFromAmount(e.target.value); lastKey.current = ''; }}
           placeholder="0.00" className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
         {minAmount && <p className="text-xs text-muted-foreground mt-1">Min: <span className="text-foreground/80">{minAmount}</span> {fromCcy.toUpperCase()}</p>}
       </div>
 
+      {/* Middle row: Provider selector (left) + Swap button (center) */}
       <div className="relative h-10" style={{ overflow: 'visible' }}>
-        {/* Provider selector — anchored left, fixed width, never affects arrow position */}
         {setProvider && (
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>
         )}
-        {/* Swap button — always dead-center of the widget, independent of provider selector */}
         <button
           onClick={handleSwap}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
+          disabled={noProvider}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group disabled:opacity-50 disabled:pointer-events-none"
         >
           <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </button>
       </div>
 
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+      {/* You Receive */}
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <CoinPicker coins={coins} value={toCcy} onChange={c => { setToCcy(c); lastKey.current = ''; }} label="You receive" />
         <div className="mt-3">
           {loading
@@ -414,15 +419,22 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         </div>
       </div>
 
-      {toAmount && !loading && (
+      {/* Helper text when no provider selected */}
+      {noProvider && (
+        <p className="text-xs text-muted-foreground text-center">
+          Select a provider to load available assets and rates.
+        </p>
+      )}
+
+      {toAmount && !loading && !noProvider && (
         <p className="text-xs text-muted-foreground text-center">
           Rate updated live · Fees included · No hidden charges
         </p>
       )}
 
-      {error && <p className="text-sm text-destructive text-center">{error}</p>}
+      {error && !noProvider && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!fromAmount || loading || !toAmount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={noProvider || !fromAmount || loading || !toAmount} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
