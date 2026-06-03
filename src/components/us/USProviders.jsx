@@ -41,7 +41,7 @@ function TransFiLogo({ size = 40 }) {
 const PROVIDERS = [
   {
     id: 'changenow',
-    name: 'ChangeNOW',
+    name: 'ChangeNOW / FixedFloat',
     badge: 'Crypto-to-Crypto',
     badgeColor: 'text-[#01C26E] bg-[#01C26E]/10 border-[#01C26E]/25',
     tagline: 'Instant Crypto Swaps',
