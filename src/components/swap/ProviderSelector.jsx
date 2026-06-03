@@ -39,7 +39,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
   };
 
   return (
-    <div ref={ref} className="relative flex-1">
+    <div ref={ref} className="relative w-auto max-w-[160px]">
       {/* Trigger pill */}
       <button
         onClick={() => setOpen(o => !o)}
