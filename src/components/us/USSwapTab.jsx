@@ -421,7 +421,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
       {/* Helper text when no provider selected */}
       {noProvider && (
-        <p className="text-xs text-muted-foreground text-center">
+        <p className="text-xs text-amber-400 text-center">
           Select a provider to load available assets and rates.
         </p>
       )}
