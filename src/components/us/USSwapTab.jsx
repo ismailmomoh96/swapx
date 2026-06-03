@@ -388,17 +388,17 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         {minAmount && <p className="text-xs text-muted-foreground mt-1">Min: <span className="text-foreground/80">{minAmount}</span> {fromCcy.toUpperCase()}</p>}
       </div>
 
-      <div className="relative flex items-center h-10">
-        {/* Provider selector — left-aligned, does not affect center */}
-        <div className="flex-none">
-          {provider && setProvider && (
+      <div className="relative h-10">
+        {/* Provider selector — anchored left, fixed width, never affects arrow position */}
+        {provider && setProvider && (
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
-          )}
-        </div>
-        {/* Swap button — always centered in the widget */}
+          </div>
+        )}
+        {/* Swap button — always dead-center of the widget, independent of provider selector */}
         <button
           onClick={handleSwap}
-          className="absolute left-1/2 -translate-x-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
         >
           <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </button>

@@ -422,16 +422,20 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       </div>
 
       {/* Swap direction button + Provider selector */}
-      <div className="flex items-center gap-2">
+      <div className="relative h-10">
+        {/* Provider selector — anchored left, fixed width, never affects arrow position */}
+        {provider && setProvider && (
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">
+            <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
+          </div>
+        )}
+        {/* Swap button — always dead-center of the widget, independent of provider selector */}
         <button
           onClick={handleSwapCurrencies}
-          className="w-10 h-10 flex-shrink-0 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
         >
           <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </button>
-        {provider && setProvider && (
-          <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
-        )}
       </div>
 
       {/* You Receive */}
