@@ -4,6 +4,22 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 const API_KEY = Deno.env.get("CHANGENOW_API_KEY");
 const BASE = "https://api.changenow.io/v2";
 
+function getClientIP(req) {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return req.headers.get('x-real-ip') || 'unknown';
+}
+
+async function getGeoData(ip) {
+  if (!ip || ip === 'unknown') return {};
+  try {
+    const res = await fetch(`https://ipapi.co/${ip}/json/`, { headers: { 'User-Agent': 'SwapX/1.0' } });
+    if (!res.ok) return {};
+    const data = await res.json();
+    return { country: data.country_name || null, region: data.region || null, city: data.city || null };
+  } catch { return {}; }
+}
+
 const headers = () => ({
   'Content-Type': 'application/json',
   'x-changenow-api-key': API_KEY,
@@ -81,7 +97,7 @@ async function getCNTransaction(id) {
 
 // ── Order persistence helpers ────────────────────────────────────────────────
 
-async function persistOrder(base44, cnData, params) {
+async function persistOrder(base44, cnData, params, meta = {}) {
   const status = normalizeStatus(cnData.status);
   const record = {
     provider: 'changenow',
@@ -99,6 +115,10 @@ async function persistOrder(base44, cnData, params) {
     raw_provider_response: JSON.stringify(cnData),
     last_synced: new Date().toISOString(),
     sandbox: Deno.env.get('SWAPX_SANDBOX') === 'true',
+    ip_address: meta.ip_address || null,
+    country: meta.country || null,
+    user_agent: meta.user_agent || null,
+    ref_source: meta.ref_source || 'direct',
   };
 
   const created = await base44.asServiceRole.entities.InternalOrder.create(record);
@@ -210,9 +230,19 @@ Deno.serve(async (req) => {
           params.email = txUser.email;
         }
 
+        // Capture visitor metadata (same as FixedFloat)
+        const ip_address = getClientIP(req);
+        const geo = await getGeoData(ip_address).catch(() => ({}));
+        const meta = {
+          ip_address,
+          country: geo.country || null,
+          user_agent: req.headers.get('user-agent') || null,
+          ref_source: params.refSource || 'direct',
+        };
+
         // Persist to InternalOrder (non-blocking — don't fail the swap if DB write fails)
         try {
-          await persistOrder(base44, cnData, params);
+          await persistOrder(base44, cnData, params, meta);
         } catch (e) {
           console.error('[ChangeNOW] Order persistence failed:', e.message);
           await logError(base44, 'persistOrder', e.message, { cnId: cnData.id });

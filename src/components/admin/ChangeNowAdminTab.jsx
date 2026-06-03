@@ -146,7 +146,7 @@ export default function ChangeNowAdminTab() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
-                  {['Order ID', 'From', 'To', 'Send Amount', 'Receive', 'User', 'Status', 'Date'].map(h => (
+                  {['Order ID', 'From', 'To', 'Send Amount', 'Receive', 'User', 'IP', 'Country', 'Status', 'Date'].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
                   ))}
                 </tr>
@@ -160,6 +160,8 @@ export default function ChangeNowAdminTab() {
                     <td className="px-4 py-3 text-sm text-foreground">{order.from_amount ?? '—'}</td>
                     <td className="px-4 py-3 text-sm text-primary">{order.to_amount ? `≈${order.to_amount}` : '—'}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground max-w-32 truncate">{order.user_email || 'Anon'}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{order.ip_address || '—'}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{order.country || '—'}</td>
                     <td className="px-4 py-3">
                       <span className={`text-xs px-2 py-1 rounded-lg font-medium ${STATUS_COLORS[order.status] || 'text-muted-foreground bg-secondary'}`}>
                         {order.status || '—'}
