@@ -120,14 +120,14 @@ export default function Navbar({ theme, toggleTheme }) {
                   to={link.path}
                   onClick={() => setMobileOpen(false)}
                   className={`px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                    isActive(link.path) ? 'bg-primary/10 text-primary' : 'text-muted-foreground'
+                    isActive(link.path) ? 'bg-primary/10 text-primary' : 'text-foreground/70 hover:text-foreground hover:bg-secondary'
                   }`}
                 >
                   {link.label}
                 </Link>
               ))}
               {isAuthenticated && user?.role === 'admin' && (
-                <Link to="/admin" onClick={() => setMobileOpen(false)} className="px-4 py-3 rounded-lg text-sm text-muted-foreground">
+                <Link to="/admin" onClick={() => setMobileOpen(false)} className="px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary">
                   Admin
                 </Link>
               )}
@@ -135,7 +135,7 @@ export default function Navbar({ theme, toggleTheme }) {
                 {isAuthenticated ? (
                   <button
                     onClick={() => { setMobileOpen(false); logout(); }}
-                    className="w-full text-left px-4 py-3 rounded-lg text-sm text-muted-foreground hover:text-foreground flex items-center gap-2"
+                    className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
                   >
                     <LogOut className="w-4 h-4" /> Logout
                   </button>
@@ -143,9 +143,9 @@ export default function Navbar({ theme, toggleTheme }) {
                   <>
                     <button
                       onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(window.location.href); }}
-                      className="w-full text-left px-4 py-3 rounded-lg text-sm text-muted-foreground hover:text-foreground flex items-center gap-2"
-                    >
-                      <LogIn className="w-4 h-4" /> Login
+                      className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
+                      >
+                        <LogIn className="w-4 h-4" /> Login
                     </button>
                     <button
                       onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(window.location.href); }}

@@ -28,7 +28,7 @@ export default function MobileNav() {
               className={`flex-1 flex flex-col items-center justify-center py-3 text-xs font-medium transition-colors ${
                 isActive(path)
                   ? 'text-primary border-t-2 border-primary'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-foreground/55 hover:text-foreground'
               }`}
             >
               <Icon className="w-5 h-5 mb-1" />

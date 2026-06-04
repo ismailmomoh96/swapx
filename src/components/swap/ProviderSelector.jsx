@@ -96,7 +96,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
               className="w-64 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
             >
               <div className="p-2 border-b border-border">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60 px-2 py-1">Choose Provider</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2 py-1">Choose Provider</p>
               </div>
               <div className="p-2 space-y-1">
                 {PROVIDERS.map((p) => {
@@ -122,7 +122,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
                         </div>
                         {active && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1 pl-4">
+                      <p className="text-[11px] text-muted-foreground/80 mt-1 pl-4">
                         {disabled ? 'Not available in US' : p.tagline}
                       </p>
                     </button>

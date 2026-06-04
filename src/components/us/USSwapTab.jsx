@@ -73,7 +73,7 @@ function CoinPicker({ value, onChange, label, coins }) {
 
   return (
     <div ref={ref} className="relative">
-      <p className="text-xs text-muted-foreground font-medium mb-1.5">{label}</p>
+      <p className="text-xs font-semibold text-foreground/65 mb-1.5">{label}</p>
       <button onClick={() => setOpen(o => !o)}
         className="flex items-center gap-2 bg-secondary/60 border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-all">
         <CoinIcon legacyTicker={selected?.legacyTicker} ticker={selected?.ticker} displayLogo={selected?.image} size={22} />
@@ -102,7 +102,7 @@ function CoinPicker({ value, onChange, label, coins }) {
                 </div>
               </button>
             ))}
-            {filtered.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">No results</p>}
+            {filtered.length === 0 && <p className="text-xs text-foreground/50 text-center py-4">No results</p>}
           </div>
         </div>
       )}
@@ -357,12 +357,12 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           </div>
         </div>
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Recipient {toCcy.toUpperCase()} Address *</label>
+          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Recipient {toCcy.toUpperCase()} Address *</label>
           <input value={toAddress} onChange={e => setToAddress(e.target.value)} placeholder={`Your ${toCcy.toUpperCase()} wallet address`}
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
         <div>
-          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Email <span className="text-muted-foreground/50">(optional — for status updates)</span></label>
+          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Email <span className="text-muted-foreground">(optional — for status updates)</span></label>
           <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com"
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
@@ -427,7 +427,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       )}
 
       {toAmount && !loading && !noProvider && (
-        <p className="text-xs text-muted-foreground text-center">
+        <p className="text-xs text-muted-foreground/80 text-center">
           Rate updated live · Fees included · No hidden charges
         </p>
       )}

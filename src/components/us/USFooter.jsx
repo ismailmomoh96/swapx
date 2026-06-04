@@ -60,7 +60,7 @@ export default function USFooter() {
 
           {/* Column 2 — Products + Monitoring Partners */}
           <div className="space-y-5">
-            <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50">Products</h4>
+            <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Products</h4>
             <ul className="space-y-3">
               {PRODUCTS.map(({ label, icon: Icon, to, comingSoon }) => (
                 <li key={label}>
@@ -71,7 +71,7 @@ export default function USFooter() {
                     <Icon className="w-3.5 h-3.5 text-primary/50 group-hover:text-primary transition-colors flex-shrink-0" />
                     <span>{label}</span>
                     {comingSoon && (
-                      <span className="text-[10px] font-medium text-muted-foreground/50 ml-0.5">(Coming Soon)</span>
+                      <span className="text-[10px] font-medium text-muted-foreground/70 ml-0.5">(Coming Soon)</span>
                     )}
                   </Link>
                 </li>
@@ -80,7 +80,7 @@ export default function USFooter() {
 
             {/* Monitoring Partners */}
             <div className="pt-4 border-t border-border space-y-3">
-              <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50">Monitoring Partners</h4>
+              <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Monitoring Partners</h4>
               <div className="flex flex-col gap-2.5">
                 <a
                   href="https://kursoff.biz/exchangers/swapx"
@@ -108,7 +108,7 @@ export default function USFooter() {
 
           {/* Column 3 — Resources */}
           <div className="space-y-5">
-            <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50">Resources</h4>
+            <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Resources</h4>
             <ul className="space-y-3">
               {RESOURCES.map(({ label, to, href }) => (
                 <li key={label}>
@@ -136,9 +136,9 @@ export default function USFooter() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-0">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
-            <span className="text-xs text-muted-foreground/50">Qman Intercontinental Trading Company LLC</span>
+            <span className="text-xs text-muted-foreground/70">Qman Intercontinental Trading Company LLC</span>
           </div>
-          <span className="text-xs text-muted-foreground/50">Powered by trusted liquidity and monitoring partners.</span>
+          <span className="text-xs text-muted-foreground/70">Powered by trusted liquidity and monitoring partners.</span>
         </div>
       </div>
     </footer>
