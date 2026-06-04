@@ -53,13 +53,13 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
           <button
             key={id}
             onClick={() => setActiveTab(id)}
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 ${
+            className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
               activeTab === id
                 ? 'bg-card text-foreground shadow-sm border border-border'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Icon className={`w-4 h-4 ${activeTab === id ? 'text-primary' : ''}`} />
+            <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0 ${activeTab === id ? 'text-primary' : ''}`} />
             {label}
           </button>
         ))}

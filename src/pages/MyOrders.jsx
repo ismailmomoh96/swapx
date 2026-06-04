@@ -63,12 +63,12 @@ export default function MyOrders() {
             <ArrowLeft className="w-4 h-4" />
             Back to Swap
           </Link>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-space font-bold gradient-text">My Orders</h1>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-space font-bold gradient-text">My Orders</h1>
               <p className="text-muted-foreground mt-1 text-sm">Your complete SwapX transaction history.</p>
             </div>
-            <Button variant="outline" size="icon" onClick={loadOrders} disabled={loading}>
+            <Button variant="outline" size="icon" onClick={loadOrders} disabled={loading} className="flex-shrink-0">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </Button>
           </div>

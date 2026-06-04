@@ -32,7 +32,7 @@ export default function USFooter() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* ── Main 3-column grid ───────────────────────────────── */}
-      <div className="relative max-w-6xl mx-auto px-6 pt-16 pb-12">
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-8 sm:pb-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 lg:gap-12">
 
           {/* Column 1 — Brand */}
@@ -132,8 +132,8 @@ export default function USFooter() {
       <div className="max-w-6xl mx-auto px-6">
         <div className="border-t border-border" />
       </div>
-      <div className="max-w-6xl mx-auto px-6 py-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-0">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+        <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
             <span className="text-xs text-muted-foreground/70">Qman Intercontinental Trading Company LLC</span>

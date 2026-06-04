@@ -101,10 +101,10 @@ export default function USProviders({ onSelectTab }) {
             <ShieldCheck className="w-3.5 h-3.5 text-primary" />
             <span className="text-xs font-semibold text-primary tracking-wide uppercase">Infrastructure Partners</span>
           </div>
-          <h2 className="text-3xl font-space font-bold text-foreground mb-4">
+          <h2 className="text-2xl sm:text-3xl font-space font-bold text-foreground mb-4">
             Powered by Industry Leaders
           </h2>
-          <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+          <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             SwapX intelligently routes transactions through trusted liquidity and payment partners to provide the best rates, fast execution, secure crypto swaps, and compliant fiat access.
           </p>
         </motion.div>
@@ -159,19 +159,19 @@ export default function USProviders({ onSelectTab }) {
               <div className="relative z-10">
                 {comingSoon ? (
                   <>
-                    <div className="flex gap-2 mb-3">
+                    <div className="flex flex-col xs:flex-row gap-2 mb-3">
                       <button
                         onClick={e => { e.stopPropagation(); openWaitlist('buy'); }}
-                        className="flex-1 h-10 rounded-xl text-sm font-semibold border transition-all duration-200 hover:opacity-90"
+                        className="flex-1 h-10 rounded-xl text-sm font-semibold border transition-all duration-200 hover:opacity-90 px-2"
                         style={{ background: `${accentColor}18`, borderColor: `${accentColor}40`, color: accentColor }}
                       >
-                        {ctaLabel} → Join Waitlist
+                        {ctaLabel} → Waitlist
                       </button>
                       <button
                         onClick={e => { e.stopPropagation(); openWaitlist('sell'); }}
-                        className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200"
+                        className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200 px-2"
                       >
-                        {secondaryCtaLabel} → Join Waitlist
+                        {secondaryCtaLabel} → Waitlist
                       </button>
                     </div>
                     <p className="text-[11px] text-muted-foreground/70 leading-relaxed text-center">{comingSoonNote}</p>

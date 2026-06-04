@@ -108,22 +108,22 @@ export default function USBuyTab() {
     <div className="space-y-3">
       {/* You Pay */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-muted-foreground">You Pay</span>
+        <div className="flex items-center justify-between mb-2 gap-2">
+          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">You Pay</span>
           {/* Country + Fiat */}
           <CountryFiatDropdown value={country} onChange={(c) => handleCountryChange({ target: { value: c } })} includeEU={true} />
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-2xl font-space font-semibold text-muted-foreground/60">{fiatSymbol}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
           <input
             type="number"
             value={amount}
             onChange={e => setAmount(e.target.value)}
             placeholder="100"
             min="10"
-            className="flex-1 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
+            className="flex-1 min-w-0 bg-transparent text-xl sm:text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
           />
-          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg">{fiat}</span>
+          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiat}</span>
         </div>
         <p className="text-xs text-muted-foreground mt-1.5">Min: 10 {fiat}</p>
       </div>

@@ -343,17 +343,17 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   if (step === 2) {
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-        <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
-          <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon legacyTicker={fromCcy} ticker={fromCoin.ticker} displayLogo={fromCoin.image} size={28} />
-            <p className="text-xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
-            <p className="text-sm text-muted-foreground">{fromCoin.ticker.toUpperCase()}</p>
+        <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
+          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
+            <CoinIcon legacyTicker={fromCcy} ticker={fromCoin.ticker} displayLogo={fromCoin.image} size={24} />
+            <p className="text-base sm:text-xl font-space font-bold text-foreground truncate w-full">{formatAmount(fromAmount)}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{fromCoin.ticker.toUpperCase()}</p>
           </div>
-          <ArrowRight className="w-5 h-5 text-primary" />
-          <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon legacyTicker={toCcy} ticker={toCoin.ticker} displayLogo={toCoin.image} size={28} />
-            <p className="text-xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
-            <p className="text-sm text-muted-foreground">{toCoin.ticker.toUpperCase()}</p>
+          <ArrowRight className="w-4 h-4 text-primary flex-shrink-0" />
+          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
+            <CoinIcon legacyTicker={toCcy} ticker={toCoin.ticker} displayLogo={toCoin.image} size={24} />
+            <p className="text-base sm:text-xl font-space font-bold text-primary truncate w-full">{formatAmount(toAmount)}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{toCoin.ticker.toUpperCase()}</p>
           </div>
         </div>
         <div>
@@ -395,7 +395,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       {/* Middle row: Provider selector (left) + Swap button (center) */}
       <div className="relative h-10" style={{ overflow: 'visible' }}>
         {setProvider && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[48%]">
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>
         )}

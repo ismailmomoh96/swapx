@@ -50,7 +50,7 @@ export default function Navbar({ theme, toggleTheme }) {
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {isAuthenticated && user?.role === 'admin' && (
             <Link to="/admin" className="hidden md:flex">
               <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">

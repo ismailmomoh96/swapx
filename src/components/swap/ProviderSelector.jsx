@@ -88,10 +88,11 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
               exit={{ opacity: 0, y: -6, scale: 0.97 }}
               transition={{ duration: 0.15 }}
               style={{
-                position: 'absolute',
+                position: 'fixed',
                 top: dropdownPos.top,
-                left: dropdownPos.left,
+                left: Math.min(dropdownPos.left, Math.max(8, window.innerWidth - 264 - 8)),
                 zIndex: 99999,
+                maxWidth: 'calc(100vw - 16px)',
               }}
               className="w-64 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
             >

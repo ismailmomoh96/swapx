@@ -120,9 +120,9 @@ export default function USSellTab() {
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-muted-foreground">You Send</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 min-w-0">
           {/* Crypto Selector Dropdown */}
-          <div className="relative" ref={dropdownRef}>
+          <div className="relative flex-shrink-0" ref={dropdownRef}>
             <button
               onClick={() => setShowCryptoDropdown(v => !v)}
               className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-colors"
@@ -160,17 +160,17 @@ export default function USSellTab() {
             </AnimatePresence>
           </div>
 
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <input
               type="number"
               value={cryptoAmount}
               onChange={e => setCryptoAmount(e.target.value)}
               placeholder="0.001"
               step="any"
-              className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
+              className="w-full bg-transparent text-xl sm:text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40"
             />
           </div>
-          <span className="text-sm font-bold text-muted-foreground">{crypto}</span>
+          <span className="text-xs sm:text-sm font-bold text-muted-foreground flex-shrink-0">{crypto}</span>
         </div>
 
         {/* Network selector */}
@@ -201,14 +201,14 @@ export default function USSellTab() {
 
       {/* You Receive */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-muted-foreground">You Receive</span>
+        <div className="flex items-center justify-between mb-2 gap-2">
+          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">You Receive</span>
           <CountryFiatDropdown value={country} onChange={(c) => handleCountryChange({ target: { value: c } })} includeEU={false} />
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-2xl font-space font-semibold text-muted-foreground/60">{fiatSymbol}</span>
-          <p className="text-2xl font-space font-semibold text-primary/60">—</p>
-          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg ml-auto">{fiat}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
+          <p className="text-xl sm:text-2xl font-space font-semibold text-primary/60 flex-1 min-w-0">—</p>
+          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiat}</span>
         </div>
         <p className="text-xs text-muted-foreground mt-1">Rate confirmed at checkout</p>
       </div>

@@ -120,7 +120,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
         </div>
 
         {/* Right: status + actions */}
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 flex-wrap justify-end">
           <StatusPill status={localStatus} />
 
           {!isTerminal && isInternal && (
@@ -171,7 +171,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="border-t border-border px-4 py-4 grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-xs">
+            <div className="border-t border-border px-4 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3 text-xs">
               <Detail label="Order ID" value={externalId} mono />
               <Detail label="Status" value={<StatusPill status={localStatus} />} raw />
               <Detail label="Send" value={fromAmt ? `${fromAmt} ${fromCcy}` : null} />

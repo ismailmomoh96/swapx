@@ -320,19 +320,19 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-3">
         {/* Trade summary */}
-        <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between">
-          <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon legacyTicker={fromCcy?.toLowerCase()} ticker={fromCcy} logo={fromCoin?.logo} size={28} />
-            <p className="text-xl font-space font-bold text-foreground">{formatAmount(fromAmount)}</p>
-            <p className="text-sm text-muted-foreground">{fromCcy}</p>
+        <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
+          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
+            <CoinIcon legacyTicker={fromCcy?.toLowerCase()} ticker={fromCcy} logo={fromCoin?.logo} size={24} />
+            <p className="text-base sm:text-xl font-space font-bold text-foreground truncate w-full">{formatAmount(fromAmount)}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{fromCcy}</p>
           </div>
-          <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
-            <ArrowRight className="w-4 h-4 text-primary" />
+          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <ArrowRight className="w-3.5 h-3.5 text-primary" />
           </div>
-          <div className="text-center flex flex-col items-center gap-1">
-            <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} logo={toCoin?.logo} size={28} />
-            <p className="text-xl font-space font-bold text-primary">{formatAmount(toAmount)}</p>
-            <p className="text-sm text-muted-foreground">{toCcy}</p>
+          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
+            <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} logo={toCoin?.logo} size={24} />
+            <p className="text-base sm:text-xl font-space font-bold text-primary truncate w-full">{formatAmount(toAmount)}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{toCcy}</p>
           </div>
         </div>
 
@@ -423,9 +423,9 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
 
       {/* Swap direction button + Provider selector */}
       <div className="relative h-10" style={{ overflow: 'visible' }}>
-        {/* Provider selector — anchored left, fixed width, never affects arrow position */}
+        {/* Provider selector — anchored left, max half-width so it never overlaps the center button */}
         {provider && setProvider && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[160px]">
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[48%]">
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>
         )}

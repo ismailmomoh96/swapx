@@ -19,20 +19,20 @@ export default function MobileNav() {
   return (
     <>
       {/* Mobile bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-card lg:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-card lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="flex items-center justify-around">
           {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
             <Link
               key={path}
               to={path}
-              className={`flex-1 flex flex-col items-center justify-center py-3 text-xs font-medium transition-colors ${
+              className={`flex-1 flex flex-col items-center justify-center py-3 text-xs font-medium transition-colors min-w-0 ${
                 isActive(path)
                   ? 'text-primary border-t-2 border-primary'
                   : 'text-foreground/55 hover:text-foreground'
               }`}
             >
-              <Icon className="w-5 h-5 mb-1" />
-              {label}
+              <Icon className="w-5 h-5 mb-1 flex-shrink-0" />
+              <span className="truncate">{label}</span>
             </Link>
           ))}
         </div>

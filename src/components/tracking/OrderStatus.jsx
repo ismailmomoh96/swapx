@@ -215,7 +215,7 @@ export default function OrderStatus({ order, coins = [] }) {
 
       {/* Order Summary */}
       <div className="glass rounded-2xl p-4 border border-border">
-        <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Sending</p>
             <div className="flex items-center gap-1.5">

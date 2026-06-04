@@ -37,14 +37,14 @@ export default function US() {
             <div className="absolute top-20 right-1/4 w-80 h-80 bg-accent/8 rounded-full blur-3xl" />
           </div>
 
-          <div className="relative max-w-6xl mx-auto px-4 pt-10 pb-16">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
+          <div className="relative max-w-6xl mx-auto px-4 pt-20 md:pt-10 pb-16">
+            <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
               <USHero />
               <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
-                className="glass rounded-3xl p-6 border border-border shadow-2xl"
+                className="glass rounded-3xl p-4 sm:p-6 border border-border shadow-2xl w-full min-w-0"
               >
                 <USActionPanel coins={coins} coinsLoading={coinsLoading} activeTab={activeTab} setActiveTab={setActiveTab} />
               </motion.div>
