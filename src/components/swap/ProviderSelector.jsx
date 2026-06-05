@@ -53,8 +53,8 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
     if (!open && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       setDropdownPos({
-        top: rect.bottom + window.scrollY + 6,
-        left: rect.left + window.scrollX,
+        top: rect.bottom + 6,
+        left: rect.left,
       });
     }
     setOpen(o => !o);
@@ -90,8 +90,9 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
               style={{
                 position: 'fixed',
                 top: dropdownPos.top,
-                left: Math.min(dropdownPos.left, Math.max(8, window.innerWidth - 264 - 8)),
+                left: Math.min(dropdownPos.left, window.innerWidth - 264 - 8),
                 zIndex: 99999,
+                width: 264,
                 maxWidth: 'calc(100vw - 16px)',
               }}
               className="w-64 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
