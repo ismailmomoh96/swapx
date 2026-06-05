@@ -71,11 +71,11 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
       <button
         ref={triggerRef}
         onClick={handleToggle}
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all font-medium text-foreground whitespace-nowrap"
+        className="flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all font-medium text-foreground whitespace-nowrap"
       >
         {current && <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: current.color }} />}
-        <span className="text-xs">{current ? current.name : 'Choose Provider'}</span>
-        <ChevronDown className={`w-3 h-3 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <span className="text-[10px] sm:text-xs">{current ? current.name : 'Choose Provider'}</span>
+        <ChevronDown className={`w-2.5 h-2.5 sm:w-3 sm:h-3 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Portal dropdown — rendered into document.body, fully outside widget DOM */}
