@@ -82,7 +82,7 @@ export default function USProviders({ onSelectTab }) {
 
   return (
     <>
-    <section className="py-20 px-4 relative overflow-hidden">
+    <section className="py-12 sm:py-20 relative overflow-hidden">
       {/* Subtle background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-1/2 left-1/4 w-80 h-80 bg-primary/5 rounded-full blur-3xl -translate-y-1/2" />
@@ -200,9 +200,9 @@ export default function USProviders({ onSelectTab }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ delay: 0.2 }}
-          className="glass rounded-2xl border border-border px-6 py-5 mb-6"
+          className="glass rounded-2xl border border-border px-4 sm:px-6 py-4 sm:py-5 mb-6"
         >
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-8 gap-y-3 sm:gap-y-4">
             {TRUST_INDICATORS.map(({ icon: Icon, label }) => (
               <div key={label} className="flex items-center gap-2">
                 <Icon className="w-4 h-4 text-primary flex-shrink-0" />

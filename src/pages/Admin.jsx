@@ -139,28 +139,28 @@ export default function Admin() {
           </Link>
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h1 className="text-3xl font-space font-bold gradient-text">Admin Dashboard</h1>
+              <h1 className="text-2xl sm:text-3xl font-space font-bold gradient-text">Admin Dashboard</h1>
               <p className="text-muted-foreground mt-1">Monitor and manage all transactions</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setMaintenance(!maintenance)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors border ${maintenance ? 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400' : 'bg-secondary border-border text-muted-foreground'}`}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors border ${maintenance ? 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400' : 'bg-secondary border-border text-muted-foreground'}`}
               >
-                {maintenance ? '⚠ Maintenance ON' : '✓ Maintenance OFF'}
+                {maintenance ? '⚠ Maint. ON' : '✓ Maint. OFF'}
               </button>
               <Link to="/referrals">
-                <Button variant="outline" className="gap-2">
-                  <Users className="w-4 h-4" />Referrals
+                <Button variant="outline" size="sm" className="gap-2">
+                  <Users className="w-4 h-4" /><span className="hidden sm:inline">Referrals</span>
                 </Button>
               </Link>
-              <Button variant="outline" onClick={handleSyncStatuses} disabled={syncing} className="text-xs gap-2">
+              <Button variant="outline" size="sm" onClick={handleSyncStatuses} disabled={syncing} className="text-xs gap-2">
                 {syncing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
-                {syncing ? 'Syncing...' : 'Sync Statuses'}
+                <span className="hidden sm:inline">{syncing ? 'Syncing...' : 'Sync'}</span>
               </Button>
-              <Button variant="outline" onClick={handleBackfill} disabled={backfilling} className="text-xs gap-2">
+              <Button variant="outline" size="sm" onClick={handleBackfill} disabled={backfilling} className="text-xs gap-2">
                 {backfilling ? <RefreshCw className="w-3 h-3 animate-spin" /> : <BarChart3 className="w-3 h-3" />}
-                {backfilling ? 'Backfilling...' : 'Fix Volume'}
+                <span className="hidden sm:inline">{backfilling ? 'Backfilling...' : 'Fix Vol'}</span>
               </Button>
               <Button variant="outline" size="icon" onClick={loadOrders} disabled={loading}>
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -170,10 +170,10 @@ export default function Admin() {
         </motion.div>
 
         {/* Section tabs */}
-        <div className="flex gap-2 mb-6">
-          {[{ id: 'swaps', label: 'Swaps (FixedFloat)' }, { id: 'quidax', label: 'Quidax NGN' }, { id: 'transfi', label: 'TransFi' }, { id: 'changenow', label: 'ChangeNOW' }, { id: 'waitlist', label: '📋 Waitlist' }].map(tab => (
+        <div className="flex flex-wrap gap-2 mb-6">
+          {[{ id: 'swaps', label: 'Swaps (FF)' }, { id: 'quidax', label: 'Quidax' }, { id: 'transfi', label: 'TransFi' }, { id: 'changenow', label: 'ChangeNOW' }, { id: 'waitlist', label: '📋 Waitlist' }].map(tab => (
             <button key={tab.id} onClick={() => setActiveSection(tab.id)}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${activeSection === tab.id ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
+              className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${activeSection === tab.id ? 'bg-primary/10 border-primary/40 text-primary' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
               {tab.label}
             </button>
           ))}
