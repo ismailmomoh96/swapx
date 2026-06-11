@@ -41,20 +41,27 @@ async function safeJson(res) {
 
 // ── Status Normalization ──────────────────────────────────────────────────────
 const STATUS_MAP = {
+  // FixedFloat uppercase statuses (from status.order field)
   NEW: 'AWAITING_DEPOSIT', PENDING: 'AWAITING_DEPOSIT',
   EXCHANGE: 'EXCHANGING', WITHDRAW: 'SENDING',
   DONE: 'DONE', EXPIRED: 'EXPIRED', EMERGENCY: 'FAILED',
+  // FixedFloat lowercase variants
   waiting: 'AWAITING_DEPOSIT', confirming: 'RECEIVED',
   exchanging: 'EXCHANGING', sending: 'SENDING',
   finished: 'DONE', failed: 'FAILED', refunded: 'REFUNDED',
+  // ChangeNOW
   COMPLETED: 'DONE', SUCCESS: 'DONE', INITIATED: 'EXCHANGING',
   PROCESSING: 'EXCHANGING', FAILED: 'FAILED', CANCELLED: 'FAILED',
   pending: 'AWAITING_DEPOSIT', done: 'DONE', completed: 'DONE', cancelled: 'FAILED',
 };
 
+// Statuses that must never be overwritten by a sync
+const TERMINAL_STATUSES = new Set(['DONE', 'FAILED', 'EXPIRED', 'REFUNDED']);
+
 function normalizeStatus(raw) {
   if (!raw) return null;
-  return STATUS_MAP[raw] || STATUS_MAP[raw.toUpperCase()] || STATUS_MAP[raw.toLowerCase()] || null;
+  // Try exact match first, then upper, then lower
+  return STATUS_MAP[raw] ?? STATUS_MAP[raw.toUpperCase()] ?? STATUS_MAP[raw.toLowerCase()] ?? null;
 }
 
 function appendHistory(existingJson, newStatus) {
@@ -76,22 +83,28 @@ async function signFF(bodyStr) {
 async function syncSingleOrder(base44, order) {
   try {
     let liveStatus = null;
+    let rawStatus = null;
 
     if (order.provider === 'fixedfloat' && order.provider_order_id) {
       const bodyStr = JSON.stringify({ id: order.provider_order_id, token: order.provider_token });
       const sig = await signFF(bodyStr);
       const { data } = await safeJson(await fetch(`${FF_BASE_URL}/order`, {
         method: 'POST', body: bodyStr,
-        headers: { 'Content-Type': 'application/json', 'x-api-key': FF_API_KEY, 'x-api-sign': sig },
+        headers: { 'Content-Type': 'application/json', 'X-API-KEY': FF_API_KEY, 'X-API-SIGN': sig },
       }));
-      if (data?.code === 0) liveStatus = normalizeStatus(data.data?.status);
+      if (data?.code === 0) {
+        // FF returns status as an object: { order: "DONE", payment: "..." }
+        rawStatus = data.data?.status?.order ?? data.data?.status;
+        liveStatus = normalizeStatus(rawStatus);
+        console.log(`[swapxAdmin] FF raw status for ${order.provider_order_id}: ${JSON.stringify(data.data?.status)} → normalized: ${liveStatus}`);
+      }
     }
 
     if (order.provider === 'changenow' && order.provider_order_id) {
       const { data } = await safeJson(await fetch(`${CN_BASE_URL}/exchanges/${order.provider_order_id}`, {
         headers: { 'x-changenow-api-key': CN_API_KEY },
       }));
-      if (data?.status) liveStatus = normalizeStatus(data.status);
+      if (data?.status) { rawStatus = data.status; liveStatus = normalizeStatus(rawStatus); }
     }
 
     if (order.provider === 'transfi' && order.provider_order_id && !order.provider_order_id.startsWith('tf_intent_')) {
@@ -99,15 +112,21 @@ async function syncSingleOrder(base44, order) {
       const { data } = await safeJson(await fetch(`${TRANSFI_BASE}/orders/${order.provider_order_id}`, {
         headers: { 'Authorization': authHeader, 'mid': TRANSFI_MID },
       }));
-      if (data?.status) liveStatus = normalizeStatus(data.status);
+      if (data?.status) { rawStatus = data.status; liveStatus = normalizeStatus(rawStatus); }
     }
 
     if (order.provider === 'quidax' && order.provider_order_id && !order.provider_order_id.startsWith('qdx_')) {
       const { data } = await safeJson(await fetch(`${QUIDAX_BASE}/orders/${order.provider_order_id}`, {
         headers: { 'Authorization': `Bearer ${QUIDAX_API_KEY}`, 'Accept': 'application/json' },
       }));
-      const raw_status = data?.data?.state || data?.state;
-      if (raw_status) liveStatus = normalizeStatus(raw_status);
+      rawStatus = data?.data?.state || data?.state;
+      if (rawStatus) liveStatus = normalizeStatus(rawStatus);
+    }
+
+    // Never overwrite a terminal status
+    if (liveStatus && TERMINAL_STATUSES.has(order.status) && liveStatus !== order.status) {
+      console.log(`[swapxAdmin] Skipping update for ${order.provider_order_id}: already terminal (${order.status})`);
+      return { updated: false, status: order.status };
     }
 
     if (liveStatus && liveStatus !== order.status) {
@@ -115,11 +134,12 @@ async function syncSingleOrder(base44, order) {
       await base44.asServiceRole.entities.InternalOrder.update(order.id, {
         status: liveStatus, status_history: updatedHistory, last_synced: new Date().toISOString(),
       });
-      return { updated: true, status: liveStatus };
+      console.log(`[swapxAdmin] Updated ${order.provider_order_id}: ${order.status} → ${liveStatus} (raw: ${rawStatus}) @ ${new Date().toISOString()} [${order.provider}]`);
+      return { updated: true, oldStatus: order.status, status: liveStatus };
     }
     return { updated: false, status: order.status };
   } catch (e) {
-    console.warn(`[swapxAdmin] sync failed for ${order.id}:`, e.message);
+    console.warn(`[swapxAdmin] sync failed for ${order.provider_order_id || order.id}:`, e.message);
     return { updated: false, error: e.message };
   }
 }
@@ -269,21 +289,32 @@ Deno.serve(async (req) => {
 
   // ── BULK SYNC ─────────────────────────────────────────────────────────────
   if (action === 'bulkSyncOrders') {
-    const { provider } = body;
-    const terminal = ['DONE', 'FAILED', 'EXPIRED', 'REFUNDED'];
+    const { provider, hardSync } = body;
     const filter = {};
     if (provider) filter.provider = provider;
 
-    const allOrders = await base44.asServiceRole.entities.InternalOrder.filter(filter, '-created_date', 200);
-    const toSync = allOrders.filter(o => !terminal.includes(o.status));
+    const allOrders = await base44.asServiceRole.entities.InternalOrder.filter(filter, '-created_date', 500);
+
+    // Hard sync: sync everything that has a provider_order_id.
+    // Normal sync: skip already-terminal orders.
+    const toSync = hardSync
+      ? allOrders.filter(o => o.provider_order_id)
+      : allOrders.filter(o => !TERMINAL_STATUSES.has(o.status) && o.provider_order_id);
+
+    console.log(`[swapxAdmin] bulkSync: ${toSync.length} orders to sync (hardSync=${!!hardSync}, provider=${provider || 'all'})`);
 
     let updated = 0, failed = 0;
+    const updates = [];
     for (const order of toSync) {
       const result = await syncSingleOrder(base44, order);
-      if (result.updated) updated++;
+      if (result.updated) { updated++; updates.push({ id: order.provider_order_id, from: result.oldStatus, to: result.status }); }
       if (result.error)   failed++;
     }
-    return Response.json({ synced: toSync.length, updated, failed });
+
+    console.log(`[swapxAdmin] bulkSync complete: ${updated} updated, ${failed} failed`);
+    if (updates.length) console.log(`[swapxAdmin] Status changes:`, JSON.stringify(updates));
+
+    return Response.json({ synced: toSync.length, updated, failed, updates });
   }
 
   return Response.json({ error: 'Unknown action' }, { status: 400 });

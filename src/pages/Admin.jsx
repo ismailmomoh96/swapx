@@ -19,9 +19,17 @@ const STATUS_COLORS = {
   DONE: 'text-green-400 bg-green-400/10',
   EXPIRED: 'text-muted-foreground bg-secondary',
   EMERGENCY: 'text-red-400 bg-red-400/10',
+  // Normalized statuses (from InternalOrder / swapxAdmin)
+  AWAITING_DEPOSIT: 'text-yellow-400 bg-yellow-400/10',
+  RECEIVED: 'text-blue-400 bg-blue-400/10',
+  EXCHANGING: 'text-purple-400 bg-purple-400/10',
+  SENDING: 'text-cyan-400 bg-cyan-400/10',
+  FAILED: 'text-red-400 bg-red-400/10',
+  REFUNDED: 'text-orange-400 bg-orange-400/10',
 };
 
-const ALL_STATUSES = ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW', 'DONE', 'EXPIRED', 'EMERGENCY'];
+const ALL_STATUSES = ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW', 'DONE', 'EXPIRED', 'EMERGENCY',
+  'AWAITING_DEPOSIT', 'RECEIVED', 'EXCHANGING', 'SENDING', 'FAILED', 'REFUNDED'];
 const PAGE_SIZE = 20;
 
 export default function Admin() {
@@ -65,15 +73,29 @@ export default function Admin() {
   };
 
   const [syncing, setSyncing] = useState(false);
+  const [hardSyncing, setHardSyncing] = useState(false);
+
   const handleSyncStatuses = async () => {
     setSyncing(true);
     setBackfillMsg('');
     const res = await base44.functions.invoke('syncOrderStatuses', {});
     const d = res.data;
     setBackfillMsg(d?.message
-      ? `Sync complete: ${d.updated} updated, ${d.expired} expired, ${d.failed} failed (${d.checked} checked)`
+      ? `Sync: ${d.updated} updated, ${d.expired} expired, ${d.failed} failed (${d.checked} checked)`
       : 'Sync done');
     setSyncing(false);
+    loadOrders();
+  };
+
+  const handleHardSync = async () => {
+    setHardSyncing(true);
+    setBackfillMsg('');
+    const res = await base44.functions.invoke('syncOrderStatuses', { hardSync: true });
+    const d = res.data;
+    setBackfillMsg(d?.message
+      ? `Hard Sync: ${d.updated} updated, ${d.expired} expired, ${d.failed} failed (${d.checked} checked)`
+      : 'Hard Sync done');
+    setHardSyncing(false);
     loadOrders();
   };
 
@@ -154,9 +176,13 @@ export default function Admin() {
                   <Users className="w-4 h-4" /><span className="hidden sm:inline">Referrals</span>
                 </Button>
               </Link>
-              <Button variant="outline" size="sm" onClick={handleSyncStatuses} disabled={syncing} className="text-xs gap-2">
+              <Button variant="outline" size="sm" onClick={handleSyncStatuses} disabled={syncing || hardSyncing} className="text-xs gap-2">
                 {syncing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
                 <span className="hidden sm:inline">{syncing ? 'Syncing...' : 'Sync'}</span>
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleHardSync} disabled={syncing || hardSyncing} className="text-xs gap-2 border-primary/30 text-primary hover:bg-primary/10">
+                {hardSyncing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Activity className="w-3 h-3" />}
+                <span className="hidden sm:inline">{hardSyncing ? 'Hard Syncing...' : 'Hard Sync'}</span>
               </Button>
               <Button variant="outline" size="sm" onClick={handleBackfill} disabled={backfilling} className="text-xs gap-2">
                 {backfilling ? <RefreshCw className="w-3 h-3 animate-spin" /> : <BarChart3 className="w-3 h-3" />}
