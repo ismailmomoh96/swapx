@@ -128,7 +128,7 @@
           }
         },
         {
-          "user_id": "{{user.email}}"
+          "data.user_id": "{{user.email}}"
         }
       ]
     },
