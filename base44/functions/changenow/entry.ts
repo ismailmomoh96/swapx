@@ -41,6 +41,9 @@ const CN_STATUS_MAP = {
 // Active statuses that still need polling
 const ACTIVE_CN_STATUSES = ['AWAITING_DEPOSIT', 'RECEIVED', 'EXCHANGING', 'SENDING'];
 
+// Terminal statuses — never overwritten by a normal sync (only hard sync may)
+const TERMINAL_CN_STATUSES = new Set(['DONE', 'FAILED', 'EXPIRED', 'REFUNDED']);
+
 function normalizeStatus(cnStatus) {
   return CN_STATUS_MAP[cnStatus?.toLowerCase()] || 'PENDING';
 }
@@ -142,20 +145,24 @@ async function logError(base44, action, message, context) {
 
 // ── Sync engine ──────────────────────────────────────────────────────────────
 
-async function syncChangeNowStatuses(base44) {
-  // Fetch all active ChangeNOW internal orders
+async function syncChangeNowStatuses(base44, hardSync = false) {
+  // Fetch all ChangeNOW internal orders
   const allOrders = await base44.asServiceRole.entities.InternalOrder.filter(
-    { provider: 'changenow' }, '-created_date', 500
+    { provider: 'changenow' }, '-created_date', 1000
   );
 
-  const active = (allOrders || []).filter(o => ACTIVE_CN_STATUSES.includes(o.status));
-  console.log(`[ChangeNOW Sync] ${active.length} active orders to check`);
+  // Hard sync: check ALL orders with a provider_order_id (including terminal).
+  // Normal sync: only active (non-terminal) orders.
+  const toCheck = hardSync
+    ? (allOrders || []).filter(o => o.provider_order_id)
+    : (allOrders || []).filter(o => ACTIVE_CN_STATUSES.includes(o.status) && o.provider_order_id);
+
+  console.log(`[ChangeNOW Sync] ${toCheck.length} orders to check (hardSync=${hardSync})`);
 
   let updated = 0, failed = 0;
   const now = new Date();
 
-  for (const order of active) {
-    if (!order.provider_order_id) continue;
+  for (const order of toCheck) {
     try {
       const cn = await getCNTransaction(order.provider_order_id);
       if (cn?.error) throw new Error(cn.message || cn.error);
@@ -163,18 +170,47 @@ async function syncChangeNowStatuses(base44) {
       const newStatus = normalizeStatus(cn.status);
       const updatePayload = { last_synced: now.toISOString() };
 
-      if (newStatus !== order.status) {
-        const history = order.status_history ? JSON.parse(order.status_history) : [];
-        history.push({ status: newStatus, timestamp: now.toISOString() });
-        updatePayload.status = newStatus;
-        updatePayload.status_history = JSON.stringify(history);
-        console.log(`[ChangeNOW Sync] ${order.provider_order_id}: ${order.status} → ${newStatus}`);
-        updated++;
+      console.log(`[ChangeNOW Sync] ${order.provider_order_id}: DB=${order.status} CN=${cn.status} → mapped=${newStatus}`);
+
+      if (newStatus && newStatus !== order.status) {
+        // Normal sync never overwrites a terminal status; hard sync allows it.
+        if (!hardSync && TERMINAL_CN_STATUSES.has(order.status)) {
+          console.log(`[ChangeNOW Sync] Skipping terminal override for ${order.provider_order_id} (${order.status})`);
+        } else {
+          const history = order.status_history ? JSON.parse(order.status_history) : [];
+          history.push({ status: newStatus, timestamp: now.toISOString() });
+          updatePayload.status = newStatus;
+          updatePayload.status_history = JSON.stringify(history);
+          console.log(`[ChangeNOW Sync] Updated ${order.provider_order_id}: ${order.status} → ${newStatus} @ ${now.toISOString()}`);
+          updated++;
+        }
       }
 
-      // Update to_amount when finalized
-      if (cn.amountTo && cn.amountTo !== order.to_amount) {
-        updatePayload.to_amount = cn.amountTo;
+      // Sync payout amount when finalized
+      const liveAmount = cn.amountTo || cn.expectedAmountTo;
+      if (liveAmount && liveAmount !== order.to_amount) {
+        updatePayload.to_amount = liveAmount;
+      }
+
+      // Sync addresses
+      if (cn.payinAddress && cn.payinAddress !== order.deposit_address) {
+        updatePayload.deposit_address = cn.payinAddress;
+      }
+      if (cn.payoutAddress && cn.payoutAddress !== order.recipient_address) {
+        updatePayload.recipient_address = cn.payoutAddress;
+      }
+
+      // Sync transaction hashes
+      if (cn.payinTxId && cn.payinTxId !== order.from_tx_hash) {
+        updatePayload.from_tx_hash = cn.payinTxId;
+      }
+      if (cn.payoutTxId && cn.payoutTxId !== order.to_tx_hash) {
+        updatePayload.to_tx_hash = cn.payoutTxId;
+      }
+
+      // Persist the raw provider response so the modal has full detail
+      if (Object.keys(updatePayload).length > 1) {
+        updatePayload.raw_provider_response = JSON.stringify(cn);
       }
 
       await base44.asServiceRole.entities.InternalOrder.update(order.id, updatePayload);
@@ -185,7 +221,7 @@ async function syncChangeNowStatuses(base44) {
     }
   }
 
-  return { checked: active.length, updated, failed };
+  return { checked: toCheck.length, updated, failed, hardSync };
 }
 
 // ── Request handler ──────────────────────────────────────────────────────────
@@ -272,7 +308,7 @@ Deno.serve(async (req) => {
         const user = await base44.auth.me();
         if (user?.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-        result = await syncChangeNowStatuses(base44);
+        result = await syncChangeNowStatuses(base44, !!params.hardSync);
         break;
       }
 

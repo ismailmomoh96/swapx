@@ -56,6 +56,14 @@
     "recipient_address": {
       "type": "string"
     },
+    "from_tx_hash": {
+      "type": "string",
+      "description": "Incoming (deposit) blockchain transaction hash"
+    },
+    "to_tx_hash": {
+      "type": "string",
+      "description": "Outgoing (payout) blockchain transaction hash"
+    },
     "payout_bank_name": {
       "type": "string"
     },
