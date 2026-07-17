@@ -1,0 +1,136 @@
+import { useState, useEffect, useRef } from 'react';
+import { RefreshCw, CheckCircle2, Clock, AlertCircle, ExternalLink, Copy, CheckCheck, Loader2, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { base44 } from '@/api/base44Client';
+import QRCode from 'react-qr-code';
+import { networkLabel } from '@/config/rampConfig';
+
+const STATUS_CONFIG = {
+  initiated:        { label: 'Initiated',        color: 'text-blue-400 bg-blue-400/10',   icon: Clock },
+  pending_payment:  { label: 'Awaiting Payment', color: 'text-yellow-400 bg-yellow-400/10', icon: Clock },
+  processing:       { label: 'Processing',       color: 'text-purple-400 bg-purple-400/10', icon: RefreshCw },
+  completed:        { label: 'Completed',        color: 'text-green-400 bg-green-400/10',  icon: CheckCircle2 },
+  failed:           { label: 'Failed',           color: 'text-red-400 bg-red-400/10',      icon: AlertCircle },
+  expired:          { label: 'Expired',           color: 'text-muted-foreground bg-secondary', icon: AlertCircle },
+};
+
+function CopyButton({ value }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button onClick={() => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
+      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors text-xs font-medium flex-shrink-0">
+      {copied ? <><CheckCheck className="w-3.5 h-3.5 text-primary" /><span className="text-primary">Copied</span></>
+              : <><Copy className="w-3.5 h-3.5 text-muted-foreground" /></>}
+    </button>
+  );
+}
+
+export default function RampTransactionStatus({ reference, side, initialData }) {
+  const [txn, setTxn] = useState(initialData || null);
+  const [loading, setLoading] = useState(!initialData);
+  const [error, setError] = useState('');
+  const statusRef = useRef(initialData?.status);
+
+  useEffect(() => { statusRef.current = txn?.status; }, [txn?.status]);
+
+  const fetchStatus = async () => {
+    setLoading(true); setError('');
+    try {
+      const res = await base44.functions.invoke('quidaxRamp', {
+        action: side === 'buy' ? 'track-on-ramp' : 'track-off-ramp',
+        reference,
+      });
+      const d = res.data;
+      if (d?.ok) setTxn(d);
+      else setError(d?.error || 'Failed to fetch status');
+    } catch (e) { setError(e.message); }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchStatus();
+    const id = setInterval(() => {
+      if (['completed', 'failed', 'expired'].includes(statusRef.current)) { clearInterval(id); return; }
+      fetchStatus();
+    }, 10000);
+    return () => clearInterval(id);
+  }, [reference]);
+
+  const status = txn?.status || 'initiated';
+  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.initiated;
+  const isTerminal = ['completed', 'failed', 'expired'].includes(status);
+  const depositAddress = txn?.depositAddress;
+  const paymentUrl = txn?.paymentUrl;
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="text-center space-y-1">
+        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto ${cfg.color}`}>
+          {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : <cfg.icon className="w-6 h-6" />}
+        </div>
+        <h3 className="font-space font-bold text-lg text-foreground">{cfg.label}</h3>
+        <p className="text-xs text-muted-foreground font-mono">Ref: {reference}</p>
+      </div>
+
+      {/* Status badge + refresh */}
+      <div className="flex items-center justify-between bg-secondary/50 border border-border rounded-xl px-3 py-2.5">
+        <span className={`text-xs px-2.5 py-1 rounded-lg font-semibold ${cfg.color}`}>{cfg.label}</span>
+        <button onClick={fetchStatus} disabled={loading}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'Syncing…' : 'Refresh'}
+        </button>
+      </div>
+
+      {error && <p className="text-sm text-destructive text-center">{error}</p>}
+
+      {/* Buy: payment URL */}
+      {side === 'buy' && paymentUrl && (
+        <a href={paymentUrl} target="_blank" rel="noopener noreferrer">
+          <Button className="w-full h-11 font-semibold glow-cyan gap-2">
+            <ExternalLink className="w-4 h-4" /> Complete Payment
+          </Button>
+        </a>
+      )}
+
+      {/* Sell: deposit address + QR */}
+      {side === 'sell' && depositAddress && (
+        <div className="bg-secondary/50 rounded-xl p-4 border border-border space-y-3">
+          <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+            <ArrowDownToLine className="w-3.5 h-3.5" /> Send your crypto to this address
+          </p>
+          <div className="flex flex-col items-center gap-2">
+            <div className="bg-white p-3 rounded-2xl inline-block">
+              <QRCode value={depositAddress} size={160} bgColor="#ffffff" fgColor="#0a0f1e" level="M" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2.5">
+            <p className="font-mono text-xs text-foreground break-all flex-1 leading-relaxed">{depositAddress}</p>
+            <CopyButton value={depositAddress} />
+          </div>
+        </div>
+      )}
+
+      {/* Buy: awaiting payment info */}
+      {side === 'buy' && !paymentUrl && !isTerminal && (
+        <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-3 text-center">
+          <p className="text-xs text-yellow-400">Complete your bank transfer to finalize this transaction.</p>
+        </div>
+      )}
+
+      {/* Terminal state message */}
+      {isTerminal && (
+        <div className={`rounded-xl p-3 text-center border ${status === 'completed' ? 'bg-green-400/5 border-green-400/20' : 'bg-red-400/5 border-red-400/20'}`}>
+          <p className={`text-xs ${status === 'completed' ? 'text-green-400' : 'text-red-400'}`}>
+            {status === 'completed'
+              ? '✓ Transaction completed successfully'
+              : status === 'expired'
+              ? 'This transaction has expired'
+              : 'Transaction failed'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

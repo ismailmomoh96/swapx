@@ -20,6 +20,7 @@ import AMLPolicy from '@/pages/AMLPolicy';
 import Referrals from '@/pages/Referrals';
 import US from '@/pages/US';
 import Dashboard from '@/pages/Dashboard';
+import QuidaxRamp from '@/pages/QuidaxRamp';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 const AuthenticatedApp = () => {
@@ -79,6 +80,7 @@ const AuthenticatedApp = () => {
         <Route path="/admin" element={<Admin />} />
         <Route path="/my-orders" element={<MyOrders />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/quidax-ramp" element={<QuidaxRamp />} />
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/aml" element={<AMLPolicy />} />
