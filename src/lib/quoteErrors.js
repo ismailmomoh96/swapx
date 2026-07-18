@@ -4,8 +4,7 @@
  * This is NOT a permanent business rule — it will be updated once the
  * final merchant limit is confirmed and increased by Quidax.
  */
-const LIMIT_FALLBACK_MSG =
-  'For security purposes, new users are currently limited to transactions of up to ₦5,000,000. Please enter a smaller amount or contact support for higher limits.';
+const LIMIT_FALLBACK_MSG = 'New users are limited to ₦5,000,000 per transaction.';
 
 /**
  * Format a quote request error into a user-friendly message.
