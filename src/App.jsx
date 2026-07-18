@@ -21,6 +21,7 @@ import Referrals from '@/pages/Referrals';
 import US from '@/pages/US';
 import Dashboard from '@/pages/Dashboard';
 import QuidaxRamp from '@/pages/QuidaxRamp';
+import TransFiRamp from '@/pages/TransFiRamp';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 const AuthenticatedApp = () => {
@@ -81,6 +82,7 @@ const AuthenticatedApp = () => {
         <Route path="/my-orders" element={<MyOrders />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/quidax-ramp" element={<QuidaxRamp />} />
+        <Route path="/transfi-ramp" element={<TransFiRamp />} />
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/aml" element={<AMLPolicy />} />
