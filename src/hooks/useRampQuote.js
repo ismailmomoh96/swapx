@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { parseRampAsset } from '@/config/rampConfig';
+import { formatQuoteError } from '@/lib/quoteErrors';
 
 const CACHE_TTL = 30_000; // 30 seconds
 const DEBOUNCE_MS = 400;
@@ -75,15 +76,13 @@ export function useRampQuote({ amount, currency, coin, side }) {
         setFee(f);
         setError('');
       } else {
-        setError(res.data?.detail?.message || res.data?.error || 'Quote unavailable');
-        setReceiveAmount(null);
-        setFee(null);
+        setError(formatQuoteError({ response: { data: res.data } }));
+        // Keep the previous quote displayed if available — only update the error message
       }
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
-      setError(e.message || 'Failed to fetch rate');
-      setReceiveAmount(null);
-      setFee(null);
+      setError(formatQuoteError(e));
+      // Keep the previous quote displayed if available — only update the error message
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
     }

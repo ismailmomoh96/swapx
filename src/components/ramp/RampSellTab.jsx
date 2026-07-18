@@ -8,6 +8,7 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
 import RampTransactionStatus from './RampTransactionStatus';
+import { formatQuoteError } from '@/lib/quoteErrors';
 
 function formatFiat(n, currency) {
   if (!n) return null;
@@ -31,6 +32,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
+  const [quoteError, setQuoteError] = useState('');
   const [creating, setCreating] = useState(false);
   const [txn, setTxn] = useState(null);
 
@@ -49,15 +51,16 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   }, [country, step]);
 
   const fetchQuote = useCallback(async () => {
-    if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) { setQuote(null); return; }
+    if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) { setQuote(null); setQuoteError(''); return; }
     setQuoteLoading(true);
+    setQuoteError('');
     try {
       const res = await base44.functions.invoke('quidaxRamp', {
         action: 'sell-quote', token, currency: fiatCurrency, tokenAmount: cryptoAmount, network,
       });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else setQuote(null);
-    } catch { setQuote(null); }
+      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
+    } catch (e) { setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [cryptoAmount, token, fiatCurrency, network]);
 
@@ -217,6 +220,9 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
             : <p className={`text-2xl font-space font-semibold flex-1 min-w-0 ${quote ? 'text-accent' : 'text-muted-foreground/40'}`}>{quote ? formatFiat(quote.to_amount, fiatCurrency) : '0.00'}</p>}
           <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiatCurrency.toUpperCase()}</span>
         </div>
+        {quoteError && !quoteLoading && (
+          <p className="text-xs text-destructive mt-2">{quoteError}</p>
+        )}
       </div>
 
       {quote && !quoteLoading && (

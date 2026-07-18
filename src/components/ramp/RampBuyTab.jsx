@@ -8,6 +8,7 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
 import RampTransactionStatus from './RampTransactionStatus';
+import { formatQuoteError } from '@/lib/quoteErrors';
 
 function formatCrypto(n) {
   if (!n) return null;
@@ -26,6 +27,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
+  const [quoteError, setQuoteError] = useState('');
   const [creating, setCreating] = useState(false);
   const [txn, setTxn] = useState(null);
 
@@ -35,15 +37,16 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const fiatSymbol = fiatCurrency === 'ngn' ? '₦' : '₵';
 
   const fetchQuote = useCallback(async () => {
-    if (!fiatAmount || parseFloat(fiatAmount) <= 0) { setQuote(null); return; }
+    if (!fiatAmount || parseFloat(fiatAmount) <= 0) { setQuote(null); setQuoteError(''); return; }
     setQuoteLoading(true);
+    setQuoteError('');
     try {
       const res = await base44.functions.invoke('quidaxRamp', {
         action: 'buy-quote', currency: fiatCurrency, token, fiatAmount, network,
       });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else setQuote(null);
-    } catch { setQuote(null); }
+      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
+    } catch (e) { setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [fiatAmount, fiatCurrency, token, network]);
 
@@ -182,6 +185,9 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
               ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
               : <p className={`text-2xl font-space font-semibold ${quote ? 'text-primary' : 'text-muted-foreground/40'}`}>{quote ? formatCrypto(quote.to_amount) : '0.00'}</p>}
             <p className="text-xs text-muted-foreground mt-0.5">{quote ? `${coinObj.symbol} · ${networkLabel(network)}` : 'Rate at checkout'}</p>
+            {quoteError && !quoteLoading && (
+              <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
+            )}
           </div>
         </div>
       </div>
