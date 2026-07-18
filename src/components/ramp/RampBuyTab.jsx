@@ -200,8 +200,6 @@ export default function RampBuyTab() {
       <Button onClick={handleContinue} disabled={!fiatAmount || quoteLoading} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
-
-      <p className="text-center text-[10px] text-muted-foreground">Powered by Quidax Ramp</p>
     </div>
   );
 }

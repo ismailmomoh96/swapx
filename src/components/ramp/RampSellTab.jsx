@@ -237,8 +237,6 @@ export default function RampSellTab() {
       <Button onClick={handleContinue} disabled={!cryptoAmount || quoteLoading} className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-white">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
-
-      <p className="text-center text-[10px] text-muted-foreground">Powered by Quidax Ramp</p>
     </div>
   );
 }
