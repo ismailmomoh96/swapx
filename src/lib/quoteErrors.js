@@ -5,7 +5,7 @@
  * final merchant limit is confirmed and increased by Quidax.
  */
 const LIMIT_FALLBACK_MSG =
-  'The maximum supported transaction amount is currently ₦5,000,000. Please enter ₦5,000,000 or less and try again.';
+  'For security purposes, new users are currently limited to transactions of up to ₦5,000,000. Please enter a smaller amount or contact support for higher limits.';
 
 /**
  * Format a quote request error into a user-friendly message.
@@ -43,13 +43,15 @@ export function formatQuoteError(e) {
           detail.errors?.message ||
           '';
       }
-      if (msg && msg.trim()) {
+      // "Invalid amount" from the provider actually means the amount exceeds the limit —
+      // skip it so the fallback limit message is used instead.
+      if (msg && msg.trim() && !/invalid amount/i.test(msg)) {
         return msg.trim();
       }
     }
 
-    // 2. Check the backend's own error field (skip the generic 'Quote unavailable')
-    if (data.error && data.error !== 'Quote unavailable') {
+    // 2. Check the backend's own error field (skip generic messages that actually indicate a limit issue)
+    if (data.error && data.error !== 'Quote unavailable' && !/invalid amount/i.test(data.error)) {
       return data.error;
     }
   }
