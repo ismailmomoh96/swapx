@@ -78,3 +78,48 @@ export function RampCoinPicker({ value, onChange }) {
     </div>
   );
 }
+
+/** Compact fiat currency picker (NGN/GHS) — matches the Swap dropdown pattern. */
+export function RampCurrencyPicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const selected = RAMP_COUNTRIES.find(c => c.currency === value) || RAMP_COUNTRIES[0];
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen(v => !v)}
+        className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-colors">
+        <span className="text-base">{selected.flag}</span>
+        <span className="text-sm font-bold text-foreground">{selected.currency.toUpperCase()}</span>
+        <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="absolute top-full mt-1.5 left-0 z-50 w-48 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+          >
+            <div className="p-2">
+              {RAMP_COUNTRIES.map(c => (
+                <button key={c.code} onClick={() => { onChange(c.currency); setOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${value === c.currency ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-foreground'}`}>
+                  <span className="text-base">{c.flag}</span>
+                  <span className="font-semibold">{c.currency.toUpperCase()}</span>
+                  <span className="text-muted-foreground text-xs ml-auto truncate">{c.name}</span>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

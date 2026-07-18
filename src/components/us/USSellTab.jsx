@@ -3,14 +3,12 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { coinByCode } from '@/config/rampConfig';
-import { RampCoinPicker } from '@/components/ramp/RampSelectFields';
+import { RampCoinPicker, RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
-
-const FIAT_SYMBOL = '₦';
-const FIAT_CURRENCY = 'NGN';
 
 export default function USSellTab() {
   const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState('ngn');
   const [coin, setCoin] = useState('usdt');
   const [provider, setProvider] = useState('quidax');
   const [error, setError] = useState('');
@@ -22,7 +20,7 @@ export default function USSellTab() {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
     if (provider !== 'quidax') return setError('Selected provider is not available yet');
     setError('');
-    navigate(`/quidax-ramp?tab=sell&amount=${encodeURIComponent(amount)}&coin=${coin}`);
+    navigate(`/quidax-ramp?tab=sell&amount=${encodeURIComponent(amount)}&coin=${coin}&currency=${currency}`);
   };
 
   return (
@@ -30,12 +28,9 @@ export default function USSellTab() {
       {/* You Send */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
-        <div className="flex items-center gap-2 min-w-0">
-          <RampCoinPicker value={coin} onChange={setCoin} />
-          <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" step="any"
-            className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 text-right" />
-          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{coinObj.symbol}</span>
-        </div>
+        <RampCoinPicker value={coin} onChange={setCoin} />
+        <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" step="any"
+          className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
       </div>
 
       {/* Middle row: provider selector + arrow */}
@@ -51,10 +46,10 @@ export default function USSellTab() {
       {/* You Receive */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{FIAT_SYMBOL}</span>
-          <p className="text-2xl font-space font-semibold text-muted-foreground/40 flex-1 min-w-0">—</p>
-          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{FIAT_CURRENCY}</span>
+        <RampCurrencyPicker value={currency} onChange={setCurrency} />
+        <div className="mt-3">
+          <p className="text-2xl font-space font-semibold text-muted-foreground/40">—</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Rate at checkout</p>
         </div>
       </div>
 
