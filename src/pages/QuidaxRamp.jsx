@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Zap, Shield, Clock } from 'lucide-react';
+import { ArrowLeft, Zap, Shield, Clock, TrendingUp, TrendingDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RampBuyTab from '@/components/ramp/RampBuyTab';
 import RampSellTab from '@/components/ramp/RampSellTab';
 
 const TABS = [
-  { id: 'buy', label: 'Buy Crypto' },
-  { id: 'sell', label: 'Sell Crypto' },
+  { id: 'buy', label: 'Buy', icon: TrendingUp },
+  { id: 'sell', label: 'Sell', icon: TrendingDown },
 ];
 
 export default function QuidaxRamp() {
@@ -45,14 +45,15 @@ export default function QuidaxRamp() {
             className="glass rounded-3xl p-4 sm:p-6 border border-border shadow-2xl"
           >
             {/* Tabs */}
-            <div className="flex gap-1 p-1 bg-secondary/60 rounded-xl mb-4">
-              {TABS.map(t => (
+            <div className="flex gap-1 mb-4 bg-secondary/60 rounded-2xl p-1 border border-border">
+              {TABS.map(({ id, label, icon: Icon }) => (
                 <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-all ${tab === t.id ? 'bg-primary text-primary-foreground shadow-lg' : 'text-muted-foreground hover:text-foreground'}`}
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${tab === id ? 'bg-card text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground'}`}
                 >
-                  {t.label}
+                  <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0 ${tab === id ? 'text-primary' : ''}`} />
+                  {label}
                 </button>
               ))}
             </div>

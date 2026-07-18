@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowRight, Loader2, AlertCircle, Landmark } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { countryByCode, coinByCode, networksForCoin } from '@/config/rampConfig';
+import { countryByCode, coinByCode, networksForCoin, networkLabel } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
-import { CountrySelect, StablecoinSelect, NetworkSelect } from './RampSelectFields';
+import { CountrySelect, NetworkSelect, RampCoinPicker } from './RampSelectFields';
 import RampTransactionStatus from './RampTransactionStatus';
 
 function formatFiat(n, currency) {
-  if (!n) return '—';
+  if (!n) return null;
   const sym = currency === 'ngn' ? '₦' : '₵';
   return `${sym}${parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
@@ -36,22 +36,24 @@ export default function RampSellTab() {
 
   const fiatCurrency = countryByCode(country).currency;
   const coinObj = coinByCode(coin);
+  const fiatSymbol = fiatCurrency === 'ngn' ? '₦' : '₵';
 
   useEffect(() => {
     const nets = networksForCoin(coin);
     if (!nets.includes(network)) setNetwork(nets[0]);
   }, [coin]);
 
-  // Load banks when country changes
+  // Load banks when country changes (deferred to step 2)
   useEffect(() => {
+    if (step !== 2) return;
     setBanksLoading(true); setBanks([]); setBankCode(''); setBankName('');
     base44.functions.invoke('quidaxRamp', { action: 'banks', country })
       .then(res => setBanks(res.data?.data || []))
       .catch(() => setBanks([]))
       .finally(() => setBanksLoading(false));
-  }, [country]);
+  }, [country, step]);
 
-  // Live quote (sell quotes only support USDT)
+  // Live quote (uses default country/network; updates when changed in step 2)
   const fetchQuote = useCallback(async () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) { setQuote(null); return; }
     setQuoteLoading(true);
@@ -112,23 +114,27 @@ export default function RampSellTab() {
     );
   }
 
-  // ── Step 2: bank + customer details ───────────────────────────────────────────
+  // ── Step 2: provider-specific details ─────────────────────────────────────────
   if (step === 2) {
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-        <div className="bg-secondary/40 rounded-2xl p-4 border border-border flex items-center justify-between gap-2">
-          <div className="text-center flex-1">
-            <CoinIcon symbol={coinObj.symbol} size={20} />
-            <p className="text-lg font-space font-bold text-foreground">{cryptoAmount}</p>
-            <p className="text-xs text-muted-foreground">{coinObj.symbol}</p>
+        {/* Summary */}
+        <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
+          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
+            <CoinIcon symbol={coinObj.symbol} size={24} />
+            <p className="text-base sm:text-xl font-space font-bold text-foreground truncate w-full">{cryptoAmount}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{coinObj.symbol}</p>
           </div>
           <ArrowRight className="w-4 h-4 text-accent flex-shrink-0" />
-          <div className="text-center flex-1">
-            <p className="text-xs text-muted-foreground">You receive</p>
-            <p className="text-lg font-space font-bold text-accent">{quote ? formatFiat(quote.to_amount, fiatCurrency) : '—'}</p>
-            <p className="text-xs text-muted-foreground">{fiatCurrency.toUpperCase()}</p>
+          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
+            <span className="text-lg sm:text-xl font-space font-semibold text-muted-foreground/60">{fiatSymbol}</span>
+            <p className="text-base sm:text-xl font-space font-bold text-accent truncate w-full">{quote ? formatFiat(quote.to_amount, fiatCurrency) : '—'}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{fiatCurrency.toUpperCase()}</p>
           </div>
         </div>
+
+        <CountrySelect value={country} onChange={setCountry} />
+        <NetworkSelect value={network} onChange={setNetwork} coin={coin} />
 
         <div>
           <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Select Bank</label>
@@ -144,13 +150,11 @@ export default function RampSellTab() {
             </select>
           )}
         </div>
-
         <div>
           <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Account Number *</label>
           <input value={accountNumber} onChange={e => setAccountNumber(e.target.value)} placeholder="10-digit account number" maxLength={12}
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
-
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">First Name</label>
@@ -169,7 +173,7 @@ export default function RampSellTab() {
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
 
-        {error && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => setStep(1)} className="flex-1 h-11">Back</Button>
@@ -183,57 +187,58 @@ export default function RampSellTab() {
     );
   }
 
-  // ── Step 1: configuration + quote ────────────────────────────────────────────
+  // ── Step 1: rate calculator ───────────────────────────────────────────────────
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2 bg-accent/10 border border-accent/20 rounded-xl px-3 py-2.5">
-        <Landmark className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-        <p className="text-xs text-muted-foreground">Sell stablecoins and receive <span className="text-accent font-semibold">{fiatCurrency.toUpperCase()}</span> to your bank account</p>
-      </div>
-
-      <CountrySelect value={country} onChange={setCountry} />
-
-      <div className="grid grid-cols-2 gap-3">
-        <StablecoinSelect value={coin} onChange={setCoin} />
-        <NetworkSelect value={network} onChange={setNetwork} coin={coin} />
-      </div>
-
-      {/* Crypto amount */}
-      <div>
-        <label className="text-xs font-semibold text-foreground/65 mb-1.5 block">Amount to Sell</label>
-        <div className="flex items-center bg-secondary border border-border rounded-xl px-4 py-3 gap-2 focus-within:border-primary/50 transition-colors">
-          <input type="number" value={cryptoAmount} onChange={e => setCryptoAmount(e.target.value)} placeholder="0.00" min="0" step="any"
-            className="flex-1 bg-transparent outline-none text-lg font-space font-semibold text-foreground placeholder:text-muted-foreground/40" />
-          <span className="text-xs text-muted-foreground font-semibold">{coinObj.symbol}</span>
+    <div className="space-y-3">
+      {/* You Send */}
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
+        <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
+        <div className="flex items-center gap-2 min-w-0">
+          <RampCoinPicker value={coin} onChange={setCoin} />
+          <input type="number" value={cryptoAmount} onChange={e => setCryptoAmount(e.target.value)} placeholder="0.00" step="any"
+            className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 text-right" />
+          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{coinObj.symbol}</span>
         </div>
       </div>
 
-      {/* Live quote */}
-      <div className="bg-secondary/50 border border-border rounded-xl p-3 flex items-center justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground">You receive ≈</p>
-          {quoteLoading
-            ? <Loader2 className="w-4 h-4 animate-spin text-muted-foreground mt-1" />
-            : quote
-            ? <p className="text-base font-space font-bold text-accent">{formatFiat(quote.to_amount, fiatCurrency)}</p>
-            : <p className="text-sm text-muted-foreground/40">—</p>}
-        </div>
-        {quote?.fee && (
-          <div className="text-right">
-            <p className="text-xs text-muted-foreground">Fee</p>
-            <p className="text-xs font-medium text-foreground">{formatFiat(quote.fee, fiatCurrency)}</p>
+      {/* Middle row: provider badge + arrow */}
+      <div className="relative h-10" style={{ overflow: 'visible', zIndex: 10 }}>
+        <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
+          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+            <span className="text-[10px] sm:text-xs font-medium text-foreground">Quidax Ramp</span>
           </div>
-        )}
+        </div>
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-xl bg-secondary border border-border flex items-center justify-center">
+          <ArrowRight className="w-4 h-4 text-accent" />
+        </div>
       </div>
-      {coin === 'usdc' && (
-        <p className="text-xs text-amber-400 text-center">Live quote available for USDT only. Final rate determined at initiation.</p>
-      )}
 
+      {/* You Receive */}
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+        <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
+          {quoteLoading
+            ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+            : <p className={`text-2xl font-space font-semibold flex-1 min-w-0 ${quote ? 'text-accent' : 'text-muted-foreground/40'}`}>{quote ? formatFiat(quote.to_amount, fiatCurrency) : '0.00'}</p>}
+          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiatCurrency.toUpperCase()}</span>
+        </div>
+      </div>
+
+      {quote && !quoteLoading && (
+        <p className="text-xs text-muted-foreground/80 text-center">Rate updated live · Fees included</p>
+      )}
+      {coin === 'usdc' && !quote && (
+        <p className="text-xs text-amber-400 text-center">Live quote available for USDT only</p>
+      )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
       <Button onClick={handleContinue} disabled={!cryptoAmount || quoteLoading} className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-white">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
+
+      <p className="text-center text-[10px] text-muted-foreground">Powered by Quidax Ramp</p>
     </div>
   );
 }
