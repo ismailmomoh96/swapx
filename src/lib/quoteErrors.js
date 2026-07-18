@@ -64,3 +64,39 @@ export function formatQuoteError(e) {
   // 4. Generic fallback for network errors or other failures
   return 'Unable to fetch rate. Please try again.';
 }
+
+/**
+ * Format a transaction creation error into a user-friendly message.
+ * Surfaces the actual provider error whenever available — no limit fallback.
+ */
+export function formatTransactionError(e) {
+  const resp = e?.response;
+  const data = resp?.data;
+
+  if (data) {
+    // Check the raw provider response in `detail` for a specific message
+    const detail = data.detail;
+    if (detail) {
+      let msg = '';
+      if (typeof detail === 'string') {
+        msg = detail;
+      } else if (typeof detail === 'object') {
+        msg =
+          detail.message ||
+          detail.error ||
+          (Array.isArray(detail.errors) ? detail.errors[0]?.message : '') ||
+          detail.errors?.message ||
+          '';
+      }
+      if (msg && msg.trim()) {
+        return msg.trim();
+      }
+    }
+    // Check the backend's error field
+    if (data.error) {
+      return data.error;
+    }
+  }
+
+  return 'Something went wrong. Please try again.';
+}

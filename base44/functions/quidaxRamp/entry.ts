@@ -93,6 +93,7 @@ class RampClient {
       opts.body = JSON.stringify(body);
     }
     console.log(`[QuidaxRamp] ${method} ${url} (key=${maskKey(this.secret)})`);
+    if (body != null) console.log(`[QuidaxRamp] Request payload: ${JSON.stringify(body)}`);
     const start = Date.now();
     let res, text;
     try {
@@ -105,7 +106,7 @@ class RampClient {
     let data;
     try { data = JSON.parse(text); } catch { data = { raw: text }; }
     console.log(`[QuidaxRamp] → HTTP ${res.status} in ${elapsed}ms`);
-    if (res.status !== 200) console.warn(`[QuidaxRamp] Non-200 body: ${text.substring(0, 500)}`);
+    if (res.status !== 200) console.warn(`[QuidaxRamp] Response body: ${text}`);
     return { status: res.status, data };
   }
 

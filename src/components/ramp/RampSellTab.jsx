@@ -8,7 +8,7 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
 import RampTransactionStatus from './RampTransactionStatus';
-import { formatQuoteError } from '@/lib/quoteErrors';
+import { formatQuoteError, formatTransactionError } from '@/lib/quoteErrors';
 
 function formatFiat(n, currency) {
   if (!n) return null;
@@ -97,7 +97,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
       const d = res.data;
       if (!d?.ok) return setError(d?.error || 'Failed to create transaction');
       setTxn(d); setStep(3);
-    } catch (e) { setError(e.message || 'Something went wrong'); }
+    } catch (e) { setError(formatTransactionError(e)); }
     finally { setCreating(false); }
   };
 
