@@ -13,12 +13,12 @@ function formatCrypto(n) {
   return parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
 }
 
-export default function RampBuyTab() {
-  const [step, setStep] = useState(1);
+export default function RampBuyTab({ initialAmount, initialCoin, autoAdvance }) {
+  const [step, setStep] = useState(autoAdvance ? 2 : 1);
   const [country, setCountry] = useState('NG');
-  const [coin, setCoin] = useState('usdt');
+  const [coin, setCoin] = useState(coinByCode(initialCoin).code === initialCoin ? initialCoin : 'usdt');
   const [network, setNetwork] = useState('bep20');
-  const [fiatAmount, setFiatAmount] = useState('');
+  const [fiatAmount, setFiatAmount] = useState(initialAmount || '');
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [wallet, setWallet] = useState('');

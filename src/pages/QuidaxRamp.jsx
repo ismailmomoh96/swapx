@@ -11,7 +11,11 @@ const TABS = [
 ];
 
 export default function QuidaxRamp() {
-  const [tab, setTab] = useState('buy');
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialTab = urlParams.get('tab') === 'sell' ? 'sell' : 'buy';
+  const initialAmount = urlParams.get('amount');
+  const initialCoin = urlParams.get('coin');
+  const [tab, setTab] = useState(initialTab);
 
   return (
     <main className="min-h-screen bg-background">
@@ -59,7 +63,9 @@ export default function QuidaxRamp() {
             </div>
 
             {/* Tab content */}
-            {tab === 'buy' ? <RampBuyTab /> : <RampSellTab />}
+            {tab === 'buy'
+              ? <RampBuyTab initialAmount={initialAmount} initialCoin={initialCoin} autoAdvance={!!initialAmount} />
+              : <RampSellTab initialAmount={initialAmount} initialCoin={initialCoin} autoAdvance={!!initialAmount} />}
           </motion.div>
 
           {/* Trust badges */}

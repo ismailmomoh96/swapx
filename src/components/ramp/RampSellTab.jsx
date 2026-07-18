@@ -14,12 +14,12 @@ function formatFiat(n, currency) {
   return `${sym}${parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
 
-export default function RampSellTab() {
-  const [step, setStep] = useState(1);
+export default function RampSellTab({ initialAmount, initialCoin, autoAdvance }) {
+  const [step, setStep] = useState(autoAdvance ? 2 : 1);
   const [country, setCountry] = useState('NG');
-  const [coin, setCoin] = useState('usdt');
+  const [coin, setCoin] = useState(coinByCode(initialCoin).code === initialCoin ? initialCoin : 'usdt');
   const [network, setNetwork] = useState('bep20');
-  const [cryptoAmount, setCryptoAmount] = useState('');
+  const [cryptoAmount, setCryptoAmount] = useState(initialAmount || '');
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [banks, setBanks] = useState([]);
