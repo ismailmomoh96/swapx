@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { rampStablecoinAssets } from '@/config/rampConfig';
 import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
+import { useRampQuote, formatFiat } from '@/hooks/useRampQuote';
 
 export default function USSellTab() {
   const [amount, setAmount] = useState('');
@@ -15,9 +16,15 @@ export default function USSellTab() {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
+  const { receiveAmount, fee, loading, error: quoteError, rate, token } = useRampQuote({
+    amount, currency, coin, side: 'sell',
+  });
+
   const handleContinue = () => {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
     if (provider !== 'quidax') return setError('Selected provider is not available yet');
+    if (!receiveAmount) return setError('Waiting for rate — please try again');
     setError('');
     navigate(`/quidax-ramp?tab=sell&amount=${encodeURIComponent(amount)}&coin=${coin}&currency=${currency}`);
   };
@@ -47,14 +54,31 @@ export default function USSellTab() {
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
         <RampCurrencyPicker value={currency} onChange={setCurrency} />
         <div className="mt-3">
-          <p className="text-2xl font-space font-semibold text-muted-foreground/40">—</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Rate at checkout</p>
+          {loading
+            ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+            : <p className={`text-2xl font-space font-semibold ${receiveAmount ? 'text-accent' : 'text-muted-foreground/40'}`}>
+                {receiveAmount ? `${fiatSymbol}${formatFiat(receiveAmount)}` : '0.00'}
+              </p>
+          }
+          {receiveAmount && !loading && rate && (
+            <p className="text-xs text-muted-foreground mt-0.5">
+              1 {token.toUpperCase()} = {fiatSymbol}{formatFiat(rate)}
+            </p>
+          )}
+          {fee != null && !loading && receiveAmount && (
+            <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+              Fee: {fiatSymbol}{formatFiat(fee)}
+            </p>
+          )}
+          {quoteError && !loading && (
+            <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
+          )}
         </div>
       </div>
 
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!amount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!amount || loading || !receiveAmount} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

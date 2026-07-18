@@ -1,0 +1,112 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { base44 } from '@/api/base44Client';
+import { parseRampAsset } from '@/config/rampConfig';
+
+const CACHE_TTL = 30_000; // 30 seconds
+const DEBOUNCE_MS = 400;
+
+const cache = new Map();
+
+export function formatCrypto(n) {
+  if (n == null || isNaN(n)) return '0.00';
+  return parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
+}
+
+export function formatFiat(n) {
+  if (n == null || isNaN(n)) return '0.00';
+  return parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+}
+
+/**
+ * Live quote hook for the homepage Buy/Sell tabs.
+ *
+ * @param {object}  opts
+ * @param {string}  opts.amount   — user-entered amount (fiat for buy, crypto for sell)
+ * @param {string}  opts.currency — 'ngn' | 'ghs'
+ * @param {string}  opts.coin     — legacyTicker e.g. 'usdtbep20'
+ * @param {'buy'|'sell'} opts.side
+ *
+ * @returns {{ receiveAmount:number|null, fee:number|null, rate:number|null, loading:boolean, error:string, token:string }}
+ */
+export function useRampQuote({ amount, currency, coin, side }) {
+  const [receiveAmount, setReceiveAmount] = useState(null);
+  const [fee, setFee] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const reqIdRef = useRef(0);
+
+  const { token, network } = parseRampAsset(coin);
+  const net = network || 'bep20';
+
+  const fetchQuote = useCallback(async (amt, cur, tok, netw, sd) => {
+    const key = `${sd}:${amt}:${cur}:${tok}:${netw}`;
+
+    // Return cached result if fresh
+    const cached = cache.get(key);
+    if (cached && Date.now() - cached.ts < CACHE_TTL) {
+      setReceiveAmount(cached.receiveAmount);
+      setFee(cached.fee);
+      setLoading(false);
+      setError('');
+      return;
+    }
+
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
+    setError('');
+
+    try {
+      const action = sd === 'buy' ? 'buy-quote' : 'sell-quote';
+      const params = sd === 'buy'
+        ? { action, currency: cur, token: tok, fiatAmount: amt, network: netw }
+        : { action, token: tok, currency: cur, tokenAmount: amt, network: netw };
+
+      const res = await base44.functions.invoke('quidaxRamp', params);
+
+      // Ignore stale responses from slower in-flight requests
+      if (reqId !== reqIdRef.current) return;
+
+      const d = res.data?.data;
+      if (d?.to_amount) {
+        const recv = parseFloat(d.to_amount);
+        const f = d.fee != null ? parseFloat(d.fee) : null;
+        cache.set(key, { receiveAmount: recv, fee: f, ts: Date.now() });
+        setReceiveAmount(recv);
+        setFee(f);
+        setError('');
+      } else {
+        setError(res.data?.detail?.message || res.data?.error || 'Quote unavailable');
+        setReceiveAmount(null);
+        setFee(null);
+      }
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      setError(e.message || 'Failed to fetch rate');
+      setReceiveAmount(null);
+      setFee(null);
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!amount || parseFloat(amount) <= 0) {
+      setReceiveAmount(null);
+      setFee(null);
+      setLoading(false);
+      setError('');
+      return;
+    }
+    const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [amount, currency, token, net, side, fetchQuote]);
+
+  // Derive the effective exchange rate (fiat per crypto unit)
+  const amt = parseFloat(amount) || 0;
+  let rate = null;
+  if (receiveAmount && amt > 0) {
+    rate = side === 'buy' ? amt / receiveAmount : receiveAmount / amt;
+  }
+
+  return { receiveAmount, fee, loading, error, rate, token };
+}
