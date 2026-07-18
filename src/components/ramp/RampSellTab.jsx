@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { countryByCode, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
+import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
@@ -15,12 +15,12 @@ function formatFiat(n, currency) {
   return `${sym}${parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 }
 
-export default function RampSellTab({ initialAmount, initialCoin, autoAdvance }) {
+export default function RampSellTab({ initialAmount, initialCoin, initialCurrency, initialQuote, autoAdvance, onBack }) {
   const [step, setStep] = useState(autoAdvance ? 2 : 1);
-  const [country, setCountry] = useState('NG');
+  const [country, setCountry] = useState(initialCurrency ? countryByCurrency(initialCurrency).code : 'NG');
   const [coin, setCoin] = useState(initialCoin && parseRampAsset(initialCoin).network ? initialCoin : 'usdtbep20');
   const [cryptoAmount, setCryptoAmount] = useState(initialAmount || '');
-  const [quote, setQuote] = useState(null);
+  const [quote, setQuote] = useState(initialQuote || null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [banks, setBanks] = useState([]);
   const [banksLoading, setBanksLoading] = useState(false);
@@ -61,7 +61,9 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
     setQuoteLoading(false);
   }, [cryptoAmount, token, fiatCurrency, network]);
 
+  const skipInitialFetch = useRef(!!initialQuote);
   useEffect(() => {
+    if (skipInitialFetch.current) { skipInitialFetch.current = false; return; }
     const t = setTimeout(fetchQuote, 700);
     return () => clearTimeout(t);
   }, [fetchQuote]);
@@ -96,7 +98,10 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
     finally { setCreating(false); }
   };
 
-  const reset = () => { setStep(1); setTxn(null); setCryptoAmount(''); setBankCode(''); setAccountNumber(''); setQuote(null); setError(''); };
+  const reset = () => {
+    if (onBack) { onBack(); return; }
+    setStep(1); setTxn(null); setCryptoAmount(''); setBankCode(''); setAccountNumber(''); setQuote(null); setError('');
+  };
 
   if (step === 3 && txn) {
     return (
@@ -166,7 +171,7 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setStep(1)} className="flex-1 h-11">Back</Button>
+          <Button variant="outline" onClick={() => onBack ? onBack() : setStep(1)} className="flex-1 h-11">Back</Button>
           <Button onClick={handleCreate} disabled={creating || !bankCode || !accountNumber || !email}
             className="flex-1 h-11 font-semibold bg-accent hover:bg-accent/90 text-white">
             {creating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}

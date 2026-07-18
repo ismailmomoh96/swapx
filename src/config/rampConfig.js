@@ -34,6 +34,10 @@ export function countryByCode(code) {
   return RAMP_COUNTRIES.find(c => c.code === code) || RAMP_COUNTRIES[0];
 }
 
+export function countryByCurrency(currency) {
+  return RAMP_COUNTRIES.find(c => c.currency === currency) || RAMP_COUNTRIES[0];
+}
+
 export function coinByCode(code) {
   return RAMP_STABLECOINS.find(c => c.code === code) || RAMP_STABLECOINS[0];
 }

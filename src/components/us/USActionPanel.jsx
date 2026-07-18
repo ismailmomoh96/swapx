@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeftRight, TrendingUp, TrendingDown } from 'lucide-react';
 import USSwapTab from './USSwapTab';
-import USBuyTab from './USBuyTab';
-import USSellTab from './USSellTab';
+import RampWizard from './RampWizard';
 import FixedFloatSwapTab from '@/components/swap/FixedFloatSwapTab';
 import ProviderSelector from '@/components/swap/ProviderSelector';
 import { detectUserCountry } from '@/lib/countryDetection';
@@ -82,8 +81,8 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
               }
             </div>
           )}
-          {activeTab === 'buy' && <USBuyTab />}
-          {activeTab === 'sell' && <USSellTab />}
+          {activeTab === 'buy' && <RampWizard side="buy" />}
+          {activeTab === 'sell' && <RampWizard side="sell" />}
         </motion.div>
       </AnimatePresence>
     </div>

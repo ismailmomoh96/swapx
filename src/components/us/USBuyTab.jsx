@@ -1,20 +1,18 @@
 import { useState } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
 import { rampStablecoinAssets } from '@/config/rampConfig';
 import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
 
-export default function USBuyTab() {
+export default function USBuyTab({ onContinue }) {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('ngn');
   const [coin, setCoin] = useState('usdtbep20');
   const [provider, setProvider] = useState('quidax');
   const [error, setError] = useState('');
-  const navigate = useNavigate();
 
   const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
   const { receiveAmount, fee, loading, error: quoteError, rate, token } = useRampQuote({
@@ -26,7 +24,13 @@ export default function USBuyTab() {
     if (provider !== 'quidax') return setError('Selected provider is not available yet');
     if (!receiveAmount) return setError('Waiting for rate — please try again');
     setError('');
-    navigate(`/quidax-ramp?tab=buy&amount=${encodeURIComponent(amount)}&coin=${coin}&currency=${currency}`);
+    onContinue({
+      amount,
+      currency,
+      coin,
+      quote: receiveAmount ? { to_amount: String(receiveAmount), fee: fee != null ? String(fee) : undefined } : null,
+      provider,
+    });
   };
 
   return (
