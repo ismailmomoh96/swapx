@@ -41,3 +41,41 @@ export function coinByCode(code) {
 export function networksForCoin(code) {
   return coinByCode(code)?.networks || [];
 }
+
+export const RAMP_NETWORK_META = {
+  trc20: { badge: 'TRX', display: 'TRC20' },
+  erc20: { badge: 'ETH', display: 'ERC20' },
+  bep20: { badge: 'BSC', display: 'BEP20' },
+  solana: { badge: 'SOL', display: 'Solana' },
+  celo: { badge: 'CELO', display: 'Celo' },
+};
+
+/** Expand stablecoins into per-network asset entries matching the Swap CoinPicker format. */
+export function rampStablecoinAssets() {
+  const assets = [];
+  for (const coin of RAMP_STABLECOINS) {
+    for (const network of coin.networks) {
+      const meta = RAMP_NETWORK_META[network];
+      if (!meta) continue;
+      assets.push({
+        legacyTicker: `${coin.code}${network}`,
+        ticker: coin.code,
+        name: `${coin.name} (${meta.display})`,
+        network: meta.badge,
+      });
+    }
+  }
+  return assets;
+}
+
+/** Parse a legacyTicker (e.g. "usdttrc20") into { token, network } for API calls. */
+export function parseRampAsset(legacyTicker) {
+  const NETWORK_SUFFIXES = ['trc20', 'erc20', 'bep20', 'solana', 'celo'];
+  const lt = (legacyTicker || '').toLowerCase();
+  for (const s of NETWORK_SUFFIXES) {
+    if (lt.endsWith(s) && lt.length > s.length) {
+      return { token: lt.slice(0, -s.length), network: s };
+    }
+  }
+  return { token: lt || 'usdt', network: null };
+}

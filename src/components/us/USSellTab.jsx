@@ -2,19 +2,18 @@ import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
-import { coinByCode } from '@/config/rampConfig';
-import { RampCoinPicker, RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
+import { rampStablecoinAssets } from '@/config/rampConfig';
+import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
+import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 
 export default function USSellTab() {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('ngn');
-  const [coin, setCoin] = useState('usdt');
+  const [coin, setCoin] = useState('usdtbep20');
   const [provider, setProvider] = useState('quidax');
   const [error, setError] = useState('');
   const navigate = useNavigate();
-
-  const coinObj = coinByCode(coin);
 
   const handleContinue = () => {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
@@ -28,7 +27,7 @@ export default function USSellTab() {
       {/* You Send */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
-        <RampCoinPicker value={coin} onChange={setCoin} />
+        <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
         <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" step="any"
           className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
       </div>

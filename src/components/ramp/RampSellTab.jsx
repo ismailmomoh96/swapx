@@ -3,9 +3,10 @@ import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { countryByCode, coinByCode, networksForCoin, networkLabel } from '@/config/rampConfig';
+import { countryByCode, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
-import { CountrySelect, NetworkSelect, RampCoinPicker } from './RampSelectFields';
+import CoinPicker from '@/components/swap/CoinPicker';
+import { CountrySelect } from './RampSelectFields';
 import RampTransactionStatus from './RampTransactionStatus';
 
 function formatFiat(n, currency) {
@@ -17,8 +18,7 @@ function formatFiat(n, currency) {
 export default function RampSellTab({ initialAmount, initialCoin, autoAdvance }) {
   const [step, setStep] = useState(autoAdvance ? 2 : 1);
   const [country, setCountry] = useState('NG');
-  const [coin, setCoin] = useState(coinByCode(initialCoin).code === initialCoin ? initialCoin : 'usdt');
-  const [network, setNetwork] = useState('bep20');
+  const [coin, setCoin] = useState(initialCoin && parseRampAsset(initialCoin).network ? initialCoin : 'usdtbep20');
   const [cryptoAmount, setCryptoAmount] = useState(initialAmount || '');
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -35,15 +35,10 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
   const [txn, setTxn] = useState(null);
 
   const fiatCurrency = countryByCode(country).currency;
-  const coinObj = coinByCode(coin);
+  const { token, network } = parseRampAsset(coin);
+  const coinObj = coinByCode(token);
   const fiatSymbol = fiatCurrency === 'ngn' ? '₦' : '₵';
 
-  useEffect(() => {
-    const nets = networksForCoin(coin);
-    if (!nets.includes(network)) setNetwork(nets[0]);
-  }, [coin]);
-
-  // Load banks when country changes (deferred to step 2)
   useEffect(() => {
     if (step !== 2) return;
     setBanksLoading(true); setBanks([]); setBankCode(''); setBankName('');
@@ -53,19 +48,18 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
       .finally(() => setBanksLoading(false));
   }, [country, step]);
 
-  // Live quote (uses default country/network; updates when changed in step 2)
   const fetchQuote = useCallback(async () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) { setQuote(null); return; }
     setQuoteLoading(true);
     try {
       const res = await base44.functions.invoke('quidaxRamp', {
-        action: 'sell-quote', token: coin, currency: fiatCurrency, tokenAmount: cryptoAmount, network,
+        action: 'sell-quote', token, currency: fiatCurrency, tokenAmount: cryptoAmount, network,
       });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
       else setQuote(null);
     } catch { setQuote(null); }
     setQuoteLoading(false);
-  }, [cryptoAmount, coin, fiatCurrency, network]);
+  }, [cryptoAmount, token, fiatCurrency, network]);
 
   useEffect(() => {
     const t = setTimeout(fetchQuote, 700);
@@ -90,7 +84,7 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
     try {
       const res = await base44.functions.invoke('quidaxRamp', {
         action: 'initiate-sell',
-        country, fiatCurrency, cryptoCurrency: coin, network,
+        country, fiatCurrency, cryptoCurrency: token, network,
         cryptoAmount: parseFloat(cryptoAmount),
         bankCode, accountNumber: accountNumber.trim(), bankName,
         customer: { email: email.trim(), first_name: firstName.trim(), last_name: lastName.trim() },
@@ -104,7 +98,6 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
 
   const reset = () => { setStep(1); setTxn(null); setCryptoAmount(''); setBankCode(''); setAccountNumber(''); setQuote(null); setError(''); };
 
-  // ── Step 3: status tracking ──────────────────────────────────────────────────
   if (step === 3 && txn) {
     return (
       <div className="space-y-4">
@@ -114,16 +107,14 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
     );
   }
 
-  // ── Step 2: provider-specific details ─────────────────────────────────────────
   if (step === 2) {
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-        {/* Summary */}
         <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
           <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
-            <CoinIcon symbol={coinObj.symbol} size={24} />
+            <CoinIcon legacyTicker={coin} ticker={token} size={24} />
             <p className="text-base sm:text-xl font-space font-bold text-foreground truncate w-full">{cryptoAmount}</p>
-            <p className="text-xs sm:text-sm text-muted-foreground">{coinObj.symbol}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{coinObj.symbol} · {networkLabel(network)}</p>
           </div>
           <ArrowRight className="w-4 h-4 text-accent flex-shrink-0" />
           <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
@@ -134,7 +125,6 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
         </div>
 
         <CountrySelect value={country} onChange={setCountry} />
-        <NetworkSelect value={network} onChange={setNetwork} coin={coin} />
 
         <div>
           <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Select Bank</label>
@@ -187,21 +177,20 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
     );
   }
 
-  // ── Step 1: rate calculator ───────────────────────────────────────────────────
   return (
     <div className="space-y-3">
-      {/* You Send */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
         <div className="flex items-center gap-2 min-w-0">
-          <RampCoinPicker value={coin} onChange={setCoin} />
+          <div className="flex-shrink-0">
+            <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
+          </div>
           <input type="number" value={cryptoAmount} onChange={e => setCryptoAmount(e.target.value)} placeholder="0.00" step="any"
             className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 text-right" />
           <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{coinObj.symbol}</span>
         </div>
       </div>
 
-      {/* Middle row: provider badge + arrow */}
       <div className="relative h-10" style={{ overflow: 'visible', zIndex: 10 }}>
         <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
           <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border">
@@ -214,7 +203,6 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
         </div>
       </div>
 
-      {/* You Receive */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
         <div className="flex items-center gap-2 min-w-0">
@@ -229,7 +217,7 @@ export default function RampSellTab({ initialAmount, initialCoin, autoAdvance })
       {quote && !quoteLoading && (
         <p className="text-xs text-muted-foreground/80 text-center">Rate updated live · Fees included</p>
       )}
-      {coin === 'usdc' && !quote && (
+      {token === 'usdc' && !quote && (
         <p className="text-xs text-amber-400 text-center">Live quote available for USDT only</p>
       )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
