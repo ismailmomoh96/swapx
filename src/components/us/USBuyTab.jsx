@@ -28,7 +28,7 @@ export default function USBuyTab({ onContinue }) {
       amount,
       currency,
       coin,
-      quote: receiveAmount ? { to_amount: String(receiveAmount), fee: fee != null ? String(fee) : undefined } : null,
+      quote: receiveAmount ? { to_amount: String(receiveAmount) } : null,
       provider,
     });
   };
@@ -67,11 +67,6 @@ export default function USBuyTab({ onContinue }) {
           {receiveAmount && !loading && rate && (
             <p className="text-xs text-muted-foreground mt-0.5">
               1 {token.toUpperCase()} = {fiatSymbol}{formatFiat(rate)}
-            </p>
-          )}
-          {fee != null && !loading && receiveAmount && (
-            <p className="text-[11px] text-muted-foreground/70 mt-0.5">
-              Fee: {formatCrypto(fee)} {token.toUpperCase()}
             </p>
           )}
           {quoteError && !loading && (
