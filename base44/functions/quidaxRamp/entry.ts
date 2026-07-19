@@ -33,15 +33,6 @@ const VALID_TOKENS = ['usdt', 'usdc'];
 const BUY_SPREAD = 20;
 const SELL_SPREAD = 20;
 
-// Internal transaction fee folded into the all-inclusive rate (hidden from users).
-// Buy:  fee in USDT — 0.10 if trade < $100, 0.35 if ≥ $100
-// Sell: fee in fiat — 250 if trade < $100, 500 if ≥ $100
-const BUY_FEE_UNDER_100 = 0.10;
-const BUY_FEE_100_PLUS  = 0.35;
-const SELL_FEE_UNDER_100 = 250;
-const SELL_FEE_100_PLUS  = 500;
-const USD_THRESHOLD = 100;
-
 function getPublicKey() { return (Deno.env.get('QUIDAX_RAMP_PUBLIC_KEY') || '').trim(); }
 function getSecretKey()  { return (Deno.env.get('QUIDAX_RAMP_SECRET_KEY')  || '').trim(); }
 
@@ -271,17 +262,15 @@ Deno.serve(async (req) => {
         // Apply SwapX spread: rate = Quidax rate + spread → user receives less crypto
         if (data?.data?.to_amount) {
           const fa = parseFloat(fiatAmount);
-          const quidaxToAmount = parseFloat(data.data.to_amount);
-          const quidaxRate = fa / quidaxToAmount;
+          const quidaxRate = fa / parseFloat(data.data.to_amount);
           const swapxRate = quidaxRate + BUY_SPREAD;
-          const cryptoAfterSpread = fa / swapxRate;
-          const buyFee = quidaxToAmount < USD_THRESHOLD ? BUY_FEE_UNDER_100 : BUY_FEE_100_PLUS;
-          data.data.to_amount = String(Math.max(cryptoAfterSpread - buyFee, 0));
+          data.data.to_amount = String(fa / swapxRate);
           data.data.fee = null;
         }
         return Response.json(data);
-        }
-        case 'sell-quote': {
+      }
+
+      case 'sell-quote': {
         const token = (body.token || 'usdt').toLowerCase();
         const currency = (body.currency || 'ngn').toLowerCase();
         const tokenNetwork = body.network;
@@ -296,9 +285,7 @@ Deno.serve(async (req) => {
           const ta = parseFloat(tokenAmount);
           const quidaxRate = parseFloat(data.data.to_amount) / ta;
           const swapxRate = quidaxRate - SELL_SPREAD;
-          const fiatAfterSpread = ta * swapxRate;
-          const sellFee = ta < USD_THRESHOLD ? SELL_FEE_UNDER_100 : SELL_FEE_100_PLUS;
-          data.data.to_amount = String(Math.max(fiatAfterSpread - sellFee, 0));
+          data.data.to_amount = String(ta * swapxRate);
           data.data.fee = null;
         }
         return Response.json(data);
