@@ -54,32 +54,6 @@ export const RAMP_NETWORK_META = {
   celo: { badge: 'CELO', display: 'Celo' },
 };
 
-// SwapX spread applied on top of the live Quidax rate (per USDT, in fiat currency).
-// Buy:  SwapX rate = Quidax rate + ₦20 → user pays more fiat per USDT
-// Sell: SwapX rate = Quidax rate - ₦30 → user receives less fiat per USDT
-export const BUY_SPREAD = 20;
-export const SELL_SPREAD = 30;
-
-/** Apply SwapX buy spread — user receives less crypto for the same fiat. */
-export function applyBuySpread(fiatAmount, quidaxToAmount) {
-  const fa = parseFloat(fiatAmount);
-  const qt = parseFloat(quidaxToAmount);
-  if (!qt || qt <= 0 || !fa || fa <= 0) return { receiveAmount: 0, rate: 0 };
-  const quidaxRate = fa / qt;
-  const swapxRate = quidaxRate + BUY_SPREAD;
-  return { receiveAmount: fa / swapxRate, rate: swapxRate };
-}
-
-/** Apply SwapX sell spread — user receives less fiat for the same crypto. */
-export function applySellSpread(tokenAmount, quidaxToAmount) {
-  const ta = parseFloat(tokenAmount);
-  const qt = parseFloat(quidaxToAmount);
-  if (!qt || qt <= 0 || !ta || ta <= 0) return { receiveAmount: 0, rate: 0 };
-  const quidaxRate = qt / ta;
-  const swapxRate = quidaxRate - SELL_SPREAD;
-  return { receiveAmount: ta * swapxRate, rate: swapxRate };
-}
-
 /** Expand stablecoins into per-network asset entries matching the Swap CoinPicker format. */
 export function rampStablecoinAssets() {
   const assets = [];

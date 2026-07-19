@@ -3,7 +3,7 @@ import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset, applyBuySpread } from '@/config/rampConfig';
+import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
@@ -44,11 +44,8 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
       const res = await base44.functions.invoke('quidaxRamp', {
         action: 'buy-quote', currency: fiatCurrency, token, fiatAmount, network,
       });
-      if (res.data?.data?.to_amount) {
-        const quidaxToAmount = parseFloat(res.data.data.to_amount);
-        const { receiveAmount } = applyBuySpread(fiatAmount, quidaxToAmount);
-        setQuote({ ...res.data.data, to_amount: String(receiveAmount) });
-      } else setQuoteError(formatQuoteError({ response: { data: res.data } }));
+      if (res.data?.data?.to_amount) setQuote(res.data.data);
+      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
     } catch (e) { setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [fiatAmount, fiatCurrency, token, network]);

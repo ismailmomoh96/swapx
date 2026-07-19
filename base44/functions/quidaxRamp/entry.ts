@@ -27,6 +27,12 @@ const VALID_SIDES = ['on_ramp', 'off_ramp'];
 const VALID_CURRENCIES = ['ngn', 'ghs'];
 const VALID_TOKENS = ['usdt', 'usdc'];
 
+// SwapX spread per USDT (in fiat) applied on top of the live Quidax rate.
+// Buy:  SwapX rate = Quidax rate + ₦20 → user receives less crypto
+// Sell: SwapX rate = Quidax rate - ₦30 → user receives less fiat
+const BUY_SPREAD = 20;
+const SELL_SPREAD = 30;
+
 function getPublicKey() { return (Deno.env.get('QUIDAX_RAMP_PUBLIC_KEY') || '').trim(); }
 function getSecretKey()  { return (Deno.env.get('QUIDAX_RAMP_SECRET_KEY')  || '').trim(); }
 
@@ -253,6 +259,14 @@ Deno.serve(async (req) => {
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
         const { status, data } = await client.getBuyQuote({ currency, token, fiatAmount, tokenNetwork });
         if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        // Apply SwapX spread: rate = Quidax rate + spread → user receives less crypto
+        if (data?.data?.to_amount) {
+          const fa = parseFloat(fiatAmount);
+          const quidaxRate = fa / parseFloat(data.data.to_amount);
+          const swapxRate = quidaxRate + BUY_SPREAD;
+          data.data.to_amount = String(fa / swapxRate);
+          data.data.fee = null;
+        }
         return Response.json(data);
       }
 
@@ -266,6 +280,14 @@ Deno.serve(async (req) => {
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
         const { status, data } = await client.getSellQuote({ token, currency, tokenAmount, tokenNetwork });
         if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        // Apply SwapX spread: rate = Quidax rate - spread → user receives less fiat
+        if (data?.data?.to_amount) {
+          const ta = parseFloat(tokenAmount);
+          const quidaxRate = parseFloat(data.data.to_amount) / ta;
+          const swapxRate = quidaxRate - SELL_SPREAD;
+          data.data.to_amount = String(ta * swapxRate);
+          data.data.fee = null;
+        }
         return Response.json(data);
       }
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
-import { parseRampAsset, applyBuySpread, applySellSpread } from '@/config/rampConfig';
+import { parseRampAsset } from '@/config/rampConfig';
 import { formatQuoteError } from '@/lib/quoteErrors';
 
 const CACHE_TTL = 30_000; // 30 seconds
@@ -69,13 +69,11 @@ export function useRampQuote({ amount, currency, coin, side }) {
 
       const d = res.data?.data;
       if (d?.to_amount) {
-        const quidaxToAmount = parseFloat(d.to_amount);
-        const { receiveAmount: adjRecv } = sd === 'buy'
-          ? applyBuySpread(amt, quidaxToAmount)
-          : applySellSpread(amt, quidaxToAmount);
-        cache.set(key, { receiveAmount: adjRecv, fee: null, ts: Date.now() });
-        setReceiveAmount(adjRecv);
-        setFee(null);
+        const recv = parseFloat(d.to_amount);
+        const f = d.fee != null ? parseFloat(d.fee) : null;
+        cache.set(key, { receiveAmount: recv, fee: f, ts: Date.now() });
+        setReceiveAmount(recv);
+        setFee(f);
         setError('');
       } else {
         setError(formatQuoteError({ response: { data: res.data } }));
