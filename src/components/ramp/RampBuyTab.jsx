@@ -46,7 +46,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
         action: 'buy-quote', currency: fiatCurrency, token, fiatAmount, network,
       });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
+      else setQuoteError(formatQuoteError({ response: { status: res.status, data: res.data } }));
     } catch (e) { setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [fiatAmount, fiatCurrency, token, network]);

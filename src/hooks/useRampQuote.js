@@ -81,7 +81,7 @@ export function useRampQuote({ amount, currency, coin, side }) {
         setRate(r);
         setError('');
       } else {
-        setError(formatQuoteError({ response: { data: res.data } }));
+        setError(formatQuoteError({ response: { status: res.status, data: res.data } }));
         // Keep the previous quote displayed if available — only update the error message
       }
     } catch (e) {

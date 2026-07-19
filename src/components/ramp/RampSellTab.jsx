@@ -60,7 +60,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
         action: 'sell-quote', token, currency: fiatCurrency, tokenAmount: cryptoAmount, network,
       });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
+      else setQuoteError(formatQuoteError({ response: { status: res.status, data: res.data } }));
     } catch (e) { setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [cryptoAmount, token, fiatCurrency, network]);

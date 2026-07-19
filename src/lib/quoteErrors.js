@@ -50,7 +50,7 @@ export function formatQuoteError(e) {
     }
 
     // 2. Check the backend's own error field (skip generic messages that actually indicate a limit issue)
-    if (data.error && data.error !== 'Quote unavailable' && !/invalid amount/i.test(data.error)) {
+    if (data.error && data.error !== 'Quote unavailable' && data.error !== 'Live rate unavailable' && !/invalid amount/i.test(data.error)) {
       return data.error;
     }
   }

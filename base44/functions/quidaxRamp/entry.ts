@@ -286,7 +286,13 @@ Deno.serve(async (req) => {
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
         // Call the Ramp quote endpoint for min/max validation only — the rate is NOT derived from it.
         const { status, data } = await client.getBuyQuote({ currency, token, fiatAmount, tokenNetwork });
-        if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        if (status !== 200) {
+          const errMsg = data?.message || data?.data?.message || '';
+          if (/invalid amount/i.test(errMsg) || status === 400) {
+            return Response.json({ ok: false, error: 'This amount exceeds the maximum supported transaction size.', detail: data }, { status: 400 });
+          }
+          return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        }
         // Pricing: use the Quidax live rate directly (from the market ticker), not the quote.
         const liveRate = await getLiveRate(token, currency);
         if (!liveRate) return Response.json({ ok: false, error: 'Live rate unavailable' }, { status: 503 });
@@ -310,7 +316,13 @@ Deno.serve(async (req) => {
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
         // Call the Ramp quote endpoint for min/max validation only — the rate is NOT derived from it.
         const { status, data } = await client.getSellQuote({ token, currency, tokenAmount, tokenNetwork });
-        if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        if (status !== 200) {
+          const errMsg = data?.message || data?.data?.message || '';
+          if (/invalid amount/i.test(errMsg) || status === 400) {
+            return Response.json({ ok: false, error: 'This amount exceeds the maximum supported transaction size.', detail: data }, { status: 400 });
+          }
+          return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        }
         // Pricing: use the Quidax live rate directly (from the market ticker), not the quote.
         const liveRate = await getLiveRate(token, currency);
         if (!liveRate) return Response.json({ ok: false, error: 'Live rate unavailable' }, { status: 503 });
