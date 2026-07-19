@@ -29,9 +29,9 @@ const VALID_TOKENS = ['usdt', 'usdc'];
 
 // SwapX spread per USDT (in fiat) applied on top of the live Quidax rate.
 // Buy:  SwapX rate = Quidax rate + ₦20 → user receives less crypto
-// Sell: SwapX rate = Quidax rate - ₦30 → user receives less fiat
+// Sell: SwapX rate = Quidax rate - ₦20 → user receives less fiat
 const BUY_SPREAD = 20;
-const SELL_SPREAD = 30;
+const SELL_SPREAD = 20;
 
 function getPublicKey() { return (Deno.env.get('QUIDAX_RAMP_PUBLIC_KEY') || '').trim(); }
 function getSecretKey()  { return (Deno.env.get('QUIDAX_RAMP_SECRET_KEY')  || '').trim(); }
