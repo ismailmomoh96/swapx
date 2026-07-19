@@ -3,7 +3,7 @@ import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
+import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset, isBelowMin, minErrorMessage } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
@@ -38,6 +38,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
 
   const fetchQuote = useCallback(async () => {
     if (!fiatAmount || parseFloat(fiatAmount) <= 0) { setQuote(null); setQuoteError(''); return; }
+    if (isBelowMin('buy', fiatAmount, fiatCurrency)) { setQuote(null); setQuoteError(minErrorMessage('buy')); return; }
     setQuoteLoading(true);
     setQuoteError('');
     try {
@@ -183,10 +184,13 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
           <div className="flex-1 min-w-0">
             {quoteLoading
               ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-              : <p className={`text-2xl font-space font-semibold ${quote ? 'text-primary' : 'text-muted-foreground/40'}`}>{quote ? formatCrypto(quote.to_amount) : '0.00'}</p>}
-            <p className="text-xs text-muted-foreground mt-0.5">{quote ? `${coinObj.symbol} · ${networkLabel(network)}` : 'Rate at checkout'}</p>
-            {quoteError && !quoteLoading && (
-              <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
+              : quote
+                ? <p className="text-2xl font-space font-semibold text-primary">{formatCrypto(quote.to_amount)}</p>
+                : quoteError
+                  ? <p className="text-sm text-destructive">{quoteError}</p>
+                  : <p className="text-2xl font-space font-semibold text-muted-foreground/40">0.00</p>}
+            {quote && !quoteLoading && (
+              <p className="text-xs text-muted-foreground mt-0.5">{coinObj.symbol} · {networkLabel(network)}</p>
             )}
           </div>
         </div>
@@ -197,7 +201,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
       )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!fiatAmount || quoteLoading} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!fiatAmount || quoteLoading || !quote || !!quoteError} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
-import { parseRampAsset } from '@/config/rampConfig';
+import { parseRampAsset, isBelowMin, minErrorMessage } from '@/config/rampConfig';
 import { formatQuoteError } from '@/lib/quoteErrors';
 
 const CACHE_TTL = 30_000; // 30 seconds
@@ -94,6 +94,15 @@ export function useRampQuote({ amount, currency, coin, side }) {
       setFee(null);
       setLoading(false);
       setError('');
+      return;
+    }
+    // Client-side minimum check — prevents API call for below-minimum amounts,
+    // which avoids the 400 error that would otherwise trigger the max-limit message.
+    if (isBelowMin(side, amount, currency)) {
+      setReceiveAmount(null);
+      setFee(null);
+      setLoading(false);
+      setError(minErrorMessage(side));
       return;
     }
     const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);

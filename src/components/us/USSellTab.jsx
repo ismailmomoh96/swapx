@@ -60,18 +60,19 @@ export default function USSellTab({ onContinue }) {
         <div className="mt-3">
           {loading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-            : <p className={`text-2xl font-space font-semibold ${receiveAmount ? 'text-accent' : 'text-muted-foreground/40'}`}>
-                {receiveAmount ? `${fiatSymbol}${formatFiat(receiveAmount)}` : '0.00'}
-              </p>
+            : receiveAmount
+              ? <>
+                  <p className="text-2xl font-space font-semibold text-accent">{fiatSymbol}{formatFiat(receiveAmount)}</p>
+                  {rate && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      1 {token.toUpperCase()} = {fiatSymbol}{formatFiat(rate)}
+                    </p>
+                  )}
+                </>
+              : quoteError
+                ? <p className="text-sm text-destructive">{quoteError}</p>
+                : <p className="text-2xl font-space font-semibold text-muted-foreground/40">0.00</p>
           }
-          {receiveAmount && !loading && rate && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              1 {token.toUpperCase()} = {fiatSymbol}{formatFiat(rate)}
-            </p>
-          )}
-          {quoteError && !loading && (
-            <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
-          )}
         </div>
       </div>
 
