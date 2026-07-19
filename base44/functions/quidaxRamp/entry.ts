@@ -259,11 +259,13 @@ Deno.serve(async (req) => {
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
         const { status, data } = await client.getBuyQuote({ currency, token, fiatAmount, tokenNetwork });
         if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
-        // Apply SwapX spread: rate = Quidax rate + spread → user receives less crypto
+        // Fixed pricing model: extract the pure Quidax rate (without the provider's crypto fee),
+        // then apply a flat ₦20/USDT spread. The provider fee is absorbed — not embedded in the rate.
         if (data?.data?.to_amount) {
           const fa = parseFloat(fiatAmount);
-          const quidaxRate = fa / parseFloat(data.data.to_amount);
-          const swapxRate = quidaxRate + BUY_SPREAD;
+          const fee = parseFloat(data.data.fee) || 0;          // provider fee in crypto (e.g. 0.02 USDT)
+          const quidaxRate = fa / (parseFloat(data.data.to_amount) + fee);  // pure rate, fee removed
+          const swapxRate = quidaxRate + BUY_SPREAD;            // fixed spread on top of live rate
           data.data.to_amount = String(fa / swapxRate);
           data.data.fee = null;
         }
@@ -280,11 +282,13 @@ Deno.serve(async (req) => {
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
         const { status, data } = await client.getSellQuote({ token, currency, tokenAmount, tokenNetwork });
         if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
-        // Apply SwapX spread: rate = Quidax rate - spread → user receives less fiat
+        // Fixed pricing model: extract the pure Quidax rate (without the provider's fiat fee),
+        // then apply a flat ₦20/USDT spread. The provider fee is absorbed — not embedded in the rate.
         if (data?.data?.to_amount) {
           const ta = parseFloat(tokenAmount);
-          const quidaxRate = parseFloat(data.data.to_amount) / ta;
-          const swapxRate = quidaxRate - SELL_SPREAD;
+          const fee = parseFloat(data.data.fee) || 0;          // provider fee in fiat (e.g. ₦50)
+          const quidaxRate = (parseFloat(data.data.to_amount) + fee) / ta;  // pure rate, fee removed
+          const swapxRate = quidaxRate - SELL_SPREAD;           // fixed spread below live rate
           data.data.to_amount = String(ta * swapxRate);
           data.data.fee = null;
         }
