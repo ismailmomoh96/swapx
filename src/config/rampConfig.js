@@ -72,28 +72,6 @@ export function rampStablecoinAssets() {
   return assets;
 }
 
-// Minimum transaction amounts — provider requires ~$1.30 USD for buy, 2 units for sell.
-// NGN threshold set conservatively above the confirmed Quidax minimum (₦2,000 fails, ₦2,500 passes).
-export const RAMP_MINIMUMS = {
-  buy: { ngn: 2500, ghs: 25 },
-  sell: 2,
-};
-
-/** Check if an amount is below the provider minimum. Returns false for empty/zero (not a min violation). */
-export function isBelowMin(side, amount, currency) {
-  const amt = parseFloat(amount);
-  if (!amt || amt <= 0) return false;
-  if (side === 'buy') return amt < (RAMP_MINIMUMS.buy[currency] || RAMP_MINIMUMS.buy.ngn);
-  return amt < RAMP_MINIMUMS.sell;
-}
-
-/** User-facing message shown when the amount is below the provider minimum. */
-export function minErrorMessage(side) {
-  return side === 'buy'
-    ? 'Minimum purchase amount is approximately $1.30 USD (or the NGN equivalent).'
-    : 'Minimum sell amount is 2 USDT.';
-}
-
 /** Parse a legacyTicker (e.g. "usdttrc20") into { token, network } for API calls. */
 export function parseRampAsset(legacyTicker) {
   const NETWORK_SUFFIXES = ['trc20', 'erc20', 'bep20', 'solana', 'celo'];

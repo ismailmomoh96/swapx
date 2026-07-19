@@ -3,7 +3,7 @@ import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset, isBelowMin, minErrorMessage } from '@/config/rampConfig';
+import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
@@ -52,7 +52,6 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
 
   const fetchQuote = useCallback(async () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) { setQuote(null); setQuoteError(''); return; }
-    if (isBelowMin('sell', cryptoAmount, fiatCurrency)) { setQuote(null); setQuoteError(minErrorMessage('sell')); return; }
     setQuoteLoading(true);
     setQuoteError('');
     try {
@@ -60,7 +59,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
         action: 'sell-quote', token, currency: fiatCurrency, tokenAmount: cryptoAmount, network,
       });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else setQuoteError(formatQuoteError({ response: { status: res.status, data: res.data } }));
+      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
     } catch (e) { setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [cryptoAmount, token, fiatCurrency, network]);
@@ -218,24 +217,23 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
           <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
           {quoteLoading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-            : quote
-              ? <p className="text-2xl font-space font-semibold flex-1 min-w-0 text-accent">{formatFiat(quote.to_amount, fiatCurrency)}</p>
-              : quoteError
-                ? <p className="text-sm text-destructive flex-1 min-w-0">{quoteError}</p>
-                : <p className="text-2xl font-space font-semibold flex-1 min-w-0 text-muted-foreground/40">0.00</p>}
+            : <p className={`text-2xl font-space font-semibold flex-1 min-w-0 ${quote ? 'text-accent' : 'text-muted-foreground/40'}`}>{quote ? formatFiat(quote.to_amount, fiatCurrency) : '0.00'}</p>}
           <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiatCurrency.toUpperCase()}</span>
         </div>
+        {quoteError && !quoteLoading && (
+          <p className="text-xs text-destructive mt-2">{quoteError}</p>
+        )}
       </div>
 
       {quote && !quoteLoading && (
-        <p className="text-xs text-muted-foreground/80 text-center">Rate updated live</p>
+        <p className="text-xs text-muted-foreground/80 text-center">Rate updated live · Fees included</p>
       )}
       {token === 'usdc' && !quote && (
         <p className="text-xs text-amber-400 text-center">Live quote available for USDT only</p>
       )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!cryptoAmount || quoteLoading || !quote || !!quoteError} className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-white">
+      <Button onClick={handleContinue} disabled={!cryptoAmount || quoteLoading} className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-white">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

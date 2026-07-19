@@ -23,42 +23,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const RAMP_BASE_URL = 'https://ramp-be.quidax.io/api/v1';
-const EXCHANGE_URL  = 'https://openapi.quidax.io/exchange-open-api/api/v1';
 const VALID_SIDES = ['on_ramp', 'off_ramp'];
 const VALID_CURRENCIES = ['ngn', 'ghs'];
 const VALID_TOKENS = ['usdt', 'usdc'];
-
-// Fixed pricing model: the displayed rate is always the Quidax live rate
-// (from the public market ticker) with a flat ±₦20 adjustment.
-// Buy:  SwapX rate = live rate + ₦20 → user receives less crypto
-// Sell: SwapX rate = live rate - ₦20 → user receives less fiat
-const BUY_SPREAD = 20;
-const SELL_SPREAD = 20;
-
-/**
- * Fetch the Quidax live rate for a token/fiat pair from the public market ticker.
- * Returns the `last` traded price as a number, or null if unavailable.
- */
-async function getLiveRate(token, currency) {
-  const pair = `${token}${currency}`; // e.g. usdtngn, usdtghs
-  try {
-    const res = await fetch(`${EXCHANGE_URL}/markets/tickers/${pair}`, {
-      headers: { accept: 'application/json' },
-    });
-    const data = await res.json().catch(() => ({}));
-    const ticker = data?.data?.[pair]?.ticker || data?.data?.ticker || data?.ticker;
-    const last = parseFloat(ticker?.last);
-    if (!isNaN(last) && last > 0) {
-      console.log(`[QuidaxRamp] Live rate ${pair}: ${last} (last trade)`);
-      return last;
-    }
-    console.warn(`[QuidaxRamp] No live rate for ${pair}:`, JSON.stringify(data).substring(0, 200));
-    return null;
-  } catch (e) {
-    console.error(`[QuidaxRamp] Failed to fetch live rate for ${pair}:`, e.message);
-    return null;
-  }
-}
 
 function getPublicKey() { return (Deno.env.get('QUIDAX_RAMP_PUBLIC_KEY') || '').trim(); }
 function getSecretKey()  { return (Deno.env.get('QUIDAX_RAMP_SECRET_KEY')  || '').trim(); }
@@ -284,26 +251,9 @@ Deno.serve(async (req) => {
         if (!VALID_CURRENCIES.includes(currency)) return Response.json({ ok: false, error: 'Invalid currency' }, { status: 400 });
         if (!VALID_TOKENS.includes(token)) return Response.json({ ok: false, error: 'Invalid token' }, { status: 400 });
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
-        // Call the Ramp quote endpoint for min/max validation only — the rate is NOT derived from it.
         const { status, data } = await client.getBuyQuote({ currency, token, fiatAmount, tokenNetwork });
-        if (status !== 200) {
-          const errMsg = data?.message || data?.data?.message || '';
-          if (/invalid amount/i.test(errMsg) || status === 400) {
-            return Response.json({ ok: false, error: 'This amount exceeds the maximum supported transaction size.', detail: data }, { status: 400 });
-          }
-          return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
-        }
-        // Pricing: use the Quidax live rate directly (from the market ticker), not the quote.
-        const liveRate = await getLiveRate(token, currency);
-        if (!liveRate) return Response.json({ ok: false, error: 'Live rate unavailable' }, { status: 503 });
-        const fa = parseFloat(fiatAmount);
-        const swapxRate = liveRate + BUY_SPREAD;
-        const cryptoAmount = fa / swapxRate;
-        return Response.json({
-          status: 'ok',
-          message: 'Crypto currency amount retrieved',
-          data: { to_amount: String(cryptoAmount), fee: null, live_rate: liveRate, swapx_rate: swapxRate },
-        });
+        if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        return Response.json(data);
       }
 
       case 'sell-quote': {
@@ -314,26 +264,9 @@ Deno.serve(async (req) => {
         if (!tokenAmount || isNaN(parseFloat(tokenAmount))) return Response.json({ ok: false, error: 'Invalid amount' }, { status: 400 });
         if (!VALID_CURRENCIES.includes(currency)) return Response.json({ ok: false, error: 'Invalid currency' }, { status: 400 });
         if (!tokenNetwork) return Response.json({ ok: false, error: 'Network required' }, { status: 400 });
-        // Call the Ramp quote endpoint for min/max validation only — the rate is NOT derived from it.
         const { status, data } = await client.getSellQuote({ token, currency, tokenAmount, tokenNetwork });
-        if (status !== 200) {
-          const errMsg = data?.message || data?.data?.message || '';
-          if (/invalid amount/i.test(errMsg) || status === 400) {
-            return Response.json({ ok: false, error: 'This amount exceeds the maximum supported transaction size.', detail: data }, { status: 400 });
-          }
-          return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
-        }
-        // Pricing: use the Quidax live rate directly (from the market ticker), not the quote.
-        const liveRate = await getLiveRate(token, currency);
-        if (!liveRate) return Response.json({ ok: false, error: 'Live rate unavailable' }, { status: 503 });
-        const ta = parseFloat(tokenAmount);
-        const swapxRate = liveRate - SELL_SPREAD;
-        const fiatAmount = ta * swapxRate;
-        return Response.json({
-          status: 'ok',
-          message: 'Fiat currency amount retrieved',
-          data: { to_amount: String(fiatAmount), fee: null, live_rate: liveRate, swapx_rate: swapxRate },
-        });
+        if (status !== 200) return Response.json({ ok: false, error: 'Quote unavailable', detail: data }, { status: 400 });
+        return Response.json(data);
       }
 
       // ── Buy initiation (on-ramp) ────────────────────────────────────────────

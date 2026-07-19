@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
-import { parseRampAsset, isBelowMin, minErrorMessage } from '@/config/rampConfig';
+import { parseRampAsset } from '@/config/rampConfig';
 import { formatQuoteError } from '@/lib/quoteErrors';
 
 const CACHE_TTL = 30_000; // 30 seconds
@@ -32,7 +32,6 @@ export function formatFiat(n) {
 export function useRampQuote({ amount, currency, coin, side }) {
   const [receiveAmount, setReceiveAmount] = useState(null);
   const [fee, setFee] = useState(null);
-  const [rate, setRate] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const reqIdRef = useRef(0);
@@ -48,7 +47,6 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (cached && Date.now() - cached.ts < CACHE_TTL) {
       setReceiveAmount(cached.receiveAmount);
       setFee(cached.fee);
-      setRate(cached.rate);
       setLoading(false);
       setError('');
       return;
@@ -73,15 +71,12 @@ export function useRampQuote({ amount, currency, coin, side }) {
       if (d?.to_amount) {
         const recv = parseFloat(d.to_amount);
         const f = d.fee != null ? parseFloat(d.fee) : null;
-        // Use the backend's swapx_rate directly — it's the exact rate used for the quote calculation.
-        const r = d.swapx_rate != null ? parseFloat(d.swapx_rate) : null;
-        cache.set(key, { receiveAmount: recv, fee: f, rate: r, ts: Date.now() });
+        cache.set(key, { receiveAmount: recv, fee: f, ts: Date.now() });
         setReceiveAmount(recv);
         setFee(f);
-        setRate(r);
         setError('');
       } else {
-        setError(formatQuoteError({ response: { status: res.status, data: res.data } }));
+        setError(formatQuoteError({ response: { data: res.data } }));
         // Keep the previous quote displayed if available — only update the error message
       }
     } catch (e) {
@@ -97,24 +92,20 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (!amount || parseFloat(amount) <= 0) {
       setReceiveAmount(null);
       setFee(null);
-      setRate(null);
       setLoading(false);
       setError('');
-      return;
-    }
-    // Client-side minimum check — prevents API call for below-minimum amounts,
-    // which avoids the 400 error that would otherwise trigger the max-limit message.
-    if (isBelowMin(side, amount, currency)) {
-      setReceiveAmount(null);
-      setFee(null);
-      setRate(null);
-      setLoading(false);
-      setError(minErrorMessage(side));
       return;
     }
     const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [amount, currency, token, net, side, fetchQuote]);
+
+  // Derive the effective exchange rate (fiat per crypto unit)
+  const amt = parseFloat(amount) || 0;
+  let rate = null;
+  if (receiveAmount && amt > 0) {
+    rate = side === 'buy' ? amt / receiveAmount : receiveAmount / amt;
+  }
 
   return { receiveAmount, fee, loading, error, rate, token };
 }
