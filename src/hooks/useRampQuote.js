@@ -32,6 +32,7 @@ export function formatFiat(n) {
 export function useRampQuote({ amount, currency, coin, side }) {
   const [receiveAmount, setReceiveAmount] = useState(null);
   const [fee, setFee] = useState(null);
+  const [rate, setRate] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const reqIdRef = useRef(0);
@@ -47,6 +48,7 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (cached && Date.now() - cached.ts < CACHE_TTL) {
       setReceiveAmount(cached.receiveAmount);
       setFee(cached.fee);
+      setRate(cached.rate);
       setLoading(false);
       setError('');
       return;
@@ -71,9 +73,12 @@ export function useRampQuote({ amount, currency, coin, side }) {
       if (d?.to_amount) {
         const recv = parseFloat(d.to_amount);
         const f = d.fee != null ? parseFloat(d.fee) : null;
-        cache.set(key, { receiveAmount: recv, fee: f, ts: Date.now() });
+        // Use the backend's swapx_rate directly — it's the exact rate used for the quote calculation.
+        const r = d.swapx_rate != null ? parseFloat(d.swapx_rate) : null;
+        cache.set(key, { receiveAmount: recv, fee: f, rate: r, ts: Date.now() });
         setReceiveAmount(recv);
         setFee(f);
+        setRate(r);
         setError('');
       } else {
         setError(formatQuoteError({ response: { data: res.data } }));
@@ -92,6 +97,7 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (!amount || parseFloat(amount) <= 0) {
       setReceiveAmount(null);
       setFee(null);
+      setRate(null);
       setLoading(false);
       setError('');
       return;
@@ -101,6 +107,7 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (isBelowMin(side, amount, currency)) {
       setReceiveAmount(null);
       setFee(null);
+      setRate(null);
       setLoading(false);
       setError(minErrorMessage(side));
       return;
@@ -108,13 +115,6 @@ export function useRampQuote({ amount, currency, coin, side }) {
     const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [amount, currency, token, net, side, fetchQuote]);
-
-  // Derive the effective exchange rate (fiat per crypto unit)
-  const amt = parseFloat(amount) || 0;
-  let rate = null;
-  if (receiveAmount && amt > 0) {
-    rate = side === 'buy' ? amt / receiveAmount : receiveAmount / amt;
-  }
 
   return { receiveAmount, fee, loading, error, rate, token };
 }
