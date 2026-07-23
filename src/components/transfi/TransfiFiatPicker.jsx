@@ -46,6 +46,51 @@ const FLAGS = {
       <path d="M3,0 L3,3 M0,1.5 L6,1.5" stroke="#C8102E" strokeWidth="0.3" />
     </svg>
   ),
+  INR: (
+    <svg viewBox="0 0 15 10" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="15" height="3.333" fill="#FF9933" />
+      <rect width="15" height="3.333" y="3.333" fill="#FFFFFF" />
+      <rect width="15" height="3.333" y="6.667" fill="#138808" />
+      <circle cx="7.5" cy="5" r="1.2" fill="none" stroke="#000080" strokeWidth="0.2" />
+    </svg>
+  ),
+  BRL: (
+    <svg viewBox="0 0 10 7" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="10" height="7" fill="#009C3B" />
+      <polygon points="0,3.5 5,0.5 10,3.5 5,6.5" fill="#FFDF00" />
+      <circle cx="5" cy="3.5" r="1.4" fill="#002776" />
+      <path d="M3.8,3.2 Q5,2.4 6.2,3.6" stroke="#FFFFFF" strokeWidth="0.25" fill="none" />
+    </svg>
+  ),
+  KES: (
+    <svg viewBox="0 0 6 4" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="2" height="4" x="0" fill="#000000" />
+      <rect width="2" height="4" x="2" fill="#BB0000" />
+      <rect width="2" height="4" x="4" fill="#006600" />
+      <ellipse cx="3" cy="2" rx="0.9" ry="1.2" fill="#FFFFFF" />
+      <ellipse cx="3" cy="2" rx="0.6" ry="0.8" fill="#BB0000" />
+    </svg>
+  ),
+  AUD: (
+    <svg viewBox="0 0 6 3" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="6" height="3" fill="#00008B" />
+      <polygon points="0,0 0,3 3,1.5" fill="#FFFFFF" />
+      <polygon points="0,0 0,3 1.5,1.5" fill="#FF0000" />
+      <polygon points="3,0 3,3 6,1.5" fill="#FFFFFF" />
+      <polygon points="3,0 3,3 4.5,1.5" fill="#FF0000" />
+      <polygon points="0,0 6,0 3,1.5" fill="#FFFFFF" />
+      <polygon points="0,0 6,0 3,1" fill="#FF0000" />
+      <polygon points="0,3 6,3 3,1.5" fill="#FFFFFF" />
+      <polygon points="0,3 6,3 3,2" fill="#FF0000" />
+    </svg>
+  ),
+  SGD: (
+    <svg viewBox="0 0 6 4" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="6" height="2" y="0" fill="#ED2939" />
+      <rect width="6" height="2" y="2" fill="#FFFFFF" />
+      <circle cx="3" cy="2" r="0.8" fill="none" stroke="#FFFFFF" strokeWidth="0.15" />
+    </svg>
+  ),
 };
 
 function FlagIcon({ code, size = 22, className = '' }) {
