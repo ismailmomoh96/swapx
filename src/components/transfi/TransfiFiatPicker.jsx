@@ -146,7 +146,7 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange, placeme
       </button>
 
       {open && (
-        <div className={`absolute left-0 ${posClass} z-[9999] w-full bg-card border border-border rounded-2xl shadow-xl overflow-hidden`}>
+        <div className={`absolute left-0 ${posClass} z-[9999] w-64 bg-card border border-border rounded-2xl shadow-xl overflow-hidden`}>
           <div className="p-2 border-b border-border">
             <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search currency..."
               className="w-full bg-secondary rounded-lg px-3 py-1.5 text-sm outline-none text-foreground placeholder:text-muted-foreground" />
