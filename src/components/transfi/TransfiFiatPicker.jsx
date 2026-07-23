@@ -147,7 +147,7 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute top-full mt-1.5 right-0 z-50 w-44 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            className="absolute top-full mt-1.5 right-0 z-[9999] w-44 bg-card border border-border rounded-2xl shadow-2xl overflow-visible"
           >
             <div className="p-2">
               {fiats.map(f => {
