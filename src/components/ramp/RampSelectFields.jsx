@@ -113,7 +113,6 @@ export function RampCurrencyPicker({ value, onChange }) {
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${value === c.currency ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-foreground'}`}>
                   <span className="text-base">{c.flag}</span>
                   <span className="font-semibold">{c.currency.toUpperCase()}</span>
-                  <span className="text-muted-foreground text-xs ml-auto truncate">{c.name}</span>
                 </button>
               ))}
             </div>
