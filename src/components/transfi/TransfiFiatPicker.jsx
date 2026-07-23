@@ -117,6 +117,7 @@ function FlagIcon({ code, size = 22, className = '' }) {
  */
 export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
   const [open, setOpen] = useState(false);
+  const [flipUp, setFlipUp] = useState(false);
   const ref = useRef(null);
 
   const selected = fiats.find(f => f.code === value) || fiats[0];
@@ -128,12 +129,21 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const toggle = () => {
+    if (!open && ref.current) {
+      const rect = ref.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setFlipUp(spaceBelow < 220 && rect.top > 220);
+    }
+    setOpen(o => !o);
+  };
+
   if (!fiats.length) return null;
 
   return (
     <div ref={ref} className="relative flex-shrink-0">
       <button
-        onClick={() => setOpen(o => !o)}
+        onClick={toggle}
         className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-colors"
       >
         <FlagIcon code={code} size={22} />
@@ -147,7 +157,7 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute top-full mt-1.5 right-0 z-[9999] w-44 bg-card border border-border rounded-2xl shadow-2xl overflow-visible"
+            className={`absolute left-0 z-[9999] w-full bg-card border border-border rounded-2xl shadow-2xl overflow-visible ${flipUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
           >
             <div className="p-2">
               {fiats.map(f => {
