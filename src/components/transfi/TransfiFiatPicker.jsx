@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react';
  * Inline SVG flags — no emoji, no Unicode regional indicators.
  * Each flag is a full-bleed SVG sized to fill its circular container.
  */
-const FLAGS = {
+export const FLAGS = {
   NGN: (
     <svg viewBox="0 0 6 4" width="100%" height="100%" preserveAspectRatio="none">
       <rect width="6" height="1.333" y="0" fill="#008751" />
@@ -34,6 +34,27 @@ const FLAGS = {
     <svg viewBox="0 0 8 6" width="100%" height="100%" preserveAspectRatio="none">
       <rect width="8" height="3" y="0" fill="#003399" />
       <rect width="8" height="3" y="3" fill="#FFCC00" />
+    </svg>
+  ),
+  FR: (
+    <svg viewBox="0 0 3 2" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="1" height="2" x="0" fill="#0055A4" />
+      <rect width="1" height="2" x="1" fill="#FFFFFF" />
+      <rect width="1" height="2" x="2" fill="#EF4135" />
+    </svg>
+  ),
+  ES: (
+    <svg viewBox="0 0 3 2" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="3" height="0.5" y="0" fill="#AA151B" />
+      <rect width="3" height="1" y="0.5" fill="#F1BF00" />
+      <rect width="3" height="0.5" y="1.5" fill="#AA151B" />
+    </svg>
+  ),
+  DE: (
+    <svg viewBox="0 0 5 3" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="5" height="1" y="0" fill="#000000" />
+      <rect width="5" height="1" y="1" fill="#DD0000" />
+      <rect width="5" height="1" y="2" fill="#FFCE00" />
     </svg>
   ),
   GBP: (
@@ -92,7 +113,7 @@ const FLAGS = {
   ),
 };
 
-function FlagIcon({ code, size = 22, className = '' }) {
+export function FlagIcon({ code, size = 22, className = '' }) {
   const svg = FLAGS[code];
   return (
     <div

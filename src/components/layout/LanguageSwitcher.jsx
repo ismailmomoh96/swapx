@@ -1,14 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { Globe, ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { FlagIcon } from '@/components/transfi/TransfiFiatPicker';
 
 const LANGUAGES = [
-  { id: 'en-us', code: 'en', flag: '🇺🇸', label: 'English (United States)' },
-  { id: 'en-gb', code: 'en', flag: '🇬🇧', label: 'English (United Kingdom)' },
-  { id: 'fr', code: 'fr', flag: '🇫🇷', label: 'Français' },
-  { id: 'es', code: 'es', flag: '🇪🇸', label: 'Español' },
-  { id: 'de', code: 'de', flag: '🇩🇪', label: 'Deutsch' },
-  { id: 'en-ng', code: 'en', flag: '🇳🇬', label: 'English (Nigeria)' },
+  { id: 'en-us', code: 'en', flagCode: 'USD', label: 'English' },
+  { id: 'en-gb', code: 'en', flagCode: 'GBP', label: 'English (UK)' },
+  { id: 'fr', code: 'fr', flagCode: 'FR', label: 'Français' },
+  { id: 'es', code: 'es', flagCode: 'ES', label: 'Español' },
+  { id: 'de', code: 'de', flagCode: 'DE', label: 'Deutsch' },
+  { id: 'en-ng', code: 'en', flagCode: 'NGN', label: 'English (Nigeria)' },
 ];
 
 const STORAGE_KEY = 'swapx_lang';
@@ -117,7 +118,7 @@ export default function LanguageSwitcher() {
           className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-all duration-200"
           title="Change language"
         >
-          <span className="text-base leading-none">{activeLang.flag}</span>
+          <FlagIcon code={activeLang.flagCode} size={18} />
           <span className="text-xs font-medium hidden sm:block max-w-[140px] truncate">
             {activeLang.label}
           </span>
@@ -143,7 +144,7 @@ export default function LanguageSwitcher() {
                     className="w-full text-left px-4 py-2.5 text-sm text-foreground hover:bg-secondary transition-colors flex items-center justify-between group"
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="text-base leading-none">{lang.flag}</span>
+                      <FlagIcon code={lang.flagCode} size={18} />
                       <span>{lang.label}</span>
                     </span>
                     {active === lang.id && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
