@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import CoinIcon from '@/components/us/CoinIcon';
+import FiatFlagIcon from '@/components/ramp/FiatFlagIcon';
 import { RAMP_COUNTRIES, RAMP_STABLECOINS, networksForCoin, networkLabel } from '@/config/rampConfig';
 
 export function CountrySelect({ value, onChange }) {
@@ -92,10 +93,10 @@ export function RampCurrencyPicker({ value, onChange }) {
   }, []);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative flex-shrink-0" ref={ref}>
       <button onClick={() => setOpen(v => !v)}
         className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-colors">
-        <span className="text-base">{selected.flag}</span>
+        <FiatFlagIcon currency={selected.currency} size={22} />
         <span className="text-sm font-bold text-foreground">{selected.currency.toUpperCase()}</span>
         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
       </button>
@@ -105,13 +106,13 @@ export function RampCurrencyPicker({ value, onChange }) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute top-full mt-1.5 left-0 z-50 w-48 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            className="absolute top-full mt-1.5 left-0 z-50 w-44 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="p-2">
               {RAMP_COUNTRIES.map(c => (
                 <button key={c.code} onClick={() => { onChange(c.currency); setOpen(false); }}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${value === c.currency ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-foreground'}`}>
-                  <span className="text-base">{c.flag}</span>
+                  <FiatFlagIcon currency={c.currency} size={20} />
                   <span className="font-semibold">{c.currency.toUpperCase()}</span>
                 </button>
               ))}
