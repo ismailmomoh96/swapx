@@ -2,15 +2,17 @@ import { useState, useRef, useEffect } from 'react';
 import { Globe, ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const TOP_LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'es', label: 'Español' },
-  { code: 'ru', label: 'Русский' },
-  { code: 'ar', label: 'العربية' },
-  { code: 'fr', label: 'Français' },
+const LANGUAGES = [
+  { id: 'en-us', code: 'en', flag: '🇺🇸', label: 'English (United States)' },
+  { id: 'en-gb', code: 'en', flag: '🇬🇧', label: 'English (United Kingdom)' },
+  { id: 'fr', code: 'fr', flag: '🇫🇷', label: 'Français' },
+  { id: 'es', code: 'es', flag: '🇪🇸', label: 'Español' },
+  { id: 'de', code: 'de', flag: '🇩🇪', label: 'Deutsch' },
+  { id: 'en-ng', code: 'en', flag: '🇳🇬', label: 'English (Nigeria)' },
 ];
 
 const STORAGE_KEY = 'swapx_lang';
+const DEFAULT_ID = 'en-us';
 
 // Load GT script once, call onReady when the widget is initialized
 function loadGoogleTranslate(onReady) {
@@ -69,7 +71,7 @@ export default function LanguageSwitcher() {
   const [open, setOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [gtReady, setGtReady] = useState(false);
-  const [active, setActive] = useState(() => localStorage.getItem(STORAGE_KEY) || 'en');
+  const [active, setActive] = useState(() => localStorage.getItem(STORAGE_KEY) || DEFAULT_ID);
   const ref = useRef(null);
 
   // Load GT on mount; since index.html already set the cookie, GT will auto-render in the correct language
@@ -84,8 +86,10 @@ export default function LanguageSwitcher() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const handleSelect = (code) => {
-    setActive(code);
+  const handleSelect = (idOrCode) => {
+    const lang = LANGUAGES.find(l => l.id === idOrCode);
+    const code = lang ? lang.code : idOrCode;
+    setActive(idOrCode);
     setOpen(false);
 
     if (code === 'en') {
@@ -94,13 +98,13 @@ export default function LanguageSwitcher() {
       // Reload to cleanly restore English (GT has no clean "reset" API)
       location.reload();
     } else {
-      localStorage.setItem(STORAGE_KEY, code);
+      localStorage.setItem(STORAGE_KEY, idOrCode);
       setLangCookie(code);
       applyLanguage(code);
     }
   };
 
-  const activeLang = TOP_LANGUAGES.find(l => l.code === active);
+  const activeLang = LANGUAGES.find(l => l.id === active) || LANGUAGES.find(l => l.code === active) || LANGUAGES[0];
 
   return (
     <>
@@ -110,12 +114,12 @@ export default function LanguageSwitcher() {
       <div className="relative" ref={ref}>
         <button
           onClick={() => setOpen(!open)}
-          className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-all duration-200"
+          className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-all duration-200"
           title="Change language"
         >
-          <Globe className="w-4 h-4" />
-          <span className="text-xs font-medium uppercase hidden sm:block">
-            {activeLang?.code || 'EN'}
+          <span className="text-base leading-none">{activeLang.flag}</span>
+          <span className="text-xs font-medium hidden sm:block max-w-[140px] truncate">
+            {activeLang.label}
           </span>
           <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </button>
@@ -127,22 +131,22 @@ export default function LanguageSwitcher() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.95 }}
               transition={{ duration: 0.15 }}
-              className="absolute right-0 mt-2 w-52 glass border border-border rounded-xl shadow-xl overflow-hidden z-50"
+              className="absolute right-0 mt-2 w-60 glass border border-border rounded-xl shadow-xl overflow-hidden z-50"
             >
               <div className="py-1">
                 <p className="px-4 py-2 text-xs text-muted-foreground font-medium uppercase tracking-wider">Language</p>
 
-                {TOP_LANGUAGES.map((lang) => (
+                {LANGUAGES.map((lang) => (
                   <button
-                    key={lang.code}
-                    onClick={() => handleSelect(lang.code)}
+                    key={lang.id}
+                    onClick={() => handleSelect(lang.id)}
                     className="w-full text-left px-4 py-2.5 text-sm text-foreground hover:bg-secondary transition-colors flex items-center justify-between group"
                   >
-                    <span>{lang.label}</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground uppercase group-hover:text-primary transition-colors">{lang.code}</span>
-                      {active === lang.code && <Check className="w-3 h-3 text-primary" />}
-                    </div>
+                    <span className="flex items-center gap-2.5">
+                      <span className="text-base leading-none">{lang.flag}</span>
+                      <span>{lang.label}</span>
+                    </span>
+                    {active === lang.id && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
                   </button>
                 ))}
 

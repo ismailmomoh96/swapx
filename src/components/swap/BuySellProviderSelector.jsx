@@ -4,8 +4,8 @@ import { ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const PROVIDERS = [
-  { id: 'transfi', name: 'TransFi', tagline: 'Coming Soon', color: 'hsl(262 80% 65%)', comingSoon: true },
-  { id: 'quidax', name: 'Quidax', tagline: 'Coming Soon', color: 'hsl(186 100% 50%)', comingSoon: true },
+  { id: 'transfi', name: 'TransFi', color: 'hsl(262 80% 65%)' },
+  { id: 'quidax', name: 'Quidax', color: 'hsl(186 100% 50%)' },
 ];
 
 export default function BuySellProviderSelector({ value, onChange }) {
@@ -95,7 +95,6 @@ export default function BuySellProviderSelector({ value, onChange }) {
                         </div>
                         {active && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
                       </div>
-                      <p className="text-[11px] text-muted-foreground/80 mt-1 pl-4">{p.tagline}</p>
                     </button>
                   );
                 })}
