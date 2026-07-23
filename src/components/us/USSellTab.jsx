@@ -7,6 +7,7 @@ import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
+import TransfiFiatPicker from '@/components/transfi/TransfiFiatPicker';
 import { useRampQuote, formatFiat, formatCrypto } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
@@ -83,10 +84,7 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
         {isTransfi ? (
-          <select value={tf.fiatCurrency} onChange={e => tf.setFiatCurrency(e.target.value)}
-            className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
-            {tf.fiats.map(f => <option key={f.code} value={f.code}>{f.code}</option>)}
-          </select>
+          <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} />
         ) : (
           <RampCurrencyPicker value={currency} onChange={setCurrency} />
         )}

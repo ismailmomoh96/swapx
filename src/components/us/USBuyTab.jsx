@@ -7,6 +7,7 @@ import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
+import TransfiFiatPicker from '@/components/transfi/TransfiFiatPicker';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
@@ -51,10 +52,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Pay</p>
         {isTransfi ? (
           <>
-            <select value={tf.fiatCurrency} onChange={e => tf.setFiatCurrency(e.target.value)}
-              className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
-              {tf.fiats.map(f => <option key={f.code} value={f.code}>{f.code}</option>)}
-            </select>
+            <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} />
             <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
               className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
           </>
