@@ -17,7 +17,7 @@ import RampSellTab from '@/components/ramp/RampSellTab';
  * Future provider support: when entryData.provider !== 'quidax', render the
  * corresponding provider's flow component instead of RampBuyTab/RampSellTab.
  */
-export default function RampWizard({ side }) {
+export default function RampWizard({ side, initialProvider = null }) {
   const [wizardStep, setWizardStep] = useState('entry');
   const [entryData, setEntryData] = useState(null);
 
@@ -51,8 +51,8 @@ export default function RampWizard({ side }) {
     >
       {wizardStep === 'entry'
         ? (isBuy
-            ? <USBuyTab onContinue={handleContinue} />
-            : <USSellTab onContinue={handleContinue} />)
+            ? <USBuyTab onContinue={handleContinue} initialProvider={initialProvider} />
+            : <USSellTab onContinue={handleContinue} initialProvider={initialProvider} />)
         : (isBuy
             ? <RampBuyTab {...flowProps} />
             : <RampSellTab {...flowProps} />)}

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Zap, Shield, Clock, TrendingUp, TrendingDown } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { TrendingUp, TrendingDown, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import TransFiBuyTab from '@/components/transfi/TransFiBuyTab';
-import TransFiSellTab from '@/components/transfi/TransFiSellTab';
+import RampWizard from '@/components/us/RampWizard';
 
 const TABS = [
   { id: 'buy', label: 'Buy', icon: TrendingUp },
@@ -22,35 +21,30 @@ export default function TransFiRamp() {
           <div className="absolute top-20 right-1/4 w-80 h-80 bg-accent/8 rounded-full blur-3xl" />
         </div>
 
-        <div className="relative max-w-2xl mx-auto px-4 pt-24 md:pt-28 pb-16">
+        <div className="relative max-w-xl mx-auto px-4 pt-24 md:pt-28 pb-16">
           {/* Back link */}
           <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6">
             <ArrowLeft className="w-4 h-4" /> Back to Swap
           </Link>
 
-          {/* Heading */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mb-3">
-              <Zap className="w-3.5 h-3.5" /> TransFi
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-space font-bold gradient-text mb-2">Buy & Sell Crypto</h1>
-            <p className="text-sm text-muted-foreground">Global on/off-ramp · Card, Bank Transfer, UPI, Pix, SEPA & more</p>
-          </motion.div>
-
-          {/* Widget */}
+          {/* Card — identical to homepage */}
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="glass rounded-3xl p-4 sm:p-6 border border-border shadow-2xl"
+            className="glass rounded-3xl p-4 sm:p-6 border border-border shadow-2xl w-full min-w-0"
           >
-            {/* Tabs */}
-            <div className="flex gap-1 mb-4 bg-secondary/60 rounded-2xl p-1 border border-border">
+            {/* Tab Switcher */}
+            <div className="flex gap-1 mb-6 bg-secondary/60 rounded-2xl p-1 border border-border">
               {TABS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${tab === id ? 'bg-card text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground'}`}
+                  className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 ${
+                    tab === id
+                      ? 'bg-card text-foreground shadow-sm border border-border'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
                 >
                   <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0 ${tab === id ? 'text-primary' : ''}`} />
                   {label}
@@ -59,14 +53,21 @@ export default function TransFiRamp() {
             </div>
 
             {/* Tab content */}
-            {tab === 'buy' ? <TransFiBuyTab /> : <TransFiSellTab />}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.15 }}
+                style={{ overflow: 'visible' }}
+              >
+                {tab === 'buy'
+                  ? <RampWizard side="buy" initialProvider="transfi" />
+                  : <RampWizard side="sell" initialProvider="transfi" />}
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
-
-          {/* Trust badges */}
-          <div className="flex items-center justify-center gap-4 mt-6 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Shield className="w-3.5 h-3.5 text-primary" /> Bank-grade security</span>
-            <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-accent" /> Instant settlement</span>
-          </div>
         </div>
       </section>
     </main>

@@ -10,11 +10,11 @@ import CoinIcon from '@/components/us/CoinIcon';
 import { useRampQuote, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 
-export default function USSellTab({ onContinue }) {
+export default function USSellTab({ onContinue, initialProvider = null }) {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('ngn');
   const [coin, setCoin] = useState('usdtbep20');
-  const [provider, setProvider] = useState(null);
+  const [provider, setProvider] = useState(initialProvider);
   const [error, setError] = useState('');
   const [showComingSoon, setShowComingSoon] = useState(false);
 
@@ -23,7 +23,7 @@ export default function USSellTab({ onContinue }) {
     amount, currency, coin, side: 'sell',
   });
 
-  const tf = useTransFiCalculator();
+  const tf = useTransFiCalculator('sell');
 
   const noProvider = !provider;
   const isTransfi = provider === 'transfi';
@@ -90,7 +90,7 @@ export default function USSellTab({ onContinue }) {
         )}
         <div className="mt-3">
           {isTransfi ? (
-            <p className="text-sm text-muted-foreground">Live rates available in widget</p>
+            <p className="text-sm text-muted-foreground">Rate determined at checkout</p>
           ) : quoteLoading ? (
             <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
           ) : (
@@ -115,6 +115,17 @@ export default function USSellTab({ onContinue }) {
           )}
         </div>
       </div>
+
+      {/* Payout Method (TransFi only) */}
+      {isTransfi && tf.paymentMethods.length > 0 && (
+        <div>
+          <label className="text-xs font-semibold text-foreground/65 mb-1.5 block">Payout Method</label>
+          <select value={tf.paymentMethod} onChange={e => tf.setPaymentMethod(e.target.value)}
+            className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground">
+            {tf.paymentMethods.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </div>
+      )}
 
       {/* Helper text when no provider */}
       {noProvider && (
