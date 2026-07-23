@@ -10,6 +10,9 @@ import CoinIcon from '@/components/us/CoinIcon';
 import { useRampQuote, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 
+const NET_LABELS = { ETH: 'ERC20', TRON: 'TRC20', BSC: 'BSC', POLYGON: 'Polygon' };
+const netLabel = (n) => NET_LABELS[n] || n;
+
 export default function USSellTab({ onContinue, initialProvider = null }) {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('ngn');
@@ -40,24 +43,26 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
         {isTransfi ? (
-          <div className="flex items-center gap-2 flex-wrap">
-            <CoinIcon legacyTicker={tf.cryptoSymbol.toLowerCase()} ticker={tf.cryptoSymbol.toLowerCase()} size={22} />
-            <select value={tf.cryptoSymbol} onChange={e => {
-              const c = tf.cryptos.find(x => x.symbol === e.target.value);
-              tf.setCryptoSymbol(e.target.value);
-              if (c?.networks?.length) tf.setCryptoNetwork(c.networks[0]);
-            }} className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
-              {tf.cryptos.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
-            </select>
-            {tf.selectedCrypto?.networks?.length > 1 && (
-              <select value={tf.cryptoNetwork} onChange={e => tf.setCryptoNetwork(e.target.value)}
-                className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs text-muted-foreground outline-none">
-                {tf.selectedCrypto.networks.map(n => <option key={n} value={n}>{n}</option>)}
+          <>
+            <div className="flex items-center gap-2">
+              <CoinIcon legacyTicker={tf.cryptoSymbol.toLowerCase()} ticker={tf.cryptoSymbol.toLowerCase()} size={22} />
+              <select value={`${tf.cryptoSymbol}::${tf.cryptoNetwork}`} onChange={e => {
+                const [sym, net] = e.target.value.split('::');
+                tf.setCryptoSymbol(sym);
+                tf.setCryptoNetwork(net);
+              }} className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
+                {tf.cryptos.flatMap(c =>
+                  (c.networks?.length ? c.networks : [c.symbol]).map(n => {
+                    const value = `${c.symbol}::${n}`;
+                    const label = n !== c.symbol ? `${c.symbol} (${netLabel(n)})` : c.symbol;
+                    return <option key={value} value={value}>{label}</option>;
+                  })
+                )}
               </select>
-            )}
+            </div>
             <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" step="any"
-              className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40" />
-          </div>
+              className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
+          </>
         ) : (
           <>
             <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
