@@ -6,10 +6,17 @@ import { FlagIcon } from '@/components/transfi/TransfiFiatPicker';
 const LANGUAGES = [
   { id: 'en-us', code: 'en', flagCode: 'USD', label: 'English' },
   { id: 'en-gb', code: 'en', flagCode: 'GBP', label: 'English (UK)' },
-  { id: 'fr', code: 'fr', flagCode: 'FR', label: 'Français' },
-  { id: 'es', code: 'es', flagCode: 'ES', label: 'Español' },
-  { id: 'de', code: 'de', flagCode: 'DE', label: 'Deutsch' },
   { id: 'en-ng', code: 'en', flagCode: 'NGN', label: 'English (Nigeria)' },
+  { id: 'es', code: 'es', flagCode: 'ES', label: 'Español' },
+  { id: 'fr', code: 'fr', flagCode: 'FR', label: 'Français' },
+  { id: 'de', code: 'de', flagCode: 'DE', label: 'Deutsch' },
+  { id: 'pt', code: 'pt', flagCode: 'PT', label: 'Português' },
+  { id: 'it', code: 'it', flagCode: 'IT', label: 'Italiano' },
+  { id: 'ru', code: 'ru', flagCode: 'RU', label: 'Русский' },
+  { id: 'ar', code: 'ar', flagCode: 'SA', label: 'العربية' },
+  { id: 'zh-CN', code: 'zh-CN', flagCode: 'CN', label: '中文 (Simplified)' },
+  { id: 'ja', code: 'ja', flagCode: 'JP', label: '日本語' },
+  { id: 'ko', code: 'ko', flagCode: 'KR', label: '한국어' },
 ];
 
 const STORAGE_KEY = 'swapx_lang';

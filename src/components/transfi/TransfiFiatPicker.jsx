@@ -57,6 +57,53 @@ export const FLAGS = {
       <rect width="5" height="1" y="2" fill="#FFCE00" />
     </svg>
   ),
+  PT: (
+    <svg viewBox="0 0 5 3" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="2" height="3" x="0" fill="#006600" />
+      <rect width="3" height="3" x="2" fill="#FF0000" />
+      <circle cx="2" cy="1.5" r="0.5" fill="#FFD700" />
+      <circle cx="2" cy="1.5" r="0.28" fill="#006600" />
+    </svg>
+  ),
+  IT: (
+    <svg viewBox="0 0 3 2" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="1" height="2" x="0" fill="#009246" />
+      <rect width="1" height="2" x="1" fill="#FFFFFF" />
+      <rect width="1" height="2" x="2" fill="#CE2B37" />
+    </svg>
+  ),
+  RU: (
+    <svg viewBox="0 0 3 2" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="3" height="0.667" y="0" fill="#FFFFFF" />
+      <rect width="3" height="0.667" y="0.667" fill="#0039A6" />
+      <rect width="3" height="0.667" y="1.333" fill="#D52B1E" />
+    </svg>
+  ),
+  SA: (
+    <svg viewBox="0 0 4 3" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="4" height="3" fill="#006C35" />
+      <rect width="2.6" height="0.16" x="0.7" y="1.95" fill="#FFFFFF" />
+    </svg>
+  ),
+  CN: (
+    <svg viewBox="0 0 5 3" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="5" height="3" fill="#DE2910" />
+      <polygon points="0.5,0.5 0.62,0.85 0.98,0.85 0.69,1.07 0.81,1.42 0.5,1.2 0.19,1.42 0.31,1.07 0.02,0.85 0.38,0.85" fill="#FFDE00" />
+    </svg>
+  ),
+  JP: (
+    <svg viewBox="0 0 3 2" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="3" height="2" fill="#FFFFFF" />
+      <circle cx="1.5" cy="1" r="0.6" fill="#BC002D" />
+    </svg>
+  ),
+  KR: (
+    <svg viewBox="0 0 3 2" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="3" height="2" fill="#FFFFFF" />
+      <circle cx="1.5" cy="1" r="0.6" fill="#CD2E3A" />
+      <path d="M1.5,0.4 A0.6,0.6 0 0 1 1.5,1.6 A0.3,0.3 0 0 0 1.5,1 A0.3,0.3 0 0 1 1.5,0.4 Z" fill="#0047A0" />
+    </svg>
+  ),
   GBP: (
     <svg viewBox="0 0 6 3" width="100%" height="100%" preserveAspectRatio="none">
       <rect width="6" height="3" fill="#012169" />
