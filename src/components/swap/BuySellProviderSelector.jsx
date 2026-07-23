@@ -4,7 +4,7 @@ import { ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const PROVIDERS = [
-  { id: 'quidax', name: 'Quidax', tagline: 'Local bank transfer · NG & GH', color: 'hsl(186 100% 50%)' },
+  { id: 'quidax', name: 'Quidax', tagline: 'Coming Soon', color: 'hsl(186 100% 50%)', comingSoon: true },
   { id: 'transfi', name: 'TransFi', tagline: 'Coming Soon', color: 'hsl(262 80% 65%)', comingSoon: true },
 ];
 
@@ -77,17 +77,13 @@ export default function BuySellProviderSelector({ value, onChange }) {
               </div>
               <div className="p-2 space-y-1">
                 {PROVIDERS.map(p => {
-                  const disabled = p.comingSoon;
                   const active = value === p.id;
                   return (
                     <button
                       key={p.id}
-                      onClick={() => !disabled && handleSelect(p.id)}
-                      disabled={disabled}
+                      onClick={() => handleSelect(p.id)}
                       className={`w-full text-left rounded-xl px-3 py-3 transition-all ${
-                        disabled
-                          ? 'opacity-40 cursor-not-allowed'
-                          : active
+                        active
                           ? 'bg-primary/10 border border-primary/30'
                           : 'hover:bg-secondary border border-transparent'
                       }`}

@@ -5,6 +5,7 @@ import { rampStablecoinAssets } from '@/config/rampConfig';
 import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
+import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
 
 export default function USBuyTab({ onContinue }) {
@@ -13,6 +14,7 @@ export default function USBuyTab({ onContinue }) {
   const [coin, setCoin] = useState('usdtbep20');
   const [provider, setProvider] = useState('quidax');
   const [error, setError] = useState('');
+  const [showComingSoon, setShowComingSoon] = useState(false);
 
   const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
   const { receiveAmount, fee, loading, error: quoteError, rate, token } = useRampQuote({
@@ -21,16 +23,8 @@ export default function USBuyTab({ onContinue }) {
 
   const handleContinue = () => {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
-    if (provider !== 'quidax') return setError('Selected provider is not available yet');
-    if (!receiveAmount) return setError('Waiting for rate — please try again');
     setError('');
-    onContinue({
-      amount,
-      currency,
-      coin,
-      quote: receiveAmount ? { to_amount: String(receiveAmount), fee: fee != null ? String(fee) : undefined } : null,
-      provider,
-    });
+    setShowComingSoon(true);
   };
 
   return (
@@ -82,11 +76,13 @@ export default function USBuyTab({ onContinue }) {
 
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!amount || loading || !receiveAmount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!amount} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <p className="text-center text-[10px] text-muted-foreground">Powered by Quidax Ramp</p>
+      <p className="text-center text-[10px] text-muted-foreground">Trusted Liquidity Network</p>
+
+      <ComingSoonModal open={showComingSoon} onClose={() => setShowComingSoon(false)} side="buy" />
     </div>
   );
 }
