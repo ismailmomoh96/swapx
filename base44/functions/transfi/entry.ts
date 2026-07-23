@@ -9,14 +9,18 @@ function getMid()           { return (Deno.env.get('TRANSFI_MID')            || 
 function getWebhookSecret() { return (Deno.env.get('TRANSFI_WEBHOOK_SECRET') || '').trim(); }
 
 // Production endpoints only — no sandbox
-const WIDGET_BASE = 'https://buy.transfi.com';
-const API_BASE    = 'https://api.transfi.com/v2';
-const API_BASE_V1 = 'https://api.transfi.com/v1';
+const WIDGET_BASE  = 'https://buy.transfi.com';
+const API_BASE     = 'https://api.transfi.com/v2';
+const API_BASE_V1  = 'https://api.transfi.com/v1';
+const API_BASE_V3  = 'https://api.transfi.com/v3';
 
 const REDIRECT_URL = 'https://swapx.pro/order-status';
 const WEBHOOK_URL  = 'https://swapx.pro/api/transfi-webhook';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
+function getApiKey()  { return (Deno.env.get('TRANSFI_API_KEY')  || '').trim(); }
+function getApiSecret() { return (Deno.env.get('TRANSFI_SECRET')   || '').trim(); }
+
 function apiHeaders() {
   const token = btoa(`${getUsername()}:${getPassword()}`);
   return {
@@ -27,10 +31,21 @@ function apiHeaders() {
   };
 }
 
-async function transfiGet(path, baseUrl = API_BASE) {
-  const res  = await fetch(`${baseUrl}${path}`, { headers: apiHeaders() });
+function v3Headers() {
+  // v3 API may use API key + secret instead of username/password
+  const token = btoa(`${getApiKey()}:${getApiSecret()}`);
+  return {
+    'Authorization': `Basic ${token}`,
+    'MID':           getMid(),
+    'Content-Type':  'application/json',
+    'Accept':        'application/json',
+  };
+}
+
+async function transfiGet(path, baseUrl = API_BASE, headers = null) {
+  const res  = await fetch(`${baseUrl}${path}`, { headers: headers || apiHeaders() });
   const text = await res.text();
-  console.log(`[TransFi] GET ${path} → HTTP ${res.status}: ${text.substring(0, 300)}`);
+  console.log(`[TransFi] GET ${baseUrl}${path} → HTTP ${res.status}: ${text.substring(0, 300)}`);
   try { return { status: res.status, data: JSON.parse(text) }; }
   catch { return { status: res.status, data: { raw: text } }; }
 }
@@ -221,6 +236,71 @@ async function fetchSupportedCountries() {
   return { items: [] };
 }
 
+// ── Quote fetchers (onramp / offramp) ──────────────────────────────────────────
+async function fetchBuyQuote({ fiatCurrency, fiatAmount, cryptoCurrency, cryptoNetwork, country, paymentMethod }) {
+  const params = new URLSearchParams();
+  if (fiatCurrency)   params.set('fiatTicker', fiatCurrency.toUpperCase());
+  if (fiatAmount)     params.set('fiatAmount', String(fiatAmount));
+  if (cryptoCurrency) params.set('cryptoTicker', cryptoCurrency.toUpperCase());
+  if (cryptoNetwork)  params.set('network', cryptoNetwork.toUpperCase());
+  if (country)        params.set('country', country.toUpperCase());
+  if (paymentMethod)  params.set('paymentMethod', paymentMethod);
+  const qs = params.toString();
+
+  const bases = [API_BASE_V3, API_BASE, 'https://api.transfi.com'];
+  const paths = ['/buy/quotes', '/quotes', '/onramp/quotes', '/v3/buy/quotes'];
+  const debug = [];
+  for (const base of bases) {
+    for (const path of paths) {
+      try {
+        const { status, data } = await transfiGet(`${path}?${qs}`, base);
+        debug.push({ url: `${base}${path}`, status, snippet: JSON.stringify(data).substring(0, 200) });
+        if (status === 200) {
+          const d = data?.data || data;
+          const rate    = parseFloat(d?.rate || d?.exchangeRate || d?.price || d?.fiatToCryptoRate || d?.rate_value);
+          const crypto  = parseFloat(d?.cryptoAmount || d?.toAmount || d?.destinationAmount || d?.estimatedAmount || d?.amount);
+          const fee     = d?.fee != null ? parseFloat(d.fee) : (d?.fees != null ? parseFloat(d.fees) : null);
+          if (!isNaN(rate) || !isNaN(crypto)) {
+            return { rate: !isNaN(rate) ? rate : null, cryptoAmount: !isNaN(crypto) ? crypto : null, fee, raw: d };
+          }
+        }
+      } catch (e) { debug.push({ url: `${base}${path}`, error: e.message }); }
+    }
+  }
+  return { rate: null, cryptoAmount: null, fee: null, raw: null, debug };
+}
+
+async function fetchSellQuote({ fiatCurrency, cryptoCurrency, cryptoNetwork, cryptoAmount, country, paymentMethod }) {
+  const params = new URLSearchParams();
+  if (fiatCurrency)   params.set('fiatTicker', fiatCurrency.toUpperCase());
+  if (cryptoCurrency) params.set('cryptoTicker', cryptoCurrency.toUpperCase());
+  if (cryptoNetwork)  params.set('network', cryptoNetwork.toUpperCase());
+  if (cryptoAmount)   params.set('cryptoAmount', String(cryptoAmount));
+  if (country)        params.set('country', country.toUpperCase());
+  if (paymentMethod)  params.set('paymentMethod', paymentMethod);
+  const qs = params.toString();
+
+  const bases = [API_BASE_V3, API_BASE, ''];
+  for (const base of bases) {
+    for (const path of ['/sell/quotes', '/quotes', '/offramp/quotes']) {
+      try {
+        const { status, data } = await transfiGet(`${path}?${qs}`, base || 'https://api.transfi.com');
+        console.log(`[TransFi] sellQuote ${base}${path}?${qs} → ${status}`);
+        if (status === 200) {
+          const d = data?.data || data;
+          const rate   = parseFloat(d?.rate || d?.exchangeRate || d?.price || d?.cryptoToFiatRate || d?.rate_value);
+          const fiat   = parseFloat(d?.fiatAmount || d?.toAmount || d?.destinationAmount || d?.estimatedAmount || d?.amount);
+          const fee    = d?.fee != null ? parseFloat(d.fee) : (d?.fees != null ? parseFloat(d.fees) : null);
+          if (!isNaN(rate) || !isNaN(fiat)) {
+            return { rate: !isNaN(rate) ? rate : null, fiatAmount: !isNaN(fiat) ? fiat : null, fee, raw: d };
+          }
+        }
+      } catch (e) { console.warn(`[TransFi] sellQuote ${path}:`, e.message); }
+    }
+  }
+  return { rate: null, fiatAmount: null, fee: null, raw: null };
+}
+
 // ── Main Handler ──────────────────────────────────────────────────────────────
 Deno.serve(async (req) => {
   try {
@@ -235,6 +315,18 @@ Deno.serve(async (req) => {
     if (body.action === 'getSupportedCountries')     return Response.json(await fetchSupportedCountries());
     if (body.action === 'getSupportedPaymentMethods') {
       return Response.json(await fetchSupportedPaymentMethods(body.country || null));
+    }
+
+    // ── Live quotes (onramp / offramp) ──────────────────────────────────────
+    if (body.action === 'getBuyQuote') {
+      const { fiatCurrency, fiatAmount, cryptoCurrency, cryptoNetwork, country, paymentMethod } = body.params || {};
+      if (!fiatAmount || parseFloat(fiatAmount) <= 0) return Response.json({ error: 'Invalid amount' }, { status: 400 });
+      return Response.json(await fetchBuyQuote({ fiatCurrency, fiatAmount, cryptoCurrency, cryptoNetwork, country, paymentMethod }));
+    }
+    if (body.action === 'getSellQuote') {
+      const { fiatCurrency, cryptoCurrency, cryptoNetwork, cryptoAmount, country, paymentMethod } = body.params || {};
+      if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return Response.json({ error: 'Invalid amount' }, { status: 400 });
+      return Response.json(await fetchSellQuote({ fiatCurrency, cryptoCurrency, cryptoNetwork, cryptoAmount, country, paymentMethod }));
     }
 
     // ── Create order (generates hosted widget URL) ──────────────────────────
