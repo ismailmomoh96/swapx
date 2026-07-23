@@ -3,60 +3,102 @@ import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 /**
- * Inline SVG flags — no emoji, no Unicode regional indicators.
- * Each flag is a full-bleed SVG sized to fill its circular container.
+ * Currency code → ISO 3166-1 alpha-2 country code (for flag image lookup).
+ * Every supported TransFi fiat currency must have an entry here.
  */
-const FLAGS = {
-  NGN: (
-    <svg viewBox="0 0 6 4" width="100%" height="100%" preserveAspectRatio="none">
-      <rect width="6" height="1.333" y="0" fill="#008751" />
-      <rect width="6" height="1.333" y="1.333" fill="#FFFFFF" />
-      <rect width="6" height="1.333" y="2.667" fill="#008751" />
-    </svg>
-  ),
-  GHS: (
-    <svg viewBox="0 0 9 6" width="100%" height="100%" preserveAspectRatio="none">
-      <rect width="9" height="2" y="0" fill="#CE1126" />
-      <rect width="9" height="2" y="2" fill="#FCD116" />
-      <rect width="9" height="2" y="4" fill="#006B3F" />
-      <polygon points="4.5,0.7 5.3,2.3 3.7,2.3" fill="#000000" />
-    </svg>
-  ),
-  USD: (
-    <svg viewBox="0 0 13 10" width="100%" height="100%" preserveAspectRatio="none">
-      <rect width="13" height="10" fill="#B22234" />
-      {[0, 2, 4, 6, 8].map(y => (
-        <rect key={y} width="13" height="0.769" y={y + 0.385} fill="#FFFFFF" />
-      ))}
-      <rect width="5" height="5.385" fill="#3C3B6E" />
-    </svg>
-  ),
-  EUR: (
-    <svg viewBox="0 0 8 6" width="100%" height="100%" preserveAspectRatio="none">
-      <rect width="8" height="3" y="0" fill="#003399" />
-      <rect width="8" height="3" y="3" fill="#FFCC00" />
-    </svg>
-  ),
-  GBP: (
-    <svg viewBox="0 0 6 3" width="100%" height="100%" preserveAspectRatio="none">
-      <rect width="6" height="3" fill="#012169" />
-      <path d="M0,0 L6,3 M6,0 L0,3" stroke="#FFFFFF" strokeWidth="0.4" />
-      <path d="M0,0 L6,3 M6,0 L0,3" stroke="#C8102E" strokeWidth="0.2" clipPath="inset(0)" />
-      <path d="M3,0 L3,3 M0,1.5 L6,1.5" stroke="#FFFFFF" strokeWidth="0.6" />
-      <path d="M3,0 L3,3 M0,1.5 L6,1.5" stroke="#C8102E" strokeWidth="0.3" />
-    </svg>
-  ),
+const CURRENCY_TO_COUNTRY = {
+  NGN: 'ng',
+  GHS: 'gh',
+  USD: 'us',
+  EUR: 'eu',
+  GBP: 'gb',
 };
 
-function FlagIcon({ code, size = 22, className = '' }) {
-  const svg = FLAGS[code];
+/**
+ * Ordered list of flag SVG URL builders.
+ * Each is tried in sequence by FlagIcon until one loads successfully.
+ * All three sources are reliable, widely-used flag icon sets.
+ */
+const buildFlagUrls = (cc) => [
+  `https://flagcdn.com/${cc}.svg`,
+  `https://hatscripts.github.io/country-flags/svg/${cc}.svg`,
+  `https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/${cc}.svg`,
+];
+
+/**
+ * Module-level preload tracker.
+ * Once a flag's primary URL is preloaded via new Image(), the browser
+ * caches the SVG.  Subsequent renders (and dropdown re-opens) are instant.
+ */
+const preloaded = new Set();
+
+function preloadFlag(countryCode) {
+  if (preloaded.has(countryCode)) return;
+  preloaded.add(countryCode);
+  const img = new Image();
+  img.src = buildFlagUrls(countryCode)[0];
+}
+
+/**
+ * Monogram fallback — colored circle with the currency code's initial.
+ * Only shown if every flag source fails (should never happen for supported currencies).
+ */
+function Monogram({ code, size }) {
+  const letter = (code[0] || '?').toUpperCase();
+  const palettes = [
+    ['#F97316', '#431407'], ['#3B82F6', '#1E3A5F'], ['#A855F7', '#3B0764'],
+    ['#22C55E', '#052E16'], ['#EC4899', '#500724'], ['#EAB308', '#422006'],
+    ['#EF4444', '#450A0A'], ['#14B8A6', '#042F2E'],
+  ];
+  const [fg, bg] = palettes[letter.charCodeAt(0) % palettes.length];
   return (
     <div
-      style={{ width: size, height: size, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}
-      className={`ring-1 ring-border ${className}`}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: bg, color: fg }}
+      className="rounded-full flex items-center justify-center font-bold select-none flex-shrink-0 ring-1 ring-border"
     >
-      {svg || <div className="w-full h-full bg-secondary" />}
+      {letter}
     </div>
+  );
+}
+
+/**
+ * FlagIcon — renders a country flag SVG with multi-source fallback.
+ *
+ * Loading is non-blocking: the <img> tag renders immediately and the SVG
+ * appears as soon as it loads (instant if already cached by the browser).
+ * Falls through each URL on error; if all fail, shows a Monogram.
+ */
+function FlagIcon({ code, size = 22 }) {
+  const country = CURRENCY_TO_COUNTRY[code];
+  const urls = country ? buildFlagUrls(country) : [];
+  const [idx, setIdx] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  // Reset fallback chain when the currency changes
+  useEffect(() => {
+    setIdx(0);
+    setFailed(false);
+  }, [code]);
+
+  // Ensure this flag is preloaded (idempotent via module-level Set)
+  useEffect(() => {
+    if (country) preloadFlag(country);
+  }, [country]);
+
+  if (failed || !urls.length) {
+    return <Monogram code={code} size={size} />;
+  }
+
+  return (
+    <img
+      src={urls[idx]}
+      alt={code}
+      width={size}
+      height={size}
+      onError={() => (idx + 1 < urls.length ? setIdx(idx + 1) : setFailed(true))}
+      className="rounded-full object-cover flex-shrink-0 ring-1 ring-border"
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -68,7 +110,8 @@ function FlagIcon({ code, size = 22, className = '' }) {
  *   value     — selected currency code (e.g. 'USD')
  *   onChange  — (code) => void
  *
- * Renders SVG flag + currency code only — no country names.
+ * Renders SVG flag + currency code only — no country names, no emoji.
+ * All flags are preloaded on mount and cached for instant dropdown opens.
  */
 export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
   const [open, setOpen] = useState(false);
@@ -77,8 +120,19 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
   const selected = fiats.find(f => f.code === value) || fiats[0];
   const code = (selected?.code || '').toUpperCase();
 
+  // Preload every supported flag on mount so the dropdown opens instantly
   useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    fiats.forEach(f => {
+      const cc = CURRENCY_TO_COUNTRY[(f.code || '').toUpperCase()];
+      if (cc) preloadFlag(cc);
+    });
+  }, [fiats]);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
@@ -102,6 +156,7 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.15 }}
             className="absolute top-full mt-1.5 right-0 z-50 w-44 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="p-2">
