@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
 
 /**
  * Inline SVG flags — no emoji, no Unicode regional indicators.
@@ -115,9 +114,9 @@ function FlagIcon({ code, size = 22, className = '' }) {
  *
  * Renders SVG flag + currency code only — no country names.
  */
-export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
+export default function TransfiFiatPicker({ fiats = [], value, onChange, placement = 'bottom' }) {
   const [open, setOpen] = useState(false);
-  const [flipUp, setFlipUp] = useState(false);
+  const [search, setSearch] = useState('');
   const ref = useRef(null);
 
   const selected = fiats.find(f => f.code === value) || fiats[0];
@@ -129,21 +128,16 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const toggle = () => {
-    if (!open && ref.current) {
-      const rect = ref.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      setFlipUp(spaceBelow < 220 && rect.top > 220);
-    }
-    setOpen(o => !o);
-  };
-
   if (!fiats.length) return null;
+
+  const q = search.toLowerCase();
+  const filtered = fiats.filter(f => f.code?.toLowerCase().includes(q)).slice(0, 40);
+  const posClass = placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1';
 
   return (
     <div ref={ref} className="relative flex-shrink-0">
       <button
-        onClick={toggle}
+        onClick={() => { setOpen(o => !o); setSearch(''); }}
         className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-colors"
       >
         <FlagIcon code={code} size={22} />
@@ -151,34 +145,28 @@ export default function TransfiFiatPicker({ fiats = [], value, onChange }) {
         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className={`absolute left-0 z-[9999] w-full bg-card border border-border rounded-2xl shadow-2xl overflow-visible ${flipUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
-          >
-            <div className="p-2">
-              {fiats.map(f => {
-                const c = (f.code || '').toUpperCase();
-                return (
-                  <button
-                    key={f.code}
-                    onClick={() => { onChange(f.code); setOpen(false); }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
-                      value === f.code ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-foreground'
-                    }`}
-                  >
-                    <FlagIcon code={c} size={20} />
-                    <span className="font-semibold">{c}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {open && (
+        <div className={`absolute left-0 ${posClass} z-[9999] w-full bg-card border border-border rounded-2xl shadow-xl overflow-hidden`}>
+          <div className="p-2 border-b border-border">
+            <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search currency..."
+              className="w-full bg-secondary rounded-lg px-3 py-1.5 text-sm outline-none text-foreground placeholder:text-muted-foreground" />
+          </div>
+          <div className="max-h-56 overflow-y-auto p-1">
+            {filtered.map(f => {
+              const c = (f.code || '').toUpperCase();
+              return (
+                <button key={f.code}
+                  onClick={() => { onChange(f.code); setOpen(false); setSearch(''); }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm hover:bg-secondary transition-colors text-left ${value === f.code ? 'bg-primary/10 text-primary' : 'text-foreground'}`}>
+                  <FlagIcon code={c} size={22} />
+                  <span className="font-semibold">{c}</span>
+                </button>
+              );
+            })}
+            {filtered.length === 0 && <p className="text-xs text-foreground/50 text-center py-4">No results</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

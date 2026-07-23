@@ -84,7 +84,7 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
         {isTransfi ? (
-          <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} />
+          <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} placement="top" />
         ) : (
           <RampCurrencyPicker value={currency} onChange={setCurrency} />
         )}
