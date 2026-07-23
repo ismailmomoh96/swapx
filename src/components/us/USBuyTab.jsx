@@ -6,20 +6,27 @@ import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
+import CoinIcon from '@/components/us/CoinIcon';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
+import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 
 export default function USBuyTab({ onContinue }) {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('ngn');
   const [coin, setCoin] = useState('usdtbep20');
-  const [provider, setProvider] = useState('quidax');
+  const [provider, setProvider] = useState(null);
   const [error, setError] = useState('');
   const [showComingSoon, setShowComingSoon] = useState(false);
 
   const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
-  const { receiveAmount, fee, loading, error: quoteError, rate, token } = useRampQuote({
+  const { receiveAmount, fee, loading: quoteLoading, error: quoteError, rate, token } = useRampQuote({
     amount, currency, coin, side: 'buy',
   });
+
+  const tf = useTransFiCalculator();
+
+  const noProvider = !provider;
+  const isTransfi = provider === 'transfi';
 
   const handleContinue = () => {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
@@ -30,11 +37,24 @@ export default function USBuyTab({ onContinue }) {
   return (
     <div className="space-y-3">
       {/* You Pay */}
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Pay</p>
-        <RampCurrencyPicker value={currency} onChange={setCurrency} />
-        <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
-          className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
+        {isTransfi ? (
+          <div className="flex items-center gap-2">
+            <select value={tf.fiatCurrency} onChange={e => tf.setFiatCurrency(e.target.value)}
+              className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none flex-shrink-0">
+              {tf.fiats.map(f => <option key={f.code} value={f.code}>{f.code}</option>)}
+            </select>
+            <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
+              className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40" />
+          </div>
+        ) : (
+          <>
+            <RampCurrencyPicker value={currency} onChange={setCurrency} />
+            <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
+              className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
+          </>
+        )}
       </div>
 
       {/* Middle row: provider selector + arrow */}
@@ -48,31 +68,69 @@ export default function USBuyTab({ onContinue }) {
       </div>
 
       {/* You Receive */}
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
-        <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
+        {isTransfi ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            <CoinIcon legacyTicker={tf.cryptoSymbol.toLowerCase()} ticker={tf.cryptoSymbol.toLowerCase()} size={22} />
+            <select value={tf.cryptoSymbol} onChange={e => {
+              const c = tf.cryptos.find(x => x.symbol === e.target.value);
+              tf.setCryptoSymbol(e.target.value);
+              if (c?.networks?.length) tf.setCryptoNetwork(c.networks[0]);
+            }} className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
+              {tf.cryptos.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
+            </select>
+            {tf.selectedCrypto?.networks?.length > 1 && (
+              <select value={tf.cryptoNetwork} onChange={e => tf.setCryptoNetwork(e.target.value)}
+                className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs text-muted-foreground outline-none">
+                {tf.selectedCrypto.networks.map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            )}
+          </div>
+        ) : (
+          <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
+        )}
         <div className="mt-3">
-          {loading
-            ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-            : <p className={`text-2xl font-space font-semibold ${receiveAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>
+          {isTransfi ? (
+            <p className="text-sm text-muted-foreground">Live rates available in widget</p>
+          ) : quoteLoading ? (
+            <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+          ) : (
+            <>
+              <p className={`text-2xl font-space font-semibold ${receiveAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>
                 {receiveAmount ? formatCrypto(receiveAmount) : '0.00'}
               </p>
-          }
-          {receiveAmount && !loading && rate && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              1 {token.toUpperCase()} = {fiatSymbol}{formatFiat(rate)}
-            </p>
-          )}
-          {fee != null && !loading && receiveAmount && (
-            <p className="text-[11px] text-muted-foreground/70 mt-0.5">
-              Fee: {formatCrypto(fee)} {token.toUpperCase()}
-            </p>
-          )}
-          {quoteError && !loading && (
-            <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
+              {receiveAmount && rate && (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  1 {token.toUpperCase()} = {fiatSymbol}{formatFiat(rate)}
+                </p>
+              )}
+              {fee != null && receiveAmount && (
+                <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+                  Fee: {formatCrypto(fee)} {token.toUpperCase()}
+                </p>
+              )}
+              {quoteError && (
+                <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
+              )}
+            </>
           )}
         </div>
       </div>
+
+      {/* Helper text when no provider */}
+      {noProvider && (
+        <p className="text-xs text-amber-400 text-center">
+          Select a provider to load available assets and rates.
+        </p>
+      )}
+
+      {/* TransFi supported countries */}
+      {isTransfi && tf.countries?.length > 0 && (
+        <p className="text-xs text-muted-foreground/70 text-center">
+          Supported in {tf.countries.length} countries
+        </p>
+      )}
 
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
