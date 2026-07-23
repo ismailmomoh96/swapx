@@ -49,7 +49,7 @@ export default function TransFiAssetPicker({ cryptos = [], symbol, network, onCh
   ).slice(0, 40);
 
   return (
-    <div ref={ref} className="relative flex justify-center w-full">
+    <div ref={ref} className="relative inline-block">
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
@@ -65,7 +65,7 @@ export default function TransFiAssetPicker({ cryptos = [], symbol, network, onCh
       </button>
 
       {open && (
-        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 z-50 bg-card border border-border rounded-2xl shadow-xl w-64 max-w-[calc(100vw-2rem)] overflow-hidden">
+        <div className="absolute top-full left-0 mt-1 z-50 bg-card border border-border rounded-2xl shadow-xl w-64 max-w-[calc(100vw-2rem)] overflow-hidden">
           <div className="p-2 border-b border-border">
             <input
               autoFocus
