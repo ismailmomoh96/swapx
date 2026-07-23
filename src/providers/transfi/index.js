@@ -75,6 +75,36 @@ export const transfiProvider = {
       : { error: d?.error || 'Failed to create order' };
   },
 
+  async getBuyQuote(params) {
+    const res = await base44.functions.invoke('transfi', {
+      action: 'getBuyQuote',
+      params: {
+        fiatCurrency: params.fiatCurrency,
+        fiatAmount: params.fiatAmount,
+        cryptoCurrency: params.cryptoCurrency,
+        cryptoNetwork: params.cryptoNetwork,
+        country: params.country,
+        paymentMethod: params.paymentMethod,
+      },
+    });
+    return res.data || {};
+  },
+
+  async getSellQuote(params) {
+    const res = await base44.functions.invoke('transfi', {
+      action: 'getSellQuote',
+      params: {
+        fiatCurrency: params.fiatCurrency,
+        cryptoCurrency: params.cryptoCurrency,
+        cryptoNetwork: params.cryptoNetwork,
+        cryptoAmount: params.cryptoAmount,
+        country: params.country,
+        paymentMethod: params.paymentMethod,
+      },
+    });
+    return res.data || {};
+  },
+
   async trackTransaction({ reference }) {
     const res = await base44.functions.invoke('transfi', { action: 'getOrderStatus', orderId: reference });
     const d = res.data;

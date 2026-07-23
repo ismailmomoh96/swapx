@@ -1,13 +1,28 @@
 import { useState, useEffect } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { motion } from 'framer-motion';
 import { transfiProvider } from '@/providers/transfi';
-import CoinIcon from '@/components/us/CoinIcon';
-import TransFiTransactionStatus from './TransFiTransactionStatus';
+import { useTransfiQuote } from '@/hooks/useTransfiQuote';
+import TransFiAssetPicker from './TransFiAssetPicker';
+import ComingSoonModal from '@/components/ramp/ComingSoonModal';
+
+function formatFiat(n, code) {
+  if (!n || isNaN(n)) return '—';
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(n);
+  } catch {
+    return `${n.toFixed(2)} ${code}`;
+  }
+}
+
+function formatCrypto(n, symbol) {
+  if (!n || isNaN(n)) return '—';
+  const val = parseFloat(n);
+  const dp = val >= 1 ? 6 : 8;
+  return `${val.toFixed(dp)} ${symbol}`;
+}
 
 export default function TransFiBuyTab() {
-  const [step, setStep] = useState(1);
   const [cryptos, setCryptos] = useState([]);
   const [fiats, setFiats] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
@@ -18,15 +33,7 @@ export default function TransFiBuyTab() {
   const [cryptoSymbol, setCryptoSymbol] = useState('USDT');
   const [cryptoNetwork, setCryptoNetwork] = useState('ETH');
   const [paymentMethod, setPaymentMethod] = useState('CARD');
-  const [country, setCountry] = useState('');
-
-  const [wallet, setWallet] = useState('');
-  const [email, setEmail] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [error, setError] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [txn, setTxn] = useState(null);
+  const [comingSoon, setComingSoon] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -43,96 +50,24 @@ export default function TransFiBuyTab() {
     }).finally(() => setLoadingConfig(false));
   }, []);
 
-  const selectedCrypto = cryptos.find(c => c.symbol === cryptoSymbol) || {};
   const selectedFiat = fiats.find(f => f.code === fiatCurrency) || {};
   const fiatSymbol = selectedFiat.symbol || '$';
 
-  const handleContinue = () => {
-    if (!fiatAmount || parseFloat(fiatAmount) <= 0) return setError('Enter a valid amount');
-    if (!cryptoSymbol) return setError('Select a cryptocurrency');
-    setError(''); setStep(2);
+  const { quote, loading: quoteLoading } = useTransfiQuote({
+    side: 'buy',
+    fiatCurrency, cryptoCurrency: cryptoSymbol, cryptoNetwork,
+    amount: fiatAmount, paymentMethod,
+  });
+
+  const rate = quote?.rate;
+  const estCrypto = quote?.cryptoAmount;
+  const fee = quote?.fee;
+  const total = parseFloat(fiatAmount) || 0;
+
+  const handleAssetChange = (sym, net) => {
+    setCryptoSymbol(sym);
+    setCryptoNetwork(net);
   };
-
-  const handleCreate = async () => {
-    if (!wallet.trim()) return setError('Wallet address required');
-    if (!email.trim()) return setError('Email required');
-    setError(''); setCreating(true);
-    try {
-      const result = await transfiProvider.initiateBuy({
-        country, fiatCurrency, token: cryptoSymbol, network: cryptoNetwork,
-        fiatAmount, walletAddress: wallet,
-        paymentType: paymentMethod === 'CARD' ? 'card' : 'bank',
-        email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim(),
-      });
-      if (result.error) return setError(result.error);
-      setTxn(result); setStep(3);
-    } catch (e) { setError(e.message || 'Something went wrong'); }
-    finally { setCreating(false); }
-  };
-
-  const reset = () => { setStep(1); setTxn(null); setFiatAmount(''); setWallet(''); setError(''); };
-
-  if (step === 3 && txn) {
-    return (
-      <div className="space-y-4">
-        <TransFiTransactionStatus reference={txn.reference} side="buy" initialData={txn} />
-        <Button variant="outline" onClick={reset} className="w-full">New Transaction</Button>
-      </div>
-    );
-  }
-
-  if (step === 2) {
-    return (
-      <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-        <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
-          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
-            <span className="text-lg sm:text-xl font-space font-semibold text-muted-foreground/60">{fiatSymbol}</span>
-            <p className="text-base sm:text-xl font-space font-bold text-foreground truncate w-full">{parseFloat(fiatAmount).toLocaleString('en-US')}</p>
-            <p className="text-xs sm:text-sm text-muted-foreground">{fiatCurrency}</p>
-          </div>
-          <ArrowRight className="w-4 h-4 text-primary flex-shrink-0" />
-          <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
-            <CoinIcon legacyTicker={cryptoSymbol.toLowerCase()} ticker={cryptoSymbol.toLowerCase()} size={24} />
-            <p className="text-base sm:text-xl font-space font-bold text-primary truncate w-full">{cryptoSymbol}</p>
-            <p className="text-xs sm:text-sm text-muted-foreground">{cryptoNetwork}</p>
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Your {cryptoSymbol} Wallet Address *</label>
-          <input value={wallet} onChange={e => setWallet(e.target.value)} placeholder={`${cryptoSymbol} address (${cryptoNetwork})`}
-            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">First Name</label>
-            <input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="John"
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Last Name</label>
-            <input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Doe"
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
-          </div>
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Email *</label>
-          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com"
-            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
-        </div>
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setStep(1)} className="flex-1 h-11">Back</Button>
-          <Button onClick={handleCreate} disabled={creating || !wallet || !email} className="flex-1 h-11 font-semibold glow-cyan">
-            {creating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-            {creating ? 'Creating…' : 'Continue to Payment'}
-          </Button>
-        </div>
-      </motion.div>
-    );
-  }
 
   if (loadingConfig) {
     return (
@@ -144,6 +79,7 @@ export default function TransFiBuyTab() {
 
   return (
     <div className="space-y-3">
+      {/* You Pay */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Pay</p>
         <div className="flex items-center gap-2 min-w-0">
@@ -157,6 +93,7 @@ export default function TransFiBuyTab() {
         </div>
       </div>
 
+      {/* Divider */}
       <div className="relative h-10" style={{ overflow: 'visible', zIndex: 10 }}>
         <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
           <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border">
@@ -169,26 +106,62 @@ export default function TransFiBuyTab() {
         </div>
       </div>
 
+      {/* You Receive */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
-        <div className="flex items-center gap-3 flex-wrap">
-          <CoinIcon legacyTicker={cryptoSymbol.toLowerCase()} ticker={cryptoSymbol.toLowerCase()} size={24} />
-          <select value={cryptoSymbol} onChange={e => {
-            const c = cryptos.find(x => x.symbol === e.target.value);
-            setCryptoSymbol(e.target.value);
-            if (c?.networks?.length) setCryptoNetwork(c.networks[0]);
-          }} className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
-            {cryptos.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol} — {c.name}</option>)}
-          </select>
-          {selectedCrypto.networks?.length > 1 && (
-            <select value={cryptoNetwork} onChange={e => setCryptoNetwork(e.target.value)}
-              className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs text-muted-foreground outline-none">
-              {selectedCrypto.networks.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
-          )}
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex-1 min-w-0 text-2xl font-space font-semibold text-primary">
+            {quoteLoading
+              ? <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+              : <span>{estCrypto != null ? formatCrypto(estCrypto, cryptoSymbol) : '0.00'}</span>}
+          </div>
+          <TransFiAssetPicker
+            cryptos={cryptos}
+            symbol={cryptoSymbol}
+            network={cryptoNetwork}
+            onChange={handleAssetChange}
+          />
         </div>
       </div>
 
+      {/* Live Quote Section */}
+      <div className="bg-secondary/50 border border-border rounded-xl p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground">Exchange Rate</p>
+            {quoteLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground mt-1" />
+            ) : rate != null ? (
+              <p className="text-sm font-bold text-foreground">1 {cryptoSymbol} = {formatFiat(rate, fiatCurrency)}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Fetching live rate…</p>
+            )}
+          </div>
+        </div>
+
+        {fiatAmount && parseFloat(fiatAmount) > 0 && (
+          <>
+            <div className="border-t border-border/60 pt-2 space-y-1.5">
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">You Pay</span>
+                <span className="font-semibold text-foreground">{formatFiat(total, fiatCurrency)}</span>
+              </div>
+              {fee != null && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">Estimated Fee</span>
+                  <span className="font-semibold text-foreground">{formatFiat(fee, fiatCurrency)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">You Receive</span>
+                <span className="font-semibold text-primary">{estCrypto != null ? formatCrypto(estCrypto, cryptoSymbol) : '—'}</span>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Payment Method */}
       {paymentMethods.length > 0 && (
         <div>
           <label className="text-xs font-semibold text-foreground/65 mb-1.5 block">Payment Method</label>
@@ -199,14 +172,17 @@ export default function TransFiBuyTab() {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground/80 text-center">Rate determined at checkout · Powered by TransFi</p>
-      {error && <p className="text-sm text-destructive text-center">{error}</p>}
-
-      <Button onClick={handleContinue} disabled={!fiatAmount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button
+        onClick={() => setComingSoon(true)}
+        disabled={!fiatAmount || parseFloat(fiatAmount) <= 0}
+        className="w-full h-12 text-base font-semibold glow-cyan"
+      >
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
       <p className="text-center text-[10px] text-muted-foreground">Powered by TransFi</p>
+
+      <ComingSoonModal open={comingSoon} onClose={() => setComingSoon(false)} side="buy" />
     </div>
   );
 }
