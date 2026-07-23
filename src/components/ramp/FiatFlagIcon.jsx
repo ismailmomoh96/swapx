@@ -1,107 +1,44 @@
 /**
- * FiatFlagIcon — renders a country flag as an SVG image (no emoji/Unicode).
- * Mirrors the CoinIcon rendering pattern: a small rounded icon component
- * backed by an external CDN, with a monogram fallback.
- *
- * Uses flagcdn.com SVG flags keyed by ISO country code.
+ * FiatFlagIcon — renders a country flag as inline SVG (no emoji/Unicode).
+ * Mirrors the CoinIcon rendering pattern: a small rounded icon component.
  *
  * Props:
- *   currency — ISO currency code (e.g. 'NGN', 'USD', 'EUR', 'GHS', 'GBP')
+ *   currency — 'ngn' | 'ghs' (or any ISO code with a known flag)
  *   size     — pixels, default 22
- *   className — extra tailwind classes
  */
-
-// Map currency codes to ISO 3166-1 alpha-2 country codes for flagcdn.com
-const CURRENCY_TO_COUNTRY = {
-  ngn: 'ng',
-  ghs: 'gh',
-  usd: 'us',
-  eur: 'eu',
-  gbp: 'gb',
-  zar: 'za',
-  kes: 'ke',
-  ugx: 'ug',
-  tzs: 'tz',
-  rwf: 'rw',
-  inr: 'in',
-  cny: 'cn',
-  jpy: 'jp',
-  cad: 'ca',
-  aud: 'au',
-  chf: 'ch',
-  aed: 'ae',
-  sgd: 'sg',
-  try: 'tr',
-  brl: 'br',
-  mxn: 'mx',
-  php: 'ph',
-  pkr: 'pk',
-  bdt: 'bd',
-  thb: 'th',
-  vnd: 'vn',
-  idr: 'id',
-  myr: 'my',
-  egp: 'eg',
-  mad: 'ma',
-  ghc: 'gh',
-  sek: 'se',
-  nok: 'no',
-  dkk: 'dk',
-  pln: 'pl',
-  czk: 'cz',
-  huf: 'hu',
-  ron: 'ro',
-  rub: 'ru',
-  uah: 'ua',
-  naira: 'ng',
-  cedi: 'gh',
+const FLAGS = {
+  ngn: (
+    <svg viewBox="0 0 12 6" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="12" height="2" y="0" fill="#008751" />
+      <rect width="12" height="2" y="2" fill="#FFFFFF" />
+      <rect width="12" height="2" y="4" fill="#008751" />
+    </svg>
+  ),
+  ghs: (
+    <svg viewBox="0 0 9 6" width="100%" height="100%" preserveAspectRatio="none">
+      <rect width="9" height="2" y="0" fill="#CE1126" />
+      <rect width="9" height="2" y="2" fill="#FCD116" />
+      <rect width="9" height="2" y="4" fill="#006B3F" />
+      <polygon points="4.5,1.1 5.2,2.7 4.5,2.2 3.8,2.7" fill="#000000" opacity="0" />
+    </svg>
+  ),
 };
 
-function Placeholder({ code, size }) {
-  const letter = (code || '?')[0].toUpperCase();
+const LABELS = { ngn: 'NGN', ghs: 'GHS' };
+
+export default function FiatFlagIcon({ currency, size = 22, className = '' }) {
+  const key = (currency || '').toLowerCase();
+  const svg = FLAGS[key];
+
   return (
     <div
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
-      className="rounded-full flex items-center justify-center font-bold select-none bg-secondary text-muted-foreground"
+      style={{ width: size, height: size, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}
+      className={`ring-1 ring-border ${className}`}
+      aria-label={LABELS[key] || currency}
     >
-      {letter}
+      {svg || <div className="w-full h-full bg-secondary" />}
     </div>
   );
 }
 
-export default function FiatFlagIcon({ currency, size = 22, className = '' }) {
-  const key = (currency || '').toLowerCase();
-  const country = CURRENCY_TO_COUNTRY[key];
-
-  if (!country) {
-    return <Placeholder code={key} size={size} />;
-  }
-
-  return (
-    <img
-      src={`https://flagcdn.com/${country}.svg`}
-      alt={key.toUpperCase()}
-      width={size}
-      height={size}
-      loading="lazy"
-      onError={(e) => {
-        e.currentTarget.style.display = 'none';
-        const parent = e.currentTarget.parentElement;
-        if (parent && !parent.querySelector('[data-fallback]')) {
-          const fb = document.createElement('div');
-          fb.setAttribute('data-fallback', 'true');
-          fb.style.width = `${size}px`;
-          fb.style.height = `${size}px`;
-          fb.style.fontSize = `${size * 0.42}px`;
-          fb.className = 'rounded-full flex items-center justify-center font-bold select-none bg-secondary text-muted-foreground';
-          fb.textContent = (key[0] || '?').toUpperCase();
-          parent.appendChild(fb);
-        }
-      }}
-      style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover' }}
-      className={`ring-1 ring-border flex-shrink-0 ${className}`}
-    />
-  );
-}
-
-export { CURRENCY_TO_COUNTRY };
+export { LABELS };

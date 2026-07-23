@@ -5,7 +5,6 @@ import { transfiProvider } from '@/providers/transfi';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
 import TransFiAssetPicker from './TransFiAssetPicker';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
-import { FiatCurrencyPicker } from '@/components/ramp/RampSelectFields';
 
 function formatFiat(n, code) {
   if (!n || isNaN(n)) return '—';
@@ -87,11 +86,10 @@ export default function TransFiBuyTab() {
           <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
           <input type="number" value={fiatAmount} onChange={e => setFiatAmount(e.target.value)} placeholder="0.00" min="1"
             className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40" />
-          <FiatCurrencyPicker
-            currencies={fiats.map(f => f.code)}
-            value={fiatCurrency}
-            onChange={setFiatCurrency}
-          />
+          <select value={fiatCurrency} onChange={e => setFiatCurrency(e.target.value)}
+            className="bg-secondary border border-border rounded-lg px-2 py-1 text-xs font-bold text-muted-foreground outline-none">
+            {fiats.map(f => <option key={f.code} value={f.code}>{f.code}</option>)}
+          </select>
         </div>
       </div>
 

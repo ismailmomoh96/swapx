@@ -80,19 +80,11 @@ export function RampCoinPicker({ value, onChange }) {
   );
 }
 
-/**
- * Generic fiat currency picker — flag icon + currency code only.
- * Mirrors the CoinPicker layout. Accepts a dynamic list of currency codes.
- *
- * @param {string[]} currencies — e.g. ['USD', 'NGN', 'GHS']
- * @param {string}   value      — selected currency code
- * @param {function} onChange   — callback(code)
- */
-export function FiatCurrencyPicker({ currencies = [], value, onChange }) {
+/** Compact fiat currency picker (NGN/GHS) — matches the Swap dropdown pattern. */
+export function RampCurrencyPicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const list = currencies.length ? currencies : [];
-  const selectedCode = value && list.includes(value) ? value : list[0] || '';
+  const selected = RAMP_COUNTRIES.find(c => c.currency === value) || RAMP_COUNTRIES[0];
 
   useEffect(() => {
     const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -100,14 +92,12 @@ export function FiatCurrencyPicker({ currencies = [], value, onChange }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  if (!list.length) return null;
-
   return (
     <div className="relative flex-shrink-0" ref={ref}>
       <button onClick={() => setOpen(v => !v)}
         className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2 hover:border-primary/40 transition-colors">
-        <FiatFlagIcon currency={selectedCode} size={22} />
-        <span className="text-sm font-bold text-foreground">{selectedCode.toUpperCase()}</span>
+        <FiatFlagIcon currency={selected.currency} size={22} />
+        <span className="text-sm font-bold text-foreground">{selected.currency.toUpperCase()}</span>
         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
       </button>
       <AnimatePresence>
@@ -116,14 +106,14 @@ export function FiatCurrencyPicker({ currencies = [], value, onChange }) {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute top-full mt-1.5 left-0 z-50 max-h-60 overflow-y-auto w-44 bg-card border border-border rounded-2xl shadow-2xl"
+            className="absolute top-full mt-1.5 left-0 z-50 w-44 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="p-2">
-              {list.map(code => (
-                <button key={code} onClick={() => { onChange(code); setOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${value === code ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-foreground'}`}>
-                  <FiatFlagIcon currency={code} size={20} />
-                  <span className="font-semibold">{code.toUpperCase()}</span>
+              {RAMP_COUNTRIES.map(c => (
+                <button key={c.code} onClick={() => { onChange(c.currency); setOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${value === c.currency ? 'bg-primary/10 text-primary' : 'hover:bg-secondary text-foreground'}`}>
+                  <FiatFlagIcon currency={c.currency} size={20} />
+                  <span className="font-semibold">{c.currency.toUpperCase()}</span>
                 </button>
               ))}
             </div>
@@ -132,10 +122,4 @@ export function FiatCurrencyPicker({ currencies = [], value, onChange }) {
       </AnimatePresence>
     </div>
   );
-}
-
-/** Compact fiat currency picker for Quidax (NGN/GHS) — delegates to the generic picker. */
-export function RampCurrencyPicker({ value, onChange }) {
-  const currencies = RAMP_COUNTRIES.map(c => c.currency);
-  return <FiatCurrencyPicker currencies={currencies} value={value} onChange={onChange} />;
 }
