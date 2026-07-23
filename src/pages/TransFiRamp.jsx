@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TrendingUp, TrendingDown, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import RampWizard from '@/components/us/RampWizard';
+import TransFiBuyTab from '@/components/transfi/TransFiBuyTab';
+import TransFiSellTab from '@/components/transfi/TransFiSellTab';
 
 const TABS = [
   { id: 'buy', label: 'Buy', icon: TrendingUp },
@@ -10,7 +11,16 @@ const TABS = [
 ];
 
 export default function TransFiRamp() {
-  const [tab, setTab] = useState('buy');
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialSide = urlParams.get('side') || 'buy';
+  const [tab, setTab] = useState(initialSide === 'sell' ? 'sell' : 'buy');
+
+  const initialAmount = urlParams.get('amount') || '';
+  const initialFiat = urlParams.get('fiat') || '';
+  const initialCrypto = urlParams.get('crypto') || '';
+  const initialNetwork = urlParams.get('network') || '';
+
+  const tabProps = { initialAmount, initialFiat, initialCrypto, initialNetwork };
 
   return (
     <main className="min-h-screen bg-background">
@@ -63,8 +73,8 @@ export default function TransFiRamp() {
                 style={{ overflow: 'visible' }}
               >
                 {tab === 'buy'
-                  ? <RampWizard side="buy" initialProvider="transfi" />
-                  : <RampWizard side="sell" initialProvider="transfi" />}
+                  ? <TransFiBuyTab {...tabProps} />
+                  : <TransFiSellTab {...tabProps} />}
               </motion.div>
             </AnimatePresence>
           </motion.div>
