@@ -9,6 +9,7 @@ import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
+import { useTransfiQuote } from '@/hooks/useTransfiQuote';
 
 export default function USBuyTab({ onContinue, initialProvider = null }) {
   const [amount, setAmount] = useState('');
@@ -24,6 +25,15 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
   });
 
   const tf = useTransFiCalculator('buy');
+  const tfQuote = useTransfiQuote({
+    side: 'buy',
+    fiatCurrency: tf.fiatCurrency,
+    cryptoCurrency: tf.cryptoSymbol,
+    cryptoNetwork: tf.cryptoNetwork,
+    amount,
+    paymentMethod: tf.paymentMethod,
+    enabled: provider === 'transfi',
+  });
 
   const noProvider = !provider;
   const isTransfi = provider === 'transfi';
@@ -82,7 +92,30 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
         )}
         <div className="mt-3">
           {isTransfi ? (
-            <p className="text-sm text-muted-foreground">Rate determined at checkout</p>
+            tfQuote.loading ? (
+              <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
+            ) : tfQuote.quote?.cryptoAmount != null ? (
+              <div className="space-y-1">
+                <p className="text-2xl font-space font-semibold text-primary">
+                  {formatCrypto(tfQuote.quote.cryptoAmount)} {tf.cryptoSymbol}
+                </p>
+                {tfQuote.quote.rate != null && (
+                  <p className="text-xs text-muted-foreground">
+                    1 {tf.cryptoSymbol} = {formatFiat(tfQuote.quote.rate)} {tf.fiatCurrency}
+                  </p>
+                )}
+                {tfQuote.quote.fee != null && (
+                  <p className="text-[11px] text-muted-foreground/70">
+                    Estimated Fee: {formatFiat(tfQuote.quote.fee)} {tf.fiatCurrency}
+                  </p>
+                )}
+                <p className="text-[11px] text-muted-foreground/70">
+                  Total: {formatFiat(parseFloat(amount) || 0)} {tf.fiatCurrency}
+                </p>
+              </div>
+            ) : (
+              <p className="text-2xl font-space font-semibold text-muted-foreground/40">0.00</p>
+            )
           ) : quoteLoading ? (
             <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
           ) : (
