@@ -6,12 +6,9 @@ import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
-import CoinIcon from '@/components/us/CoinIcon';
+import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
-
-const NET_LABELS = { ETH: 'ERC20', TRON: 'TRC20', BSC: 'BSC', POLYGON: 'Polygon' };
-const netLabel = (n) => NET_LABELS[n] || n;
 
 export default function USBuyTab({ onContinue, initialProvider = null }) {
   const [amount, setAmount] = useState('');
@@ -74,22 +71,12 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
         {isTransfi ? (
-          <div className="flex items-center gap-2">
-            <CoinIcon legacyTicker={tf.cryptoSymbol.toLowerCase()} ticker={tf.cryptoSymbol.toLowerCase()} size={22} />
-            <select value={`${tf.cryptoSymbol}::${tf.cryptoNetwork}`} onChange={e => {
-              const [sym, net] = e.target.value.split('::');
-              tf.setCryptoSymbol(sym);
-              tf.setCryptoNetwork(net);
-            }} className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
-              {tf.cryptos.flatMap(c =>
-                (c.networks?.length ? c.networks : [c.symbol]).map(n => {
-                  const value = `${c.symbol}::${n}`;
-                  const label = n !== c.symbol ? `${c.symbol} (${netLabel(n)})` : c.symbol;
-                  return <option key={value} value={value}>{label}</option>;
-                })
-              )}
-            </select>
-          </div>
+          <TransFiAssetPicker
+            cryptos={tf.cryptos}
+            symbol={tf.cryptoSymbol}
+            network={tf.cryptoNetwork}
+            onChange={(sym, net) => { tf.setCryptoSymbol(sym); tf.setCryptoNetwork(net); }}
+          />
         ) : (
           <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
         )}

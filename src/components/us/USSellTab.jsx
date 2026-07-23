@@ -6,12 +6,9 @@ import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
-import CoinIcon from '@/components/us/CoinIcon';
+import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
 import { useRampQuote, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
-
-const NET_LABELS = { ETH: 'ERC20', TRON: 'TRC20', BSC: 'BSC', POLYGON: 'Polygon' };
-const netLabel = (n) => NET_LABELS[n] || n;
 
 export default function USSellTab({ onContinue, initialProvider = null }) {
   const [amount, setAmount] = useState('');
@@ -44,22 +41,12 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
         {isTransfi ? (
           <>
-            <div className="flex items-center gap-2">
-              <CoinIcon legacyTicker={tf.cryptoSymbol.toLowerCase()} ticker={tf.cryptoSymbol.toLowerCase()} size={22} />
-              <select value={`${tf.cryptoSymbol}::${tf.cryptoNetwork}`} onChange={e => {
-                const [sym, net] = e.target.value.split('::');
-                tf.setCryptoSymbol(sym);
-                tf.setCryptoNetwork(net);
-              }} className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm font-bold text-foreground outline-none">
-                {tf.cryptos.flatMap(c =>
-                  (c.networks?.length ? c.networks : [c.symbol]).map(n => {
-                    const value = `${c.symbol}::${n}`;
-                    const label = n !== c.symbol ? `${c.symbol} (${netLabel(n)})` : c.symbol;
-                    return <option key={value} value={value}>{label}</option>;
-                  })
-                )}
-              </select>
-            </div>
+            <TransFiAssetPicker
+              cryptos={tf.cryptos}
+              symbol={tf.cryptoSymbol}
+              network={tf.cryptoNetwork}
+              onChange={(sym, net) => { tf.setCryptoSymbol(sym); tf.setCryptoNetwork(net); }}
+            />
             <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" step="any"
               className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
           </>
