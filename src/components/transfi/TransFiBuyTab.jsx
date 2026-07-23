@@ -3,22 +3,20 @@ import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { transfiProvider } from '@/providers/transfi';
-import { base44 } from '@/api/base44Client';
 import CoinIcon from '@/components/us/CoinIcon';
 import TransFiTransactionStatus from './TransFiTransactionStatus';
 
-export default function TransFiBuyTab({ initialAmount = '', initialFiat = '', initialCrypto = '', initialNetwork = '' }) {
-  const [step, setStep] = useState(initialAmount ? 2 : 1);
+export default function TransFiBuyTab() {
+  const [step, setStep] = useState(1);
   const [cryptos, setCryptos] = useState([]);
   const [fiats, setFiats] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
-  const [countries, setCountries] = useState([]);
   const [loadingConfig, setLoadingConfig] = useState(true);
 
-  const [fiatAmount, setFiatAmount] = useState(initialAmount);
-  const [fiatCurrency, setFiatCurrency] = useState(initialFiat || 'USD');
-  const [cryptoSymbol, setCryptoSymbol] = useState(initialCrypto || 'USDT');
-  const [cryptoNetwork, setCryptoNetwork] = useState(initialNetwork || 'ETH');
+  const [fiatAmount, setFiatAmount] = useState('');
+  const [fiatCurrency, setFiatCurrency] = useState('USD');
+  const [cryptoSymbol, setCryptoSymbol] = useState('USDT');
+  const [cryptoNetwork, setCryptoNetwork] = useState('ETH');
   const [paymentMethod, setPaymentMethod] = useState('CARD');
   const [country, setCountry] = useState('');
 
@@ -35,24 +33,12 @@ export default function TransFiBuyTab({ initialAmount = '', initialFiat = '', in
       transfiProvider.fetchSupportedCryptos(),
       transfiProvider.fetchSupportedFiats(),
       transfiProvider.fetchPaymentMethods(),
-      base44.functions.invoke('transfi', { action: 'getSupportedCountries' }).catch(() => ({ data: { items: [] } })),
-    ]).then(([cs, fs, pms, countriesRes]) => {
+    ]).then(([cs, fs, pms]) => {
       setCryptos(cs);
       setFiats(fs);
       setPaymentMethods(pms);
-      setCountries(countriesRes?.data?.items || []);
-      if (cs.length > 0) {
-        const match = cs.find(c => c.symbol === cryptoSymbol);
-        if (!match) {
-          setCryptoSymbol(cs[0].symbol);
-          setCryptoNetwork(cs[0].networks?.[0] || '');
-        } else if (!match.networks?.includes(cryptoNetwork)) {
-          setCryptoNetwork(match.networks?.[0] || '');
-        }
-      }
-      if (fs.length > 0 && !fs.find(f => f.code === fiatCurrency)) {
-        setFiatCurrency(fs[0].code);
-      }
+      if (cs.length > 0) { setCryptoSymbol(cs[0].symbol); setCryptoNetwork(cs[0].networks?.[0] || ''); }
+      if (fs.length > 0) setFiatCurrency(fs[0].code);
       if (pms.length > 0) setPaymentMethod(pms[0].id);
     }).finally(() => setLoadingConfig(false));
   }, []);
@@ -117,16 +103,6 @@ export default function TransFiBuyTab({ initialAmount = '', initialFiat = '', in
           <input value={wallet} onChange={e => setWallet(e.target.value)} placeholder={`${cryptoSymbol} address (${cryptoNetwork})`}
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
-        {countries.length > 0 && (
-          <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Country</label>
-            <select value={country} onChange={e => setCountry(e.target.value)}
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground">
-              <option value="">Select country</option>
-              {countries.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-        )}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">First Name</label>

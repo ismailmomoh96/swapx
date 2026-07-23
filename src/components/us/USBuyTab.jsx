@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rampStablecoinAssets } from '@/config/rampConfig';
@@ -29,21 +28,9 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
   const noProvider = !provider;
   const isTransfi = provider === 'transfi';
 
-  const navigate = useNavigate();
-
   const handleContinue = () => {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
     setError('');
-    if (isTransfi) {
-      const params = new URLSearchParams({
-        side: 'buy', amount,
-        fiat: tf.fiatCurrency,
-        crypto: tf.cryptoSymbol,
-        network: tf.cryptoNetwork,
-      });
-      navigate(`/transfi-ramp?${params.toString()}`);
-      return;
-    }
     setShowComingSoon(true);
   };
 
@@ -130,6 +117,17 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
           )}
         </div>
       </div>
+
+      {/* Payment Method (TransFi only) */}
+      {isTransfi && tf.paymentMethods.length > 0 && (
+        <div>
+          <label className="text-xs font-semibold text-foreground/65 mb-1.5 block">Payment Method</label>
+          <select value={tf.paymentMethod} onChange={e => tf.setPaymentMethod(e.target.value)}
+            className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground">
+            {tf.paymentMethods.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </div>
+      )}
 
       {/* Helper text when no provider */}
       {noProvider && (
