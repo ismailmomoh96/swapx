@@ -50,7 +50,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
       {/* You Pay */}
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Pay</p>
-        {isTransfi ? (
+        {(isTransfi || noProvider) ? (
           <>
             <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} />
             <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
@@ -78,7 +78,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
       {/* You Receive */}
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
-        {isTransfi ? (
+        {(isTransfi || noProvider) ? (
           <TransFiAssetPicker
             cryptos={tf.cryptos}
             symbol={tf.cryptoSymbol}
@@ -89,7 +89,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
           <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
         )}
         <div className="mt-3">
-          {isTransfi ? (
+          {(isTransfi || noProvider) ? (
             tfQuote.loading ? (
               <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
             ) : tfQuote.quote?.cryptoAmount != null ? (

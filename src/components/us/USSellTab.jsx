@@ -50,7 +50,7 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
       {/* You Send */}
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
-        {isTransfi ? (
+        {(isTransfi || noProvider) ? (
           <>
             <TransFiAssetPicker
               cryptos={tf.cryptos}
@@ -83,13 +83,13 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
       {/* You Receive */}
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
-        {isTransfi ? (
+        {(isTransfi || noProvider) ? (
           <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} placement="top" />
         ) : (
           <RampCurrencyPicker value={currency} onChange={setCurrency} />
         )}
         <div className="mt-3">
-          {isTransfi ? (
+          {(isTransfi || noProvider) ? (
             tfQuote.loading ? (
               <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
             ) : tfQuote.quote?.fiatAmount != null ? (

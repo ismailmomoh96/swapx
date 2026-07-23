@@ -4,8 +4,8 @@ import { ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const PROVIDERS = [
-  { id: 'quidax', name: 'Quidax', tagline: 'Coming Soon', color: 'hsl(186 100% 50%)', comingSoon: true },
   { id: 'transfi', name: 'TransFi', tagline: 'Coming Soon', color: 'hsl(262 80% 65%)', comingSoon: true },
+  { id: 'quidax', name: 'Quidax', tagline: 'Coming Soon', color: 'hsl(186 100% 50%)', comingSoon: true },
 ];
 
 export default function BuySellProviderSelector({ value, onChange }) {
