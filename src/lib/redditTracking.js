@@ -14,6 +14,11 @@ export const REDDIT_PIXEL_ID = 'a2_j681nvdqonzk';
 // Events that are not standard Reddit events → sent as tracking_type=CUSTOM.
 const CUSTOM_EVENTS = new Set(['SwapStarted', 'BuyCrypto', 'SellCrypto']);
 
+// Events allowed to carry commerce metadata (value, currency, item_count, products).
+// Reddit only accepts these on revenue-related events; PageVisit/SignUp/Lead must
+// send conversion_id only, otherwise Reddit Diagnostics flags "Unsupported metadata".
+const COMMERCE_EVENTS = new Set(['Purchase', 'SwapStarted', 'BuyCrypto', 'SellCrypto']);
+
 // Map our event names → Reddit CAPI tracking_type enum.
 const TRACKING_TYPE_MAP = {
   PageVisit: 'PAGE_VISIT',
@@ -74,6 +79,7 @@ function getTestId() {
 export function trackRedditEvent(event, opts = {}) {
   if (typeof window === 'undefined') return null;
   const isCustom = CUSTOM_EVENTS.has(event);
+  const isCommerce = COMMERCE_EVENTS.has(event);
   const trackingType = isCustom ? 'CUSTOM' : (TRACKING_TYPE_MAP[event] || 'CUSTOM');
   const conversionId = opts.conversionId || newConversionId();
   const url = opts.eventSourceUrl || window.location.href;
@@ -83,10 +89,13 @@ export function trackRedditEvent(event, opts = {}) {
   try {
     if (window.rdt) {
       const payload = { eventMetadata: { conversion_id: conversionId } };
-      if (opts.value != null) payload.value = opts.value;
-      if (opts.currency) payload.currency = opts.currency;
-      if (opts.itemCount != null) payload.itemCount = opts.itemCount;
-      if (opts.products) payload.products = opts.products;
+      // Commerce metadata only for revenue-related events; PageVisit etc. send conversion_id only.
+      if (isCommerce) {
+        if (opts.value != null) payload.value = opts.value;
+        if (opts.currency) payload.currency = opts.currency;
+        if (opts.itemCount != null) payload.itemCount = opts.itemCount;
+        if (opts.products) payload.products = opts.products;
+      }
       if (isCustom) {
         payload.customEventName = event;
         window.rdt('track', 'Custom', payload);
@@ -105,10 +114,11 @@ export function trackRedditEvent(event, opts = {}) {
       tracking_type: trackingType,
       custom_event_name: isCustom ? event : null,
       conversion_id: conversionId,
-      value: opts.value ?? null,
-      currency: opts.currency || null,
-      item_count: opts.itemCount ?? null,
-      products: opts.products || null,
+      // Commerce fields only for revenue-related events; null otherwise (backend omits nulls).
+      value: isCommerce ? (opts.value ?? null) : null,
+      currency: isCommerce ? (opts.currency || null) : null,
+      item_count: isCommerce ? (opts.itemCount ?? null) : null,
+      products: isCommerce ? (opts.products || null) : null,
       event_source_url: url,
       test_id: testId,
     }).catch(() => {});
