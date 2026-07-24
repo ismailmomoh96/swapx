@@ -1,11 +1,12 @@
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { trackPageVisit } from '@/lib/redditTracking';
 import Navbar from '@/components/layout/Navbar';
 import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import MobileNav from '@/components/layout/MobileNav';
@@ -23,6 +24,19 @@ import Dashboard from '@/pages/Dashboard';
 import QuidaxRamp from '@/pages/QuidaxRamp';
 import TransFiRamp from '@/pages/TransFiRamp';
 import ProtectedRoute from '@/components/ProtectedRoute';
+
+// Fires a Reddit PageVisit event on every client-side route change (SPA navigation).
+// The initial page-load PageVisit is fired by the pixel snippet in index.html,
+// so the first render is skipped to avoid a duplicate event.
+function RedditPageVisitTracker() {
+  const location = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    trackPageVisit();
+  }, [location.pathname]);
+  return null;
+}
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -72,6 +86,7 @@ const AuthenticatedApp = () => {
   return (
     <>
       <Navbar theme={theme} toggleTheme={toggleTheme} />
+      <RedditPageVisitTracker />
       <Routes>
         <Route path="/" element={<US />} />
         <Route path="/home" element={<Home />} />

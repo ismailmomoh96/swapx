@@ -4,6 +4,7 @@ import USBuyTab from './USBuyTab';
 import USSellTab from './USSellTab';
 import RampBuyTab from '@/components/ramp/RampBuyTab';
 import RampSellTab from '@/components/ramp/RampSellTab';
+import { trackBuyCrypto, trackSellCrypto } from '@/lib/redditTracking';
 
 /**
  * Multi-step Buy/Sell wizard that stays on the homepage.
@@ -24,6 +25,8 @@ export default function RampWizard({ side, initialProvider = null }) {
   const handleContinue = (data) => {
     setEntryData(data);
     setWizardStep('flow');
+    // Reddit Ads: BuyCrypto / SellCrypto when a user initiates a fiat ramp transaction.
+    if (isBuy) trackBuyCrypto(); else trackSellCrypto();
   };
 
   const handleBack = () => {

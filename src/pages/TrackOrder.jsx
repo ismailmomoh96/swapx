@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { trackPurchase } from '@/lib/redditTracking';
 import OrderStatus from '@/components/tracking/OrderStatus';
 
 
@@ -120,6 +121,15 @@ export default function TrackOrder() {
     }
     return () => clearInterval(timerRef.current);
   }, [order, orderId]);
+
+  // Reddit Ads: fire Purchase once when a swap order reaches DONE.
+  const purchaseFiredRef = useRef(new Set());
+  useEffect(() => {
+    if (order?.status === 'DONE' && order.order_id && !purchaseFiredRef.current.has(order.order_id)) {
+      purchaseFiredRef.current.add(order.order_id);
+      trackPurchase({ value: order.to_amount, currency: order.to_currency, itemCount: 1 });
+    }
+  }, [order]);
 
   const handleSearch = () => fetchOrder(orderId);
 

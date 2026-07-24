@@ -2,6 +2,7 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
+import { applyRedditAdvancedMatching, trackSignUp } from '@/lib/redditTracking';
 
 const AuthContext = createContext();
 
@@ -95,6 +96,18 @@ export const AuthProvider = ({ children }) => {
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
+
+      // Reddit Ads: enable advanced matching + fire SignUp for newly registered users.
+      applyRedditAdvancedMatching(currentUser);
+      try {
+        if (currentUser?.created_date) {
+          const createdMs = new Date(currentUser.created_date).getTime();
+          if (Date.now() - createdMs < 5 * 60 * 1000 && !sessionStorage.getItem('rdt_signup_fired')) {
+            sessionStorage.setItem('rdt_signup_fired', '1');
+            trackSignUp();
+          }
+        }
+      } catch { /* tracking is best-effort */ }
     } catch (error) {
       console.error('User auth check failed:', error);
       setIsLoadingAuth(false);

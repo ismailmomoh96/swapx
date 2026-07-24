@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { formatAmount } from '@/utils/format';
 import { useAuth } from '@/lib/AuthContext';
+import { trackSwapStarted } from '@/lib/redditTracking';
 import CoinIcon from '@/components/us/CoinIcon';
 
 const RATE_REFRESH_MS = 12000;
@@ -249,6 +250,8 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       setOrder({ ...orderData, payinAddress: d.payinAddress, fromAmount: d.expectedAmount, toAmount: d.receiveAmount, id: d.id });
       setStep(3);
       onOrderCreated?.(orderData);
+      // Reddit Ads: SwapStarted when a user initiates a crypto swap.
+      trackSwapStarted({ value: parseFloat(d.expectedAmount), currency: fromCcy, itemCount: 1 });
     } catch {
       setError('Order creation failed. Please try again.');
       setCreating(false);
