@@ -9,7 +9,7 @@ import { base44 } from '@/api/base44Client';
  *   so Reddit deduplicates the two channels and no event is double-counted.
  */
 
-export const REDDIT_PIXEL_ID = 'a2_j681nvdqonzk';
+export const REDDIT_PIXEL_ID = 'a2_jehyxa6kmbxl';
 
 // Events that are not standard Reddit events → sent as tracking_type=CUSTOM.
 const CUSTOM_EVENTS = new Set(['SwapStarted', 'BuyCrypto', 'SellCrypto']);
