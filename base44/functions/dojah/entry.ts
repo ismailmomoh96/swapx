@@ -106,7 +106,7 @@ export default async function (req: Request): Promise<Response> {
         appId: secrets.get('DOJAH_APP_ID'),
         publicKey: secrets.get('DOJAH_PUBLIC_KEY'),
         environment: getEnv(),
-        widgetId: '6a6dcde1d243c1b0e767aa979',
+        widgetId: secrets.get('DOJAH_WIDGET_ID'),
       });
     }
 
