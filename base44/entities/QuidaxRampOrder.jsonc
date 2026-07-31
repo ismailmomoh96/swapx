@@ -71,6 +71,10 @@
         "initiated",
         "pending_payment",
         "processing",
+        "awaiting_deposit",
+        "deposit_detected",
+        "confirming",
+        "sending",
         "completed",
         "failed",
         "expired"

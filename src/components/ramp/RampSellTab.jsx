@@ -7,7 +7,7 @@ import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablec
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
-import RampTransactionStatus from './RampTransactionStatus';
+import RampSellStatus from './RampSellStatus';
 import { formatQuoteError, formatTransactionError } from '@/lib/quoteErrors';
 
 function formatFiat(n, currency) {
@@ -19,18 +19,19 @@ function formatFiat(n, currency) {
 export default function RampSellTab({ initialAmount, initialCoin, initialCurrency, initialQuote, autoAdvance, onBack }) {
   const [step, setStep] = useState(autoAdvance ? 2 : 1);
   const [country, setCountry] = useState(initialCurrency ? countryByCurrency(initialCurrency).code : 'NG');
-  const [coin, setCoin] = useState(initialCoin && parseRampAsset(initialCoin).network ? initialCoin : 'usdtbep20');
+  // Default to USDT on TRC20 (Tron) per the sell flow spec.
+  const [coin, setCoin] = useState(initialCoin && parseRampAsset(initialCoin).network ? initialCoin : 'usdttrc20');
   const [cryptoAmount, setCryptoAmount] = useState(initialAmount || '');
   const [quote, setQuote] = useState(initialQuote || null);
   const [quoteLoading, setQuoteLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [banks, setBanks] = useState([]);
   const [banksLoading, setBanksLoading] = useState(false);
   const [bankCode, setBankCode] = useState('');
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
-  const [email, setEmail] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
   const [quoteError, setQuoteError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -40,15 +41,6 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   const { token, network } = parseRampAsset(coin);
   const coinObj = coinByCode(token);
   const fiatSymbol = fiatCurrency === 'ngn' ? '₦' : '₵';
-
-  useEffect(() => {
-    if (step !== 2) return;
-    setBanksLoading(true); setBanks([]); setBankCode(''); setBankName('');
-    base44.functions.invoke('quidaxRamp', { action: 'banks', country })
-      .then(res => setBanks(res.data?.data || []))
-      .catch(() => setBanks([]))
-      .finally(() => setBanksLoading(false));
-  }, [country, step]);
 
   const fetchQuote = useCallback(async () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) { setQuote(null); setQuoteError(''); return; }
@@ -71,45 +63,47 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     return () => clearTimeout(t);
   }, [fetchQuote]);
 
-  const handleBankChange = (val) => {
-    const bank = banks.find(b => b.code === val);
-    setBankCode(val); setBankName(bank?.name || '');
-  };
-
   const handleContinue = () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return setError('Enter a valid amount');
     setError(''); setStep(2);
   };
 
   const handleCreate = async () => {
-    if (!bankCode) return setError('Select your bank');
-    if (!accountNumber.trim()) return setError('Enter your account number');
     if (!email.trim()) return setError('Email required');
     setError(''); setCreating(true);
+    const payload = {
+      action: 'initiate-sell',
+      country, fiatCurrency, cryptoCurrency: token, network,
+      cryptoAmount: parseFloat(cryptoAmount),
+      customer: { email: email.trim(), first_name: firstName.trim(), last_name: lastName.trim() },
+    };
+    console.log('[Quidax Sell] → initiate-sell request:', payload);
     try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action: 'initiate-sell',
-        country, fiatCurrency, cryptoCurrency: token, network,
-        cryptoAmount: parseFloat(cryptoAmount),
-        bankCode, accountNumber: accountNumber.trim(), bankName,
-        customer: { email: email.trim(), first_name: firstName.trim(), last_name: lastName.trim() },
-      });
+      const res = await base44.functions.invoke('quidaxRamp', payload);
+      console.log('[Quidax Sell] ← initiate-sell response:', res?.data);
       const d = res.data;
-      if (!d?.ok) return setError(d?.error || 'Failed to create transaction');
+      if (!d?.ok) {
+        const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Quidax request failed');
+        console.error('[Quidax Sell] initiate-sell failed:', realError, d?.detail);
+        return setError(realError);
+      }
       setTxn(d); setStep(3);
-    } catch (e) { setError(formatTransactionError(e)); }
+    } catch (e) {
+      console.error('[Quidax Sell] initiate-sell error:', e);
+      setError(formatTransactionError(e));
+    }
     finally { setCreating(false); }
   };
 
   const reset = () => {
     if (onBack) { onBack(); return; }
-    setStep(1); setTxn(null); setCryptoAmount(''); setBankCode(''); setAccountNumber(''); setQuote(null); setError('');
+    setStep(1); setTxn(null); setCryptoAmount(''); setQuote(null); setError('');
   };
 
   if (step === 3 && txn) {
     return (
       <div className="space-y-4">
-        <RampTransactionStatus reference={txn.reference} side="sell" initialData={txn} />
+        <RampSellStatus reference={txn.merchantReference || txn.reference} country={country} initialData={txn} />
         <Button variant="outline" onClick={reset} className="w-full">New Transaction</Button>
       </div>
     );
@@ -134,51 +128,36 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
 
         <CountrySelect value={country} onChange={setCountry} />
 
-        <div>
-          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Select Bank</label>
-          {banksLoading ? (
-            <div className="flex items-center gap-2 px-4 py-3 bg-secondary border border-border rounded-xl text-sm text-muted-foreground">
-              <Loader2 className="w-4 h-4 animate-spin" /> Loading banks…
-            </div>
-          ) : (
-            <select value={bankCode} onChange={e => handleBankChange(e.target.value)}
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground">
-              <option value="">Select your bank</option>
-              {banks.map(b => <option key={b.public_id || b.code} value={b.code}>{b.name}</option>)}
-            </select>
-          )}
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Account Number *</label>
-          <input value={accountNumber} onChange={e => setAccountNumber(e.target.value)} placeholder="10-digit account number" maxLength={12}
-            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
-        </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">First Name</label>
             <input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="John"
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
+              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
           </div>
           <div>
             <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Last Name</label>
             <input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Doe"
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
+              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
           </div>
         </div>
         <div>
           <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Email *</label>
           <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com"
-            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground" />
+            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
+
+        <p className="text-xs text-muted-foreground/80 text-center">
+          We'll generate a deposit address next. Bank details are collected after your deposit is confirmed.
+        </p>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => onBack ? onBack() : setStep(1)} className="flex-1 h-11">Back</Button>
-          <Button onClick={handleCreate} disabled={creating || !bankCode || !accountNumber || !email}
+          <Button onClick={handleCreate} disabled={creating || !email}
             className="flex-1 h-11 font-semibold bg-accent hover:bg-accent/90 text-white">
             {creating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-            {creating ? 'Creating…' : 'Sell Now'}
+            {creating ? 'Creating…' : 'Continue'}
           </Button>
         </div>
       </motion.div>
@@ -187,7 +166,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
 
   return (
     <div className="space-y-3">
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-accent/40 transition-colors">
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Send</p>
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex-shrink-0">
@@ -227,9 +206,6 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
 
       {quote && !quoteLoading && (
         <p className="text-xs text-muted-foreground/80 text-center">Rate updated live · Fees included</p>
-      )}
-      {token === 'usdc' && !quote && (
-        <p className="text-xs text-amber-400 text-center">Live quote available for USDT only</p>
       )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 

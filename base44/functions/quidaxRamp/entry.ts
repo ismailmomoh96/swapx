@@ -11,7 +11,7 @@
  *   buy-quote          — GET  /merchants/purchase_quotes/buy
  *   sell-quote         — GET  /merchants/purchase_quotes/sell
  *   initiate-buy       — POST /merchants/custodial/on_ramp_transactions/initiate
- *   initiate-sell      — POST /merchants/custodial/off_ramp_transactions/initiate (+ add bank account)
+ *   initiate-sell      — POST initiate + add bank account + confirm (generates deposit address)
  *   track-on-ramp      — GET  /merchants/on_ramp_transaction/:reference
  *   track-off-ramp     — GET  /merchants/off_ramp_transaction/:reference
  *   my-orders          — list QuidaxRampOrder records by email
@@ -49,6 +49,23 @@ function normalizeStatus(raw) {
   if (/process|verif|confirm|execut|payout|send/.test(s)) return 'processing';
   if (/pending|await|wait/.test(s)) return 'pending_payment';
   return 'initiated';
+}
+
+/**
+ * Off-ramp (sell) status mapping — richer than the buy flow:
+ *   awaiting_deposit → deposit_detected → confirming → sending → completed
+ */
+function normalizeOffRampStatus(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (/success|complete|done|settled/.test(s)) return 'completed';
+  if (/fail|reject|error|cancel/.test(s)) return 'failed';
+  if (/expire|timeout/.test(s)) return 'expired';
+  if (/payout|send/.test(s)) return 'sending';
+  if (/confirm/.test(s)) return 'confirming';
+  if (/detect/.test(s)) return 'deposit_detected';
+  if (/process|execut|progress|in_progress/.test(s)) return 'confirming';
+  if (/pending|await|wait/.test(s)) return 'awaiting_deposit';
+  return 'awaiting_deposit';
 }
 
 async function logError(base44, action, message, context) {
@@ -215,19 +232,24 @@ class RampClient {
 /** Extract common fields from a Ramp API transaction response. */
 function extractTxn(apiData, side) {
   const d = apiData?.data || apiData || {};
+  const isSell = side === 'sell';
+  const depositObj = typeof d.deposit_address === 'object' ? d.deposit_address : null;
+  const depositAddress = (depositObj?.address) || (typeof d.deposit_address === 'string' ? d.deposit_address : '') || d.wallet_address?.address || d.address || d.payment_address;
   return {
     reference: d.reference || d.merchant_reference || d.id,
     rampStatus: d.status || d.state,
-    status: normalizeStatus(d.status || d.state),
-    depositAddress: d.deposit_address || d.wallet_address?.address || d.address || d.payment_address,
+    status: isSell ? normalizeOffRampStatus(d.status || d.state) : normalizeStatus(d.status || d.state),
+    depositAddress,
+    memo: depositObj?.memo || d.memo || d.tag || d.destination_tag || null,
     paymentUrl: d.payment_url || d.authorization_url || d.url,
     txHash: d.tx_hash || d.transaction_hash || d.hash,
-    fiatAmount: d.fiat_amount || d.from_amount,
-    cryptoAmount: d.crypto_amount || d.to_amount || d.token_amount,
-    fiatCurrency: d.fiat_currency || d.from_currency,
-    cryptoCurrency: d.crypto_currency || d.to_currency || d.token,
+    // Buy: from=fiat, to=crypto.  Sell: from=crypto, to=fiat.
+    fiatAmount: isSell ? (d.to_amount || d.fiat_amount) : (d.fiat_amount || d.from_amount),
+    cryptoAmount: isSell ? (d.from_amount || d.token_amount || d.crypto_amount) : (d.crypto_amount || d.to_amount || d.token_amount),
+    fiatCurrency: isSell ? (d.to_currency || d.fiat_currency) : (d.fiat_currency || d.from_currency),
+    cryptoCurrency: isSell ? (d.from_currency || d.token || d.crypto_currency) : (d.crypto_currency || d.to_currency || d.token),
     network: d.network || d.token_network,
-    // Bank account details — populated by the confirm endpoint
+    // Bank account details — populated by the confirm endpoint (buy) / payout (sell)
     accountName: d.account_name,
     accountNumber: d.account_number,
     bankName: d.bank_name,
@@ -235,6 +257,8 @@ function extractTxn(apiData, side) {
     amountExpected: d.amount_expected,
     processorFee: d.processor_fee,
     vat: d.vat,
+    fee: d.fee || d.blockchain_fee,
+    createdAt: d.created_at || null,
   };
 }
 
@@ -432,7 +456,15 @@ Deno.serve(async (req) => {
         return Response.json({ ok: true, reference: merchantReference, merchantReference, ...txn, ...bankDetails, raw: { initiate: data, confirm: confirmData } });
       }
 
-      // ── Sell initiation (off-ramp) ──────────────────────────────────────────
+      // ── Sell initiation (off-ramp) ───────────────────────────────────────────
+      // Real Quidax sequence:
+      //   1) initiate  → creates the off-ramp transaction (pending)
+      //   2) addBank   → attaches the customer's NGN payout bank account
+      //   3) confirm   → generates the deposit address (+ memo/tag) the customer
+      //                  sends crypto to; Quidax then monitors confirmations and
+      //                  pays out to the bank automatically.
+      // Bank details are required up front because the confirm step (which
+      // produces the deposit address) rejects requests without a bank account.
       case 'initiate-sell': {
         const fiatCurrency = (body.fiatCurrency || 'ngn').toLowerCase();
         const cryptoCurrency = (body.cryptoCurrency || 'usdt').toLowerCase();
@@ -451,7 +483,9 @@ Deno.serve(async (req) => {
         if (!bankCode || !accountNumber) return Response.json({ ok: false, error: 'Bank details required' }, { status: 400 });
 
         const merchantReference = genReference();
-        const { status, data } = await client.initiateOffRamp({
+
+        // 1) Initiate
+        const initRes = await client.initiateOffRamp({
           fromCurrency: cryptoCurrency,
           toCurrency: fiatCurrency,
           fromAmount: cryptoAmount,
@@ -459,27 +493,40 @@ Deno.serve(async (req) => {
           merchantReference,
           customer: { email: customer.email, first_name: customer.first_name || '', last_name: customer.last_name || '' },
         });
+        if (initRes.status !== 200) {
+          const quidaxMsg = extractQuidaxMessage(initRes.data);
+          await logError(base44, action, `initiate HTTP ${initRes.status}: ${quidaxMsg}`, { merchantReference, status: initRes.status, body: JSON.stringify(initRes.data).substring(0, 500) });
+          return Response.json({ ok: false, error: quidaxMsg || 'Failed to initiate transaction', detail: initRes.data, httpStatus: initRes.status, stage: 'initiate-sell' }, { status: 502 });
+        }
+        const txn = extractTxn(initRes.data, 'sell');
 
-        if (status !== 200) {
-          await logError(base44, action, `HTTP ${status}`, { merchantReference, status, body: JSON.stringify(data).substring(0, 500) });
-          return Response.json({ ok: false, error: data?.message || 'Failed to initiate transaction', detail: data }, { status: 502 });
+        // 2) Attach bank account
+        const bankRes = await client.addBankAccount({ merchantReference, bankCode, accountNumber });
+        if (bankRes.status !== 200) {
+          const quidaxMsg = extractQuidaxMessage(bankRes.data);
+          await logError(base44, action, `addBankAccount HTTP ${bankRes.status}: ${quidaxMsg}`, { merchantReference, status: bankRes.status, body: JSON.stringify(bankRes.data).substring(0, 500) });
+          return Response.json({ ok: false, error: quidaxMsg || 'Failed to add bank account', detail: bankRes.data, httpStatus: bankRes.status, stage: 'initiate-sell' }, { status: 502 });
         }
 
-        const txn = extractTxn(data, 'sell');
-
-        // Add bank account for payout
-        let bankResult = null;
+        // 3) Confirm → generates the deposit address (+ memo/tag)
+        let confirmData = null;
         try {
-          const bankRes = await client.addBankAccount({ merchantReference, bankCode, accountNumber });
-          bankResult = bankRes.data;
-          if (bankRes.status !== 200) {
-            console.warn(`[QuidaxRamp] addBankAccount HTTP ${bankRes.status}:`, JSON.stringify(bankRes.data).substring(0, 300));
+          const confirmRes = await client.confirmOffRamp({ merchantReference });
+          confirmData = confirmRes.data;
+          if (confirmRes.status === 200) {
+            const cTxn = extractTxn(confirmRes.data, 'sell');
+            if (cTxn.depositAddress) txn.depositAddress = cTxn.depositAddress;
+            if (cTxn.memo) txn.memo = cTxn.memo;
+            if (cTxn.rampStatus) txn.rampStatus = cTxn.rampStatus;
+            if (cTxn.status) txn.status = cTxn.status;
+          } else {
+            console.warn(`[QuidaxRamp] confirmOffRamp HTTP ${confirmRes.status}:`, JSON.stringify(confirmRes.data).substring(0, 300));
           }
         } catch (e) {
-          console.error('[QuidaxRamp] addBankAccount error:', e.message);
+          console.error('[QuidaxRamp] confirmOffRamp error:', e.message);
         }
 
-        // Persist order
+        // Persist order with deposit address + bank details.
         try {
           await base44.asServiceRole.entities.QuidaxRampOrder.create({
             side: 'sell',
@@ -498,14 +545,14 @@ Deno.serve(async (req) => {
             ramp_status: txn.rampStatus,
             status: txn.status,
             deposit_address: txn.depositAddress,
-            raw_response: JSON.stringify({ initiate: data, bank: bankResult }),
+            raw_response: JSON.stringify({ initiate: initRes.data, bank: bankRes.data, confirm: confirmData }),
             last_synced: new Date().toISOString(),
           });
         } catch (e) {
           console.error('[QuidaxRamp] Failed to persist order:', e.message);
         }
 
-        return Response.json({ ok: true, reference: merchantReference, ...txn, bankResult, raw: data });
+        return Response.json({ ok: true, reference: merchantReference, merchantReference, ...txn, bankName, bankCode, accountNumber, raw: { initiate: initRes.data, confirm: confirmData } });
       }
 
       // ── Status tracking ──────────────────────────────────────────────────────
@@ -556,7 +603,8 @@ Deno.serve(async (req) => {
       }
 
       case 'track-off-ramp': {
-        const reference = body.reference;
+        // The requery endpoint expects the merchant_reference (SWX-RAMP-…).
+        const reference = body.merchantReference || body.reference;
         if (!reference) return Response.json({ ok: false, error: 'Reference required' }, { status: 400 });
         const endpoint = `/merchants/off_ramp_transaction/${reference}`;
         const { status, data } = await client.getOffRampTransaction({ reference });
@@ -567,19 +615,55 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
         }
         const txn = extractTxn(data, 'sell');
+
+        // The requery response may omit the deposit address / memo / bank
+        // details / fees — merge them back from the persisted order.
+        let stored = {};
+        let bankDetails = {};
+        let depositMemo = txn.memo || null;
+        let payoutAmount = txn.fiatAmount;
+        let fees = txn.fee;
+        let quidaxRef = txn.reference;
         try {
           const orders = await base44.asServiceRole.entities.QuidaxRampOrder.filter({ merchant_reference: reference });
           if (orders.length) {
-            await base44.asServiceRole.entities.QuidaxRampOrder.update(orders[0].id, {
+            const order = orders[0];
+            await base44.asServiceRole.entities.QuidaxRampOrder.update(order.id, {
               ramp_status: txn.rampStatus,
               status: txn.status,
               tx_hash: txn.txHash,
               last_synced: new Date().toISOString(),
-              raw_response: JSON.stringify(data),
             });
+            stored = (() => { try { return JSON.parse(order.raw_response || '{}'); } catch { return {}; } })();
+            const initData = stored.initiate?.data || stored.initiate || {};
+            const initTxn = extractTxn({ data: initData }, 'sell');
+            if (!txn.depositAddress && initTxn.depositAddress) txn.depositAddress = initTxn.depositAddress;
+            if (!depositMemo && initTxn.memo) depositMemo = initTxn.memo;
+            if (initTxn.reference && initTxn.reference !== reference) quidaxRef = initTxn.reference;
+            if (!payoutAmount && initTxn.fiatAmount) payoutAmount = initTxn.fiatAmount;
+            if (!fees && initTxn.fee) fees = initTxn.fee;
+            bankDetails = {
+              bankName: order.bank_name,
+              bankCode: order.bank_code,
+              accountNumber: order.account_number,
+            };
           }
         } catch (e) { console.error('[QuidaxRamp] Failed to update order:', e.message); }
-        return Response.json({ ok: true, reference, ...txn, raw: data });
+
+        return Response.json({
+          ok: true,
+          merchantReference: reference,
+          ...txn,
+          depositAddress: txn.depositAddress,
+          memo: depositMemo,
+          fiatAmount: payoutAmount,
+          fee: fees,
+          bankName: bankDetails.bankName,
+          bankCode: bankDetails.bankCode,
+          accountNumber: bankDetails.accountNumber,
+          reference: quidaxRef,
+          raw: data,
+        });
       }
 
       // ── Order history ────────────────────────────────────────────────────────
