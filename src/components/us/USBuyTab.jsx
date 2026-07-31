@@ -5,7 +5,6 @@ import { rampStablecoinAssets } from '@/config/rampConfig';
 import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
-import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
 import TransfiFiatPicker from '@/components/transfi/TransfiFiatPicker';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
@@ -18,7 +17,6 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
   const [coin, setCoin] = useState('usdtbep20');
   const [provider, setProvider] = useState(initialProvider);
   const [error, setError] = useState('');
-  const [showComingSoon, setShowComingSoon] = useState(false);
 
   const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
   const { receiveAmount, fee, loading: quoteLoading, error: quoteError, rate, token } = useRampQuote({
@@ -41,8 +39,15 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
 
   const handleContinue = () => {
     if (!amount || parseFloat(amount) <= 0) return setError('Enter a valid amount');
+    if (!onContinue) return;
     setError('');
-    setShowComingSoon(true);
+    onContinue({
+      amount,
+      currency,
+      coin,
+      quote: receiveAmount != null ? { to_amount: receiveAmount, fee } : null,
+      provider,
+    });
   };
 
   return (
@@ -161,7 +166,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
 
       <p className="text-center text-[10px] text-muted-foreground">Trusted Liquidity Network</p>
 
-      <ComingSoonModal open={showComingSoon} onClose={() => setShowComingSoon(false)} side="buy" />
+
     </div>
   );
 }
