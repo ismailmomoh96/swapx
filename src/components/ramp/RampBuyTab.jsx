@@ -66,18 +66,28 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     if (!wallet.trim()) return setError('Wallet address required');
     if (!email.trim()) return setError('Email required');
     setError(''); setCreating(true);
+    const payload = {
+      action: 'initiate-buy',
+      country, fiatCurrency, cryptoCurrency: token, network,
+      fiatAmount: parseFloat(fiatAmount),
+      walletAddress: wallet.trim(),
+      customer: { email: email.trim(), first_name: firstName.trim(), last_name: lastName.trim() },
+    };
+    console.log('[Quidax Buy] → initiate-buy request:', payload);
     try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action: 'initiate-buy',
-        country, fiatCurrency, cryptoCurrency: token, network,
-        fiatAmount: parseFloat(fiatAmount),
-        walletAddress: wallet.trim(),
-        customer: { email: email.trim(), first_name: firstName.trim(), last_name: lastName.trim() },
-      });
+      const res = await base44.functions.invoke('quidaxRamp', payload);
+      console.log('[Quidax Buy] ← initiate-buy response:', res?.data);
       const d = res.data;
-      if (!d?.ok) return setError(d?.error || 'Failed to create transaction');
+      if (!d?.ok) {
+        const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Quidax request failed');
+        console.error('[Quidax Buy] initiate-buy failed:', realError, d?.detail);
+        return setError(realError);
+      }
       setTxn(d); setStep(3);
-    } catch (e) { setError(formatTransactionError(e)); }
+    } catch (e) {
+      console.error('[Quidax Buy] initiate-buy error:', e);
+      setError(formatTransactionError(e));
+    }
     finally { setCreating(false); }
   };
 

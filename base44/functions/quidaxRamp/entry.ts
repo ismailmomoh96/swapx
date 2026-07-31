@@ -75,6 +75,25 @@ class RampClient {
     this.publicKey = publicKey;
   }
 
+  /** Redact any field that looks like a secret before logging request payloads. */
+  _maskSecrets(obj) {
+    if (obj == null || typeof obj !== 'object') return obj;
+    const REDACT = /private_?key|secret|password|authorization/i;
+    const walk = (v) => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (v && typeof v === 'object') {
+        const out = {};
+        for (const [k, val] of Object.entries(v)) {
+          if (REDACT.test(k)) out[k] = '[REDACTED]';
+          else out[k] = walk(val);
+        }
+        return out;
+      }
+      return v;
+    };
+    return walk(obj);
+  }
+
   async _request(method, path, { query, body } = {}) {
     let url = RAMP_BASE_URL + path;
     if (query) {
@@ -92,22 +111,35 @@ class RampClient {
       headers['content-type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
-    console.log(`[QuidaxRamp] ${method} ${url} (key=${maskKey(this.secret)})`);
-    if (body != null) console.log(`[QuidaxRamp] Request payload: ${JSON.stringify(body)}`);
+
+    // ── Before the API call: log endpoint, HTTP method, request payload (secrets masked) ──
+    console.log(`[QuidaxRamp] → ${method} ${url}`);
+    if (body != null) {
+      console.log(`[QuidaxRamp] Request payload (secrets masked): ${JSON.stringify(this._maskSecrets(body))}`);
+    }
+
     const start = Date.now();
     let res, text;
     try {
       res = await fetch(url, opts);
       text = await res.text();
     } catch (err) {
+      console.error(`[QuidaxRamp] ✗ Network error: ${err.message}`);
       throw new Error(`Ramp API request failed: ${err.message}`);
     }
     const elapsed = Date.now() - start;
+
     let data;
     try { data = JSON.parse(text); } catch { data = { raw: text }; }
-    console.log(`[QuidaxRamp] → HTTP ${res.status} in ${elapsed}ms`);
-    if (res.status !== 200) console.warn(`[QuidaxRamp] Response body: ${text}`);
-    return { status: res.status, data };
+
+    // ── After the response: log HTTP status, response body, response headers ──
+    const respHeaders = {};
+    try { res.headers.forEach((v, k) => { respHeaders[k] = v; }); } catch {}
+    console.log(`[QuidaxRamp] ← HTTP ${res.status} in ${elapsed}ms`);
+    console.log(`[QuidaxRamp] Response headers: ${JSON.stringify(respHeaders)}`);
+    console.log(`[QuidaxRamp] Response body: ${text}`);
+
+    return { status: res.status, data, headers: respHeaders, rawText: text };
   }
 
   getPaymentMethods({ currency, side }) {
@@ -187,6 +219,29 @@ function extractTxn(apiData, side) {
     cryptoCurrency: d.crypto_currency || d.to_currency || d.token,
     network: d.network || d.token_network,
   };
+}
+
+/**
+ * Extract the most specific human-readable message from a raw Quidax error
+ * response. Never returns a generic placeholder — falls back to the stringified
+ * raw response so the real error is always visible.
+ */
+function extractQuidaxMessage(data) {
+  if (data == null) return '';
+  if (typeof data === 'string') return data;
+  const direct = data.message || data.error || data.description || data.msg;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  if (Array.isArray(data.errors) && data.errors.length) {
+    const first = data.errors[0];
+    if (typeof first === 'string') return first;
+    if (first && typeof first === 'object') {
+      return first.message || first.error || first.description || JSON.stringify(first);
+    }
+  }
+  if (data.errors && typeof data.errors === 'object') {
+    try { return JSON.stringify(data.errors); } catch {}
+  }
+  try { return JSON.stringify(data); } catch { return String(data); }
 }
 
 // ── Request handler ───────────────────────────────────────────────────────────
@@ -297,8 +352,9 @@ Deno.serve(async (req) => {
         });
 
         if (status !== 200) {
-          await logError(base44, action, `HTTP ${status}`, { merchantReference, status, body: JSON.stringify(data).substring(0, 500) });
-          return Response.json({ ok: false, error: data?.message || 'Failed to initiate transaction', detail: data }, { status: 502 });
+          const quidaxMsg = extractQuidaxMessage(data);
+          await logError(base44, action, `HTTP ${status}: ${quidaxMsg}`, { merchantReference, status, body: JSON.stringify(data).substring(0, 500) });
+          return Response.json({ ok: false, error: quidaxMsg || 'Quidax request failed', detail: data, httpStatus: status }, { status: 502 });
         }
 
         const txn = extractTxn(data, 'buy');

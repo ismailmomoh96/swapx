@@ -73,8 +73,8 @@ export function formatTransactionError(e) {
   const resp = e?.response;
   const data = resp?.data;
 
+  // Surface the exact provider/backend error — never a generic placeholder.
   if (data) {
-    // Check the raw provider response in `detail` for a specific message
     const detail = data.detail;
     if (detail) {
       let msg = '';
@@ -84,19 +84,26 @@ export function formatTransactionError(e) {
         msg =
           detail.message ||
           detail.error ||
-          (Array.isArray(detail.errors) ? detail.errors[0]?.message : '') ||
+          detail.description ||
+          (Array.isArray(detail.errors)
+            ? (typeof detail.errors[0] === 'string'
+                ? detail.errors[0]
+                : detail.errors[0]?.message || detail.errors[0]?.error || detail.errors[0]?.description || '')
+            : '') ||
           detail.errors?.message ||
           '';
       }
-      if (msg && msg.trim()) {
-        return msg.trim();
-      }
+      if (msg && msg.trim()) return msg.trim();
+      // No specific message — surface the raw response so the real error is visible
+      try { return JSON.stringify(detail); } catch { return String(detail); }
     }
-    // Check the backend's error field
-    if (data.error) {
-      return data.error;
-    }
+    if (typeof data.error === 'string' && data.error.trim()) return data.error;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    // Raw fallback: the full response body
+    try { return JSON.stringify(data); } catch { return String(data); }
   }
 
-  return 'Something went wrong. Please try again.';
+  // Transport/network error with no response body
+  if (e?.message) return e.message;
+  return 'Quidax request failed';
 }
