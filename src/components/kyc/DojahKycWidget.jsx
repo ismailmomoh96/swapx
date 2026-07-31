@@ -123,6 +123,7 @@ export default function DojahKycWidget() {
           if (statusRef.current !== 'success') updateStatus('idle');
         },
       };
+      console.log('[Dojah] full config before init →', config);
       console.log('[Dojah] Connect options →', options);
       const connect = new window.Connect(options);
       connect.setup();
