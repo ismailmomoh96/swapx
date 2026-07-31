@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { RefreshCw, CheckCircle2, Clock, AlertCircle, Copy, CheckCheck, Loader2, ArrowDownToLine, ArrowUpFromLine, Wallet, Banknote } from 'lucide-react';
+import { RefreshCw, CheckCircle2, Clock, AlertCircle, Copy, CheckCheck, Loader2, ArrowDownToLine, ArrowUpFromLine, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import QRCode from 'react-qr-code';
@@ -52,26 +52,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData 
   useEffect(() => { txnRef.current = txn; }, [txn]);
   useEffect(() => { statusRef.current = txn?.status; }, [txn?.status]);
 
-  // Bank list + payout form
-  const [banks, setBanks] = useState([]);
-  const [banksLoading, setBanksLoading] = useState(false);
-  const [bankCode, setBankCode] = useState('');
-  const [bankName, setBankName] = useState('');
-  const [accountNumber, setAccountNumber] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [payoutError, setPayoutError] = useState('');
-  const [payoutDone, setPayoutDone] = useState(false);
-
   const merchantReference = reference || initialData?.merchantReference;
-
-  // Load bank list once the deposit is detected (or earlier so it's ready).
-  useEffect(() => {
-    setBanksLoading(true);
-    base44.functions.invoke('quidaxRamp', { action: 'banks', country })
-      .then(res => setBanks(res.data?.data || []))
-      .catch(() => setBanks([]))
-      .finally(() => setBanksLoading(false));
-  }, [country]);
 
   const fetchStatus = async () => {
     setLoading(true); setPollError('');
@@ -106,39 +87,12 @@ export default function RampSellStatus({ reference, country = 'NG', initialData 
     return () => clearInterval(id);
   }, [merchantReference]);
 
-  const handleBankChange = (val) => {
-    const bank = banks.find(b => b.code === val);
-    setBankCode(val); setBankName(bank?.name || '');
-  };
-
-  const handleSubmitPayout = async () => {
-    if (!bankCode) return setPayoutError('Select your bank');
-    if (!accountNumber.trim()) return setPayoutError('Enter your account number');
-    setPayoutError(''); setSubmitting(true);
-    try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action: 'submit-payout',
-        merchantReference,
-        bankCode, accountNumber: accountNumber.trim(), bankName,
-      });
-      const d = res.data;
-      if (!d?.ok) return setPayoutError(d?.error || 'Failed to submit payout');
-      setPayoutDone(true);
-      fetchStatus();
-    } catch (e) {
-      setPayoutError(formatTransactionError(e));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const status = txn?.status || 'awaiting_deposit';
   const meta = STATUS_META[status] || STATUS_META.awaiting_deposit;
   const isTerminal = ['completed', 'failed', 'expired'].includes(status);
   const depositAddress = txn?.depositAddress;
   const memo = txn?.memo;
-  const showBankForm = !payoutDone && !isTerminal && ['deposit_detected', 'confirming'].includes(status);
-  const showBankSummary = (payoutDone || ['sending', 'completed'].includes(status)) && (txn?.accountNumber || bankCode);
+  const hasBank = !!txn?.accountNumber;
   const activeStage = STAGE_INDEX[status] ?? 0;
   const fiatCurrency = (txn?.fiatCurrency || 'ngn').toLowerCase();
   const coinObj = coinByCode(txn?.cryptoCurrency || 'usdt');
@@ -223,55 +177,21 @@ export default function RampSellStatus({ reference, country = 'NG', initialData 
         </div>
       )}
 
-      {/* Bank details form — revealed once the deposit is detected/confirming */}
-      {showBankForm && (
-        <div className="bg-secondary/50 rounded-xl p-4 border border-accent/30 space-y-3">
-          <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-            <Banknote className="w-3.5 h-3.5 text-accent" /> Deposit received — enter your bank details for payout
-          </p>
-          <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Select Bank</label>
-            {banksLoading ? (
-              <div className="flex items-center gap-2 px-4 py-3 bg-secondary border border-border rounded-xl text-sm text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" /> Loading banks…
-              </div>
-            ) : (
-              <select value={bankCode} onChange={e => handleBankChange(e.target.value)}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground">
-                <option value="">Select your bank</option>
-                {banks.map(b => <option key={b.public_id || b.code} value={b.code}>{b.name}</option>)}
-              </select>
-            )}
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Account Number *</label>
-            <input value={accountNumber} onChange={e => setAccountNumber(e.target.value)} placeholder="10-digit account number" maxLength={12}
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
-          </div>
-          {payoutError && <p className="text-sm text-destructive">{payoutError}</p>}
-          <Button onClick={handleSubmitPayout} disabled={submitting || !bankCode || !accountNumber}
-            className="w-full h-11 font-semibold bg-accent hover:bg-accent/90 text-white">
-            {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-            {submitting ? 'Submitting…' : 'Submit Payout'}
-          </Button>
-        </div>
-      )}
-
-      {/* Bank payout summary (after submit / while sending) */}
-      {showBankSummary && (
+      {/* Bank payout summary (bank collected at initiation) */}
+      {hasBank && (
         <div className="bg-secondary/50 rounded-xl p-4 border border-border space-y-2.5 text-sm">
           <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5 mb-1">
             <Wallet className="w-3.5 h-3.5 text-accent" /> Payout account
           </p>
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Bank</span>
-            <span className="font-semibold text-foreground text-right">{txn?.bankName || bankName || '—'}</span>
+            <span className="font-semibold text-foreground text-right">{txn?.bankName || '—'}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Account Number</span>
             <div className="flex items-center gap-2">
-              <span className="font-mono font-semibold text-foreground">{txn?.accountNumber || accountNumber || '—'}</span>
-              {(txn?.accountNumber || accountNumber) && <CopyButton value={txn?.accountNumber || accountNumber} />}
+              <span className="font-mono font-semibold text-foreground">{txn?.accountNumber || '—'}</span>
+              {txn?.accountNumber && <CopyButton value={txn.accountNumber} />}
             </div>
           </div>
         </div>

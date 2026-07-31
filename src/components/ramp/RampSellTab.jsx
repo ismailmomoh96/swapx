@@ -63,18 +63,37 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     return () => clearTimeout(t);
   }, [fetchQuote]);
 
+  // Load the bank list when the details step opens.
+  useEffect(() => {
+    if (step !== 2) return;
+    setBanksLoading(true); setBanks([]);
+    base44.functions.invoke('quidaxRamp', { action: 'banks', country })
+      .then(res => setBanks(res.data?.data || []))
+      .catch(() => setBanks([]))
+      .finally(() => setBanksLoading(false));
+  }, [country, step]);
+
+  const handleBankChange = (val) => {
+    const bank = banks.find(b => b.code === val);
+    setBankCode(val); setBankName(bank?.name || '');
+  };
+
   const handleContinue = () => {
     if (!cryptoAmount || parseFloat(cryptoAmount) <= 0) return setError('Enter a valid amount');
     setError(''); setStep(2);
   };
 
   const handleCreate = async () => {
+    if (!firstName.trim() || !lastName.trim()) return setError('Enter the account holder name');
+    if (!bankCode) return setError('Select your bank');
+    if (!accountNumber.trim()) return setError('Enter your account number');
     if (!email.trim()) return setError('Email required');
     setError(''); setCreating(true);
     const payload = {
       action: 'initiate-sell',
       country, fiatCurrency, cryptoCurrency: token, network,
       cryptoAmount: parseFloat(cryptoAmount),
+      bankCode, accountNumber: accountNumber.trim(), bankName,
       customer: { email: email.trim(), first_name: firstName.trim(), last_name: lastName.trim() },
     };
     console.log('[Quidax Sell] → initiate-sell request:', payload);
@@ -130,12 +149,12 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">First Name</label>
+            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Account Holder First Name</label>
             <input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="John"
               className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
           </div>
           <div>
-            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Last Name</label>
+            <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Account Holder Last Name</label>
             <input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Doe"
               className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
           </div>
@@ -146,15 +165,35 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
         </div>
 
+        <div>
+          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Payout Bank *</label>
+          {banksLoading ? (
+            <div className="flex items-center gap-2 px-4 py-3 bg-secondary border border-border rounded-xl text-sm text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" /> Loading banks…
+            </div>
+          ) : (
+            <select value={bankCode} onChange={e => handleBankChange(e.target.value)}
+              className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground">
+              <option value="">Select your bank</option>
+              {banks.map(b => <option key={b.public_id || b.code} value={b.code}>{b.name}</option>)}
+            </select>
+          )}
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-foreground/75 mb-1.5 block">Account Number *</label>
+          <input value={accountNumber} onChange={e => setAccountNumber(e.target.value)} placeholder="10-digit account number" maxLength={12}
+            className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-accent/50 transition-colors text-foreground placeholder:text-muted-foreground" />
+        </div>
+
         <p className="text-xs text-muted-foreground/80 text-center">
-          We'll generate a deposit address next. Bank details are collected after your deposit is confirmed.
+          Name must match the bank account. We'll generate your deposit address next.
         </p>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => onBack ? onBack() : setStep(1)} className="flex-1 h-11">Back</Button>
-          <Button onClick={handleCreate} disabled={creating || !email}
+          <Button onClick={handleCreate} disabled={creating || !email || !bankCode || !accountNumber || !firstName || !lastName}
             className="flex-1 h-11 font-semibold bg-accent hover:bg-accent/90 text-white">
             {creating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
             {creating ? 'Creating…' : 'Continue'}
