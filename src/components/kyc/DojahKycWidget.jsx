@@ -103,17 +103,6 @@ export default function DojahKycWidget() {
       const widgetId = freshConfig.widgetId;
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
 
-      // Log the exact init fields before constructing Connect, per request.
-      console.log({ app_id: appId, p_key: pKey, widget_id: widgetId, type: 'custom', reference_id: referenceId });
-
-      if (!widgetId) {
-        // Stop execution and surface the full backend response to find the cause.
-        console.log('[Dojah] widget_id is undefined — full backend response:', freshConfig);
-        setErrorMsg('widget_id missing from Dojah config. Check DOJAH_WIDGET_ID secret.');
-        updateStatus('error');
-        return;
-      }
-
       // Initialize EXACTLY as documented in the Dojah Web Widget docs:
       // widget_id lives ONLY inside `config` (not as a top-level option).
       const options = {
