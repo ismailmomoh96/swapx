@@ -45,11 +45,10 @@ function requireCreds() {
   const missing: string[] = [];
   if (!secrets.get('DOJAH_APP_ID')) missing.push('DOJAH_APP_ID');
   if (!secrets.get('DOJAH_SECRET_KEY')) missing.push('DOJAH_SECRET_KEY');
-  if (!secrets.get('DOJAH_WIDGET_ID')) missing.push('DOJAH_WIDGET_ID');
   if (missing.length) {
     throw {
       status: 503,
-      message: `Dojah not fully configured. Missing secrets: ${missing.join(', ')}. Set them in dashboard -> Settings -> Environment Variables. DOJAH_WIDGET_ID must be the LIVE EasyOnboard workflow widget_id for App ID ${secrets.get('DOJAH_APP_ID') || '<unset>'}.`,
+      message: `Dojah not fully configured. Missing secrets: ${missing.join(', ')}. Set them in dashboard -> Settings -> Environment Variables.`,
     };
   }
   if (getEnv() !== 'live') {
@@ -107,7 +106,7 @@ export default async function (req: Request): Promise<Response> {
         appId: secrets.get('DOJAH_APP_ID'),
         publicKey: secrets.get('DOJAH_PUBLIC_KEY'),
         environment: getEnv(),
-        widgetId: secrets.get('DOJAH_WIDGET_ID'),
+        widgetId: secrets.get('DOJAH_WIDGET_ID') || '6a6dcde1d243c1b0e767aa979',
       });
     }
 
