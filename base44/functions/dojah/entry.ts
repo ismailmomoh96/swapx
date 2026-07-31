@@ -24,9 +24,9 @@ import { secrets } from 'base44:runtime';
 const SANDBOX_BASE = 'https://sandbox.dojah.io';
 const LIVE_BASE = 'https://api.dojah.io';
 
-// Full Dojah EasyOnboard verification URL (generated in app.dojah.io/easy-onboard).
-// The frontend parses widget_id from this URL's query string at runtime.
+// Dojah EasyOnboard widget — both the full verification URL and its widget_id.
 const DOJAH_WIDGET_URL = 'https://identity.dojah.io?widget_id=6a6dcde1d243c1b0e767aa979';
+const DOJAH_WIDGET_ID = '6a6dcde1d243c1b0e767aa979';
 
 function getEnv(): 'sandbox' | 'live' {
   const v = String(secrets.get('DOJAH_ENV') || 'sandbox').toLowerCase();
@@ -98,6 +98,7 @@ export default async function (req: Request): Promise<Response> {
           environment: getEnv(),
           email: user.email,
           widgetUrl: DOJAH_WIDGET_URL,
+          widgetId: DOJAH_WIDGET_ID,
         },
       });
     }

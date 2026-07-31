@@ -86,11 +86,12 @@ export default function DojahKycWidget() {
     try {
       await loadDojahScript();
       installInitialiseLogger();
-      const widgetUrl = config.widgetUrl;
-      const widgetId = widgetUrl ? new URL(widgetUrl).searchParams.get('widget_id') : null;
-      console.log('[Dojah] widget URL →', widgetUrl);
-      console.log('[Dojah] extracted widget_id →', widgetId);
-      if (!widgetId) throw new Error('widget_id missing from Dojah widget URL');
+      const { widgetUrl, widgetId, appId, environment } = config || {};
+      console.log({ widget_url: widgetUrl, widget_id: widgetId, app_id: appId, env: environment });
+      if (!widgetId) {
+        console.log('[Dojah] widget_id is undefined — full backend response:', config);
+        throw new Error('widget_id missing from Dojah config');
+      }
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
       const options = {
         app_id: config.appId,
