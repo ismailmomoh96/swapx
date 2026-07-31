@@ -1,0 +1,99 @@
+{
+  "name": "KycVerification",
+  "type": "object",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "Email of the user who owns this verification attempt"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "dojah"
+      ],
+      "default": "dojah",
+      "description": "KYC provider that performed the verification"
+    },
+    "verification_type": {
+      "type": "string",
+      "enum": [
+        "bvn",
+        "nin",
+        "selfie",
+        "document",
+        "widget"
+      ],
+      "description": "Type of verification performed"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Internal reference for this verification attempt"
+    },
+    "dojah_reference": {
+      "type": "string",
+      "description": "Dojah verification / entity reference returned by Dojah"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "initiated",
+        "pending",
+        "success",
+        "failed",
+        "pending_review"
+      ],
+      "default": "initiated"
+    },
+    "verified_data": {
+      "type": "string",
+      "description": "JSON-encoded normalized verified fields (name, dob, etc.)"
+    },
+    "raw_response": {
+      "type": "string",
+      "description": "Raw Dojah API / widget response JSON"
+    },
+    "environment": {
+      "type": "string",
+      "enum": [
+        "sandbox",
+        "live"
+      ],
+      "default": "sandbox",
+      "description": "Snapshot of DOJAH_ENV at the time of this attempt"
+    }
+  },
+  "required": [
+    "user_email",
+    "provider",
+    "verification_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
