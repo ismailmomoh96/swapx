@@ -35,8 +35,8 @@ function getBaseUrl(): string {
 
 function authHeaders(): Record<string, string> {
   return {
-    'AppID': secrets.get('DOJAH_APP_ID') || '',
-    'PrivateKey': secrets.get('DOJAH_SECRET_KEY') || '',
+    'AppId': secrets.get('DOJAH_APP_ID') || '',
+    'Authorization': secrets.get('DOJAH_SECRET_KEY') || '',
     'Content-Type': 'application/json',
   };
 }
