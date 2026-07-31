@@ -56,6 +56,7 @@ export default function DojahKycWidget() {
         p_key: config.publicKey,
         type: 'custom',
         reference_id: referenceId,
+        config: { widget_id: config.widgetId },
         user_data: { email: config.email },
         metadata: { user_email: config.email, source: 'swapx' },
         onSuccess: async (response) => {

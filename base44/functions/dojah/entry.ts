@@ -24,6 +24,10 @@ import { secrets } from 'base44:runtime';
 const SANDBOX_BASE = 'https://sandbox.dojah.io';
 const LIVE_BASE = 'https://api.dojah.io';
 
+// Dojah EasyOnboard widget ID (generated in app.dojah.io/easy-onboard).
+// Public, non-secret value used by the frontend widget SDK to load the workflow.
+const DOJAH_WIDGET_ID = '6a6cd26c243c1b0e767a6a18';
+
 function getEnv(): 'sandbox' | 'live' {
   const v = String(secrets.get('DOJAH_ENV') || 'sandbox').toLowerCase();
   return v === 'live' ? 'live' : 'sandbox';
@@ -93,6 +97,7 @@ export default async function (req: Request): Promise<Response> {
           publicKey: secrets.get('DOJAH_PUBLIC_KEY'),
           environment: getEnv(),
           email: user.email,
+          widgetId: DOJAH_WIDGET_ID,
         },
       });
     }
