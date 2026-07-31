@@ -70,7 +70,8 @@ export default function DojahKycWidget() {
     try {
       const res = await base44.functions.invoke('dojah', { action: 'config' });
       if (res?.error) throw new Error(res.error);
-      setConfig(res?.data || null);
+      const me = await base44.auth.me().catch(() => null);
+      setConfig({ ...res, email: me?.email });
     } catch (e) {
       setConfigError(e?.message || 'Failed to load KYC configuration');
     } finally {

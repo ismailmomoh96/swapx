@@ -102,15 +102,12 @@ export default async function (req: Request): Promise<Response> {
       const user = await base44.auth.me();
       if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
       requireCreds();
+      // Read directly from environment variables — no dynamic fetch/generation.
       return Response.json({
-        status: 'ok',
-        data: {
-          appId: secrets.get('DOJAH_APP_ID'),
-          publicKey: secrets.get('DOJAH_PUBLIC_KEY'),
-          environment: getEnv(),
-          email: user.email,
-          widgetId: secrets.get('DOJAH_WIDGET_ID'),
-        },
+        appId: secrets.get('DOJAH_APP_ID'),
+        publicKey: secrets.get('DOJAH_PUBLIC_KEY'),
+        environment: getEnv(),
+        widgetId: secrets.get('DOJAH_WIDGET_ID'),
       });
     }
 
