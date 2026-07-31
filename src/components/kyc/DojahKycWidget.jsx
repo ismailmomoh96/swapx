@@ -69,9 +69,10 @@ export default function DojahKycWidget() {
     setConfigError(null);
     try {
       const res = await base44.functions.invoke('dojah', { action: 'config' });
-      if (res?.error) throw new Error(res.error);
+      const resData = res?.data ?? res;
+      if (resData?.error) throw new Error(resData.error);
       const me = await base44.auth.me().catch(() => null);
-      setConfig({ ...res, email: me?.email });
+      setConfig({ ...resData, email: me?.email });
     } catch (e) {
       setConfigError(e?.message || 'Failed to load KYC configuration');
     } finally {
@@ -86,7 +87,8 @@ export default function DojahKycWidget() {
     setErrorMsg(null);
     try {
       // Always fetch a FRESH backend response — do not rely on cached state.
-      const freshRes = await base44.functions.invoke('dojah', { action: 'config' });
+      const invokeRes = await base44.functions.invoke('dojah', { action: 'config' });
+      const freshRes = invokeRes?.data ?? invokeRes;
       if (freshRes?.error) throw new Error(freshRes.error);
       const me = await base44.auth.me().catch(() => null);
       const freshConfig = { ...freshRes, email: me?.email };
@@ -120,6 +122,7 @@ export default function DojahKycWidget() {
               action: 'save-result',
               verificationType: 'widget',
               reference: referenceId,
+              dojahReference: response?.data?.id || response?.id || '',
               status: 'success',
               verifiedData: response?.data || response,
               rawResponse: response,
