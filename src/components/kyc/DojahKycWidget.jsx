@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { ShieldCheck, Loader2, AlertCircle, CheckCircle2, RefreshCw, Lock } from 'lucide-react';
 
+// Dojah Web Widget SDK — loaded from the official CDN.
+// Per docs, do NOT add async/defer (inline use may return undefined); we await onload.
 const DOJAH_WIDGET_SCRIPT = 'https://widget.dojah.io/widget.js';
 
 let scriptPromise = null;
@@ -11,7 +13,6 @@ function loadDojahScript() {
   scriptPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = DOJAH_WIDGET_SCRIPT;
-    s.async = true;
     s.onload = () => resolve();
     s.onerror = () => { scriptPromise = null; reject(new Error('Failed to load Dojah verification SDK')); };
     document.head.appendChild(s);
@@ -19,8 +20,8 @@ function loadDojahScript() {
   return scriptPromise;
 }
 
-// Installs a one-time fetch + XHR interceptor that logs the exact request body
-// and response body for any call to Dojah's /api/initialise endpoint.
+// One-time interceptor that logs the exact request + response for Dojah's
+// /api/initialise call so the network payload can be inspected.
 function installInitialiseLogger() {
   if (window.__dojahInitLogger) return;
   window.__dojahInitLogger = true;
@@ -86,22 +87,33 @@ export default function DojahKycWidget() {
     try {
       await loadDojahScript();
       installInitialiseLogger();
-      const { widgetUrl, widgetId, appId, environment } = config || {};
-      console.log({ widget_url: widgetUrl, widget_id: widgetId, app_id: appId, env: environment });
-      if (!widgetId) {
-        console.log('[Dojah] widget_id is undefined — full backend response:', config);
-        throw new Error('widget_id missing from Dojah config');
-      }
+
+      const appId = config.appId;
+      const pKey = config.publicKey;
+      const widgetId = config.widgetId;
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+
+      // Log the exact init fields before constructing Connect, per request.
+      console.log({ app_id: appId, p_key: pKey, widget_id: widgetId, type: 'custom', reference_id: referenceId });
+
+      if (!widgetId) {
+        // Stop execution and surface the full backend response to find the cause.
+        console.log('[Dojah] widget_id is undefined — full backend response:', config);
+        setErrorMsg('widget_id missing from Dojah config. Check DOJAH_WIDGET_ID secret.');
+        updateStatus('error');
+        return;
+      }
+
+      // Initialize EXACTLY as documented in the Dojah Web Widget docs:
+      // widget_id lives ONLY inside `config` (not as a top-level option).
       const options = {
-        app_id: config.appId,
-        p_key: config.publicKey,
+        app_id: appId,
+        p_key: pKey,
         type: 'custom',
         reference_id: referenceId,
-        widget_id: widgetId,
-        config: { widget_id: widgetId },
         user_data: { email: config.email },
         metadata: { user_email: config.email, source: 'swapx' },
+        config: { widget_id: widgetId },
         onSuccess: async (response) => {
           updateStatus('success');
           try {
@@ -123,8 +135,7 @@ export default function DojahKycWidget() {
           if (statusRef.current !== 'success') updateStatus('idle');
         },
       };
-      console.log('[Dojah] full config before init →', config);
-      console.log(options);
+
       const connect = new window.Connect(options);
       connect.setup();
       connect.open();
@@ -168,7 +179,7 @@ export default function DojahKycWidget() {
     );
   }
 
-  const isSandbox = config?.environment === 'sandbox';
+  const isLive = config?.environment === 'live';
 
   return (
     <div className="flex flex-col items-center text-center">
@@ -184,9 +195,9 @@ export default function DojahKycWidget() {
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary text-secondary-foreground">
           <Lock className="w-3 h-3" /> Bank-grade encryption
         </span>
-        {isSandbox && (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 font-medium">
-            Sandbox mode
+        {isLive && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">
+            Live mode
           </span>
         )}
       </div>
