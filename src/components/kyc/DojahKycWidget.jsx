@@ -82,16 +82,25 @@ export default function DojahKycWidget() {
   useEffect(() => { fetchConfig(); }, [fetchConfig]);
 
   const startVerification = async () => {
-    if (!config) return;
     updateStatus('launching');
     setErrorMsg(null);
     try {
+      // Always fetch a FRESH backend response — do not rely on cached state.
+      const freshRes = await base44.functions.invoke('dojah', { action: 'config' });
+      if (freshRes?.error) throw new Error(freshRes.error);
+      const me = await base44.auth.me().catch(() => null);
+      const freshConfig = { ...freshRes, email: me?.email };
+
+      console.log('FULL CONFIG OBJECT', freshConfig);
+      console.log('widgetId', freshConfig.widgetId);
+      console.log('widget_id', freshConfig.widget_id);
+
       await loadDojahScript();
       installInitialiseLogger();
 
-      const appId = config.appId;
-      const pKey = config.publicKey;
-      const widgetId = config.widgetId;
+      const appId = freshConfig.appId;
+      const pKey = freshConfig.publicKey;
+      const widgetId = freshConfig.widgetId;
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
 
       // Log the exact init fields before constructing Connect, per request.
@@ -99,7 +108,7 @@ export default function DojahKycWidget() {
 
       if (!widgetId) {
         // Stop execution and surface the full backend response to find the cause.
-        console.log('[Dojah] widget_id is undefined — full backend response:', config);
+        console.log('[Dojah] widget_id is undefined — full backend response:', freshConfig);
         setErrorMsg('widget_id missing from Dojah config. Check DOJAH_WIDGET_ID secret.');
         updateStatus('error');
         return;
@@ -112,8 +121,8 @@ export default function DojahKycWidget() {
         p_key: pKey,
         type: 'custom',
         reference_id: referenceId,
-        user_data: { email: config.email },
-        metadata: { user_email: config.email, source: 'swapx' },
+        user_data: { email: freshConfig.email },
+        metadata: { user_email: freshConfig.email, source: 'swapx' },
         config: { widget_id: widgetId },
         onSuccess: async (response) => {
           updateStatus('success');
@@ -136,6 +145,8 @@ export default function DojahKycWidget() {
           if (statusRef.current !== 'success') updateStatus('idle');
         },
       };
+
+      console.log('OPTIONS SENT TO DOJAH', options);
 
       const connect = new window.Connect(options);
       connect.setup();
