@@ -51,12 +51,13 @@ export default function DojahKycWidget() {
     try {
       await loadDojahScript();
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-      const connect = new window.Connect({
+      const options = {
         app_id: config.appId,
         p_key: config.publicKey,
         type: 'custom',
         reference_id: referenceId,
-        config: { widget_id: config.widgetId },
+        widget_id: '6a6cd26c243c1b0e767a6a18',
+        config: { widget_id: '6a6cd26c243c1b0e767a6a18' },
         user_data: { email: config.email },
         metadata: { user_email: config.email, source: 'swapx' },
         onSuccess: async (response) => {
@@ -79,7 +80,9 @@ export default function DojahKycWidget() {
         onClose: () => {
           if (statusRef.current !== 'success') updateStatus('idle');
         },
-      });
+      };
+      console.log('[Dojah] Connect options →', options);
+      const connect = new window.Connect(options);
       connect.setup();
       connect.open();
     } catch (e) {
