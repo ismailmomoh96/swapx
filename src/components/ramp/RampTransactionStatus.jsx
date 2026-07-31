@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import QRCode from 'react-qr-code';
 import { networkLabel } from '@/config/rampConfig';
+import { formatTransactionError } from '@/lib/quoteErrors';
 
 const STATUS_CONFIG = {
   initiated:        { label: 'Initiated',        color: 'text-blue-400 bg-blue-400/10',   icon: Clock },
@@ -29,21 +30,32 @@ export default function RampTransactionStatus({ reference, side, initialData }) 
   const [txn, setTxn] = useState(initialData || null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState('');
+  const [pollError, setPollError] = useState('');
   const statusRef = useRef(initialData?.status);
+  const txnRef = useRef(initialData || null);
 
   useEffect(() => { statusRef.current = txn?.status; }, [txn?.status]);
+  useEffect(() => { txnRef.current = txn; }, [txn]);
 
   const fetchStatus = async () => {
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setPollError('');
+    const action = side === 'buy' ? 'track-on-ramp' : 'track-off-ramp';
     try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action: side === 'buy' ? 'track-on-ramp' : 'track-off-ramp',
-        reference,
-      });
+      const res = await base44.functions.invoke('quidaxRamp', { action, reference });
       const d = res.data;
-      if (d?.ok) setTxn(d);
-      else setError(d?.error || 'Failed to fetch status');
-    } catch (e) { setError(e.message); }
+      if (d?.ok) {
+        setTxn(d);
+      } else {
+        const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Could not refresh status');
+        console.error('[Quidax Ramp] status polling failed:', { stage: d?.stage || 'transaction status polling', action, reference, error: realError, httpStatus: d?.httpStatus, detail: d?.detail });
+        // A failed refresh must NOT discard an already-created transaction.
+        if (txnRef.current) setPollError(realError); else setError(realError);
+      }
+    } catch (e) {
+      const realError = formatTransactionError(e);
+      console.error('[Quidax Ramp] status polling error:', { stage: 'transaction status polling', action, reference, error: realError, httpStatus: e?.response?.status, response: e?.response?.data });
+      if (txnRef.current) setPollError(realError); else setError(realError);
+    }
     setLoading(false);
   };
 
@@ -83,6 +95,9 @@ export default function RampTransactionStatus({ reference, side, initialData }) 
         </button>
       </div>
 
+      {pollError && !error && (
+        <p className="text-xs text-muted-foreground text-center">Couldn't refresh status right now — showing the latest known state.</p>
+      )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
       {/* Buy: payment URL */}

@@ -125,6 +125,7 @@ class RampClient {
       text = await res.text();
     } catch (err) {
       console.error(`[QuidaxRamp] ✗ Network error: ${err.message}`);
+      console.error(`[QuidaxRamp] Network error stack:`, err.stack);
       throw new Error(`Ramp API request failed: ${err.message}`);
     }
     const elapsed = Date.now() - start;
@@ -354,7 +355,7 @@ Deno.serve(async (req) => {
         if (status !== 200) {
           const quidaxMsg = extractQuidaxMessage(data);
           await logError(base44, action, `HTTP ${status}: ${quidaxMsg}`, { merchantReference, status, body: JSON.stringify(data).substring(0, 500) });
-          return Response.json({ ok: false, error: quidaxMsg || 'Quidax request failed', detail: data, httpStatus: status }, { status: 502 });
+          return Response.json({ ok: false, error: quidaxMsg || 'Quidax request failed', detail: data, httpStatus: status, stage: 'initiate-buy' }, { status: 502 });
         }
 
         const txn = extractTxn(data, 'buy');
@@ -466,10 +467,13 @@ Deno.serve(async (req) => {
       case 'track-on-ramp': {
         const reference = body.reference;
         if (!reference) return Response.json({ ok: false, error: 'Reference required' }, { status: 400 });
+        const endpoint = `/merchants/on_ramp_transaction/${reference}`;
         const { status, data } = await client.getOnRampTransaction({ reference });
         if (status !== 200) {
-          await logError(base44, action, `HTTP ${status}`, { reference, status });
-          return Response.json({ ok: false, error: 'Failed to fetch transaction', detail: data }, { status: 502 });
+          const quidaxMsg = extractQuidaxMessage(data);
+          console.error(`[QuidaxRamp] transaction status polling failed: HTTP ${status}`, { stage: 'transaction status polling', endpoint, reference, response: data });
+          await logError(base44, action, `HTTP ${status}: ${quidaxMsg}`, { stage: 'transaction status polling', reference, endpoint, status, body: JSON.stringify(data).substring(0, 500) });
+          return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
         }
         const txn = extractTxn(data, 'buy');
         // Update persisted order
@@ -491,10 +495,13 @@ Deno.serve(async (req) => {
       case 'track-off-ramp': {
         const reference = body.reference;
         if (!reference) return Response.json({ ok: false, error: 'Reference required' }, { status: 400 });
+        const endpoint = `/merchants/off_ramp_transaction/${reference}`;
         const { status, data } = await client.getOffRampTransaction({ reference });
         if (status !== 200) {
-          await logError(base44, action, `HTTP ${status}`, { reference, status });
-          return Response.json({ ok: false, error: 'Failed to fetch transaction', detail: data }, { status: 502 });
+          const quidaxMsg = extractQuidaxMessage(data);
+          console.error(`[QuidaxRamp] transaction status polling failed: HTTP ${status}`, { stage: 'transaction status polling', endpoint, reference, response: data });
+          await logError(base44, action, `HTTP ${status}: ${quidaxMsg}`, { stage: 'transaction status polling', reference, endpoint, status, body: JSON.stringify(data).substring(0, 500) });
+          return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
         }
         const txn = extractTxn(data, 'sell');
         try {
@@ -530,8 +537,9 @@ Deno.serve(async (req) => {
     }
 
   } catch (err) {
-    console.error('[QuidaxRamp] Unhandled error:', err.message);
+    console.error('[QuidaxRamp] Unhandled exception:', err.message);
+    console.error('[QuidaxRamp] Exception stack (with line numbers):', err.stack);
     try { await logError(base44, 'unhandled', err.message, { stack: err.stack }); } catch {}
-    return Response.json({ ok: false, error: err.message }, { status: 500 });
+    return Response.json({ ok: false, error: err.message, stage: 'unhandled' }, { status: 500 });
   }
 });
