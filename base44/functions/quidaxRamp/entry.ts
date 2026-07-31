@@ -176,6 +176,14 @@ class RampClient {
     });
   }
 
+  confirmOnRamp({ merchantReference }) {
+    return this._request('POST', `/merchants/custodial/on_ramp_transactions/${merchantReference}/confirm`);
+  }
+
+  confirmOffRamp({ merchantReference }) {
+    return this._request('POST', `/merchants/custodial/off_ramp_transactions/${merchantReference}/confirm`);
+  }
+
   initiateOffRamp({ fromCurrency, toCurrency, fromAmount, network, merchantReference, customer }) {
     return this._request('POST', '/merchants/custodial/off_ramp_transactions/initiate', {
       body: {
@@ -219,6 +227,14 @@ function extractTxn(apiData, side) {
     fiatCurrency: d.fiat_currency || d.from_currency,
     cryptoCurrency: d.crypto_currency || d.to_currency || d.token,
     network: d.network || d.token_network,
+    // Bank account details — populated by the confirm endpoint
+    accountName: d.account_name,
+    accountNumber: d.account_number,
+    bankName: d.bank_name,
+    amount: d.amount,
+    amountExpected: d.amount_expected,
+    processorFee: d.processor_fee,
+    vat: d.vat,
   };
 }
 
@@ -359,6 +375,33 @@ Deno.serve(async (req) => {
         }
 
         const txn = extractTxn(data, 'buy');
+
+        // Step 2: confirm the on-ramp transaction to generate the dynamic bank
+        // account the customer must pay into. The bank details (account_name,
+        // account_number, bank_name, amount) are ONLY returned by this call.
+        let confirmData = null;
+        let bankDetails = {};
+        try {
+          const confirmRes = await client.confirmOnRamp({ merchantReference });
+          if (confirmRes.status === 200) {
+            confirmData = confirmRes.data;
+            const cd = confirmRes.data?.data || confirmRes.data || {};
+            bankDetails = {
+              accountName: cd.account_name,
+              accountNumber: cd.account_number,
+              bankName: cd.bank_name,
+              amount: cd.amount,
+              amountExpected: cd.amount_expected,
+              processorFee: cd.processor_fee,
+              vat: cd.vat,
+            };
+          } else {
+            console.warn(`[QuidaxRamp] confirm HTTP ${confirmRes.status}:`, JSON.stringify(confirmRes.data).substring(0, 300));
+          }
+        } catch (e) {
+          console.error('[QuidaxRamp] confirmOnRamp error:', e.message);
+        }
+
         // Persist order
         try {
           await base44.asServiceRole.entities.QuidaxRampOrder.create({
@@ -377,14 +420,16 @@ Deno.serve(async (req) => {
             ramp_status: txn.rampStatus,
             status: txn.status,
             payment_url: txn.paymentUrl,
-            raw_response: JSON.stringify(data),
+            bank_name: bankDetails.bankName,
+            account_number: bankDetails.accountNumber,
+            raw_response: JSON.stringify({ initiate: data, confirm: confirmData }),
             last_synced: new Date().toISOString(),
           });
         } catch (e) {
           console.error('[QuidaxRamp] Failed to persist order:', e.message);
         }
 
-        return Response.json({ ok: true, reference: merchantReference, ...txn, raw: data });
+        return Response.json({ ok: true, reference: merchantReference, merchantReference, ...txn, ...bankDetails, raw: { initiate: data, confirm: confirmData } });
       }
 
       // ── Sell initiation (off-ramp) ──────────────────────────────────────────
@@ -465,7 +510,9 @@ Deno.serve(async (req) => {
 
       // ── Status tracking ──────────────────────────────────────────────────────
       case 'track-on-ramp': {
-        const reference = body.reference;
+        // The requery endpoint expects the merchant_reference (SWX-RAMP-…),
+        // NOT the Quidax reference (TRX-…).
+        const reference = body.merchantReference || body.reference;
         if (!reference) return Response.json({ ok: false, error: 'Reference required' }, { status: 400 });
         const endpoint = `/merchants/on_ramp_transaction/${reference}`;
         const { status, data } = await client.getOnRampTransaction({ reference });
@@ -476,20 +523,36 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
         }
         const txn = extractTxn(data, 'buy');
-        // Update persisted order
+        // The requery response does NOT include bank details; merge them back
+        // from the persisted order (stored at initiate time from the confirm call).
+        let bankDetails = {};
+        let quidaxRef = txn.reference;
         try {
           const orders = await base44.asServiceRole.entities.QuidaxRampOrder.filter({ merchant_reference: reference });
           if (orders.length) {
-            await base44.asServiceRole.entities.QuidaxRampOrder.update(orders[0].id, {
+            const order = orders[0];
+            await base44.asServiceRole.entities.QuidaxRampOrder.update(order.id, {
               ramp_status: txn.rampStatus,
               status: txn.status,
               tx_hash: txn.txHash,
               last_synced: new Date().toISOString(),
-              raw_response: JSON.stringify(data),
             });
+            const stored = JSON.parse(order.raw_response || '{}');
+            const confirmData = stored.confirm?.data || stored.confirm || {};
+            const initData = stored.initiate?.data || stored.data || stored.initiate || {};
+            bankDetails = {
+              accountName: confirmData.account_name,
+              accountNumber: confirmData.account_number,
+              bankName: confirmData.bank_name,
+              amount: confirmData.amount,
+              amountExpected: confirmData.amount_expected,
+              processorFee: confirmData.processor_fee,
+              vat: confirmData.vat,
+            };
+            if (initData.reference) quidaxRef = initData.reference;
           }
         } catch (e) { console.error('[QuidaxRamp] Failed to update order:', e.message); }
-        return Response.json({ ok: true, reference, ...txn, raw: data });
+        return Response.json({ ok: true, merchantReference: reference, ...txn, ...bankDetails, reference: quidaxRef, raw: data });
       }
 
       case 'track-off-ramp': {

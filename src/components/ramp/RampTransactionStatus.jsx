@@ -41,10 +41,15 @@ export default function RampTransactionStatus({ reference, side, initialData }) 
     setLoading(true); setError(''); setPollError('');
     const action = side === 'buy' ? 'track-on-ramp' : 'track-off-ramp';
     try {
-      const res = await base44.functions.invoke('quidaxRamp', { action, reference });
+      const res = await base44.functions.invoke('quidaxRamp', {
+        action,
+        reference,
+        merchantReference: txnRef.current?.merchantReference || initialData?.merchantReference || reference,
+      });
       const d = res.data;
       if (d?.ok) {
-        setTxn(d);
+        // Merge so bank details + the displayed reference survive status refreshes.
+        setTxn(prev => ({ ...prev, ...d, reference: prev?.reference || d.reference }));
       } else {
         const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Could not refresh status');
         console.error('[Quidax Ramp] status polling failed:', { stage: d?.stage || 'transaction status polling', action, reference, error: realError, httpStatus: d?.httpStatus, detail: d?.detail });
@@ -127,8 +132,46 @@ export default function RampTransactionStatus({ reference, side, initialData }) 
         </div>
       )}
 
-      {/* Buy: awaiting payment info */}
-      {side === 'buy' && !paymentUrl && !isTerminal && (
+      {/* Buy: bank deposit details */}
+      {side === 'buy' && !isTerminal && (txn?.accountNumber || txn?.accountName) && (
+        <div className="bg-secondary/50 rounded-xl p-4 border border-border space-y-3">
+          <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+            <ArrowDownToLine className="w-3.5 h-3.5" /> Transfer exactly to this bank account
+          </p>
+          <div className="space-y-2.5 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Bank</span>
+              <span className="font-semibold text-foreground text-right">{txn.bankName || '—'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Account Name</span>
+              <span className="font-semibold text-foreground text-right">{txn.accountName || '—'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Account Number</span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-semibold text-foreground">{txn.accountNumber || '—'}</span>
+                {txn.accountNumber && <CopyButton value={txn.accountNumber} />}
+              </div>
+            </div>
+            {txn.amountExpected && (
+              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-border">
+                <span className="text-muted-foreground">Amount to pay</span>
+                <span className="font-semibold text-yellow-400">
+                  {txn.fiatCurrency?.toUpperCase() === 'GHS' ? '₵' : '₦'}
+                  {parseFloat(txn.amountExpected).toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
+          </div>
+          <p className="text-[11px] text-muted-foreground/80 text-center pt-0.5">
+            Use this exact amount · single-use account
+          </p>
+        </div>
+      )}
+
+      {/* Buy: awaiting payment info (fallback when bank details not yet available) */}
+      {side === 'buy' && !paymentUrl && !isTerminal && !txn?.accountNumber && (
         <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-3 text-center">
           <p className="text-xs text-yellow-400">Complete your bank transfer to finalize this transaction.</p>
         </div>
