@@ -19,6 +19,41 @@ function loadDojahScript() {
   return scriptPromise;
 }
 
+// Installs a one-time fetch + XHR interceptor that logs the exact request body
+// and response body for any call to Dojah's /api/initialise endpoint.
+function installInitialiseLogger() {
+  if (window.__dojahInitLogger) return;
+  window.__dojahInitLogger = true;
+  const log = (label, payload) => console.log(`[Dojah] /api/initialise ${label} →`, payload);
+  const isInit = (url) => typeof url === 'string' && url.includes('dojah.io') && url.includes('initialise');
+
+  const origFetch = window.fetch;
+  window.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input?.url;
+    if (isInit(url) && init?.body) {
+      try { log('REQUEST (fetch)', JSON.parse(init.body)); } catch { log('REQUEST (fetch)', init.body); }
+    }
+    const res = await origFetch(input, init);
+    if (isInit(url)) {
+      try { const t = await res.clone().text(); try { log(`RESPONSE ${res.status} (fetch)`, JSON.parse(t)); } catch { log(`RESPONSE ${res.status} (fetch)`, t); } } catch {}
+    }
+    return res;
+  };
+
+  const origOpen = XMLHttpRequest.prototype.open;
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) { this.__dojahUrl = url; return origOpen.call(this, method, url, ...rest); };
+  XMLHttpRequest.prototype.send = function (body) {
+    if (isInit(this.__dojahUrl)) {
+      if (body) { try { log('REQUEST (xhr)', JSON.parse(body)); } catch { log('REQUEST (xhr)', body); } }
+      this.addEventListener('load', () => {
+        try { const t = this.responseText; try { log(`RESPONSE ${this.status} (xhr)`, JSON.parse(t)); } catch { log(`RESPONSE ${this.status} (xhr)`, t); } } catch {}
+      });
+    }
+    return origSend.call(this, body);
+  };
+}
+
 export default function DojahKycWidget() {
   const [config, setConfig] = useState(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
@@ -50,14 +85,20 @@ export default function DojahKycWidget() {
     setErrorMsg(null);
     try {
       await loadDojahScript();
+      installInitialiseLogger();
+      const widgetUrl = config.widgetUrl;
+      const widgetId = widgetUrl ? new URL(widgetUrl).searchParams.get('widget_id') : null;
+      console.log('[Dojah] widget URL →', widgetUrl);
+      console.log('[Dojah] extracted widget_id →', widgetId);
+      if (!widgetId) throw new Error('widget_id missing from Dojah widget URL');
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
       const options = {
         app_id: config.appId,
         p_key: config.publicKey,
         type: 'custom',
         reference_id: referenceId,
-        widget_id: '6a6cd26c243c1b0e767a6a18',
-        config: { widget_id: '6a6cd26c243c1b0e767a6a18' },
+        widget_id: widgetId,
+        config: { widget_id: widgetId },
         user_data: { email: config.email },
         metadata: { user_email: config.email, source: 'swapx' },
         onSuccess: async (response) => {
