@@ -92,6 +92,7 @@ export default async function (req: Request): Promise<Response> {
           appId: secrets.get('DOJAH_APP_ID'),
           publicKey: secrets.get('DOJAH_PUBLIC_KEY'),
           environment: getEnv(),
+          email: user.email,
         },
       });
     }
