@@ -97,12 +97,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   };
 
   if (step === 3 && txn) {
-    return (
-      <div className="space-y-4">
-        <RampTransactionStatus reference={txn.reference} side="buy" initialData={txn} />
-        <Button variant="outline" onClick={reset} className="w-full">New Transaction</Button>
-      </div>
-    );
+    return <RampTransactionStatus reference={txn.reference} side="buy" initialData={txn} onNew={reset} />;
   }
 
   if (step === 2) {
