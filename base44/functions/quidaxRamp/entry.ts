@@ -572,9 +572,14 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: 'Merchant reference missing — cannot poll with Quidax transaction reference', stage: 'transaction status polling' }, { status: 400 });
         }
         const endpoint = `/merchants/on_ramp_transaction/${reference}`;
-        const { status, data } = await client.getOnRampTransaction({ reference });
+        const resp = await client.getOnRampTransaction({ reference });
+        const status = resp.status;
+        const data = resp.data;
+        // ── Print the EXACT, unsanitized Quidax response body for this poll ──
+        console.log(`[QuidaxRamp][track-on-ramp] EXACT Quidax response body (HTTP ${status}, unsanitized):\n${resp.rawText}`);
         if (status !== 200) {
           const quidaxMsg = extractQuidaxMessage(data);
+          console.error(`[QuidaxRamp][track-on-ramp] Quidax returned an error. Exact error message: ${quidaxMsg || '(none)'}`);
           console.error(`[QuidaxRamp] transaction status polling failed: HTTP ${status}`, { stage: 'transaction status polling', endpoint, reference, response: data });
           await logError(base44, action, `HTTP ${status}: ${quidaxMsg}`, { stage: 'transaction status polling', reference, endpoint, status, body: JSON.stringify(data).substring(0, 500) });
           return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
@@ -623,9 +628,14 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: 'Merchant reference missing — cannot poll with Quidax transaction reference', stage: 'transaction status polling' }, { status: 400 });
         }
         const endpoint = `/merchants/off_ramp_transaction/${reference}`;
-        const { status, data } = await client.getOffRampTransaction({ reference });
+        const resp = await client.getOffRampTransaction({ reference });
+        const status = resp.status;
+        const data = resp.data;
+        // ── Print the EXACT, unsanitized Quidax response body for this poll ──
+        console.log(`[QuidaxRamp][track-off-ramp] EXACT Quidax response body (HTTP ${status}, unsanitized):\n${resp.rawText}`);
         if (status !== 200) {
           const quidaxMsg = extractQuidaxMessage(data);
+          console.error(`[QuidaxRamp][track-off-ramp] Quidax returned an error. Exact error message: ${quidaxMsg || '(none)'}`);
           console.error(`[QuidaxRamp] transaction status polling failed: HTTP ${status}`, { stage: 'transaction status polling', endpoint, reference, response: data });
           await logError(base44, action, `HTTP ${status}: ${quidaxMsg}`, { stage: 'transaction status polling', reference, endpoint, status, body: JSON.stringify(data).substring(0, 500) });
           return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
