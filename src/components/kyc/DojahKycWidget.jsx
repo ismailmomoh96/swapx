@@ -1,8 +1,20 @@
+import { useEffect, useState } from 'react';
 import { ShieldCheck, Loader2, AlertCircle, CheckCircle2, RefreshCw, Lock } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useDojahKyc } from '@/hooks/useDojahKyc';
 
-export default function DojahKycWidget() {
-  const { config, loadingConfig, configError, status, errorMsg, fetchConfig, launch } = useDojahKyc();
+export default function DojahKycWidget({ onVerified }) {
+  const [showSuccess, setShowSuccess] = useState(false);
+  const { config, loadingConfig, configError, status, errorMsg, fetchConfig, launch } = useDojahKyc({
+    onSuccess: () => setShowSuccess(true),
+  });
+
+  // After the success screen, notify the parent (e.g. to refresh status).
+  useEffect(() => {
+    if (!showSuccess) return;
+    const t = setTimeout(() => onVerified?.(), 1200);
+    return () => clearTimeout(t);
+  }, [showSuccess, onVerified]);
   const isLive = config?.environment === 'live';
 
   if (loadingConfig) {
@@ -27,15 +39,25 @@ export default function DojahKycWidget() {
     );
   }
 
-  if (status === 'success') {
+  if (showSuccess || status === 'success') {
     return (
-      <div className="flex flex-col items-center justify-center py-10 text-center">
-        <div className="w-14 h-14 rounded-full bg-emerald-500/15 flex items-center justify-center mb-4">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="flex flex-col items-center justify-center py-10 text-center"
+      >
+        <motion.div
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 220, damping: 16 }}
+          className="w-14 h-14 rounded-full bg-emerald-500/15 flex items-center justify-center mb-4 ring-4 ring-emerald-500/10"
+        >
           <CheckCircle2 className="w-8 h-8 text-emerald-400" />
-        </div>
-        <p className="text-lg font-semibold text-foreground mb-1">Verification complete</p>
+        </motion.div>
+        <p className="text-lg font-semibold text-foreground mb-1">Identity Verified</p>
         <p className="text-sm text-muted-foreground">Your identity has been verified successfully.</p>
-      </div>
+        <Loader2 className="w-4 h-4 text-emerald-400/70 animate-spin mt-3" />
+      </motion.div>
     );
   }
 

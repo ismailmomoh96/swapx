@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
-import { ShieldCheck, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import { useEffect, useState, useRef } from 'react';
+import { ShieldCheck, Loader2, AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useDojahKyc } from '@/hooks/useDojahKyc';
 
 /**
@@ -15,10 +16,24 @@ import { useDojahKyc } from '@/hooks/useDojahKyc';
  * during the verification attempt (handled inside the hook).
  */
 export default function RampKycGate({ onVerified, onCancel, actionLabel = 'transaction' }) {
+  const [showSuccess, setShowSuccess] = useState(false);
+  const verifiedCalled = useRef(false);
   const { status, errorMsg, loadingConfig, configError, launch, fetchConfig } = useDojahKyc({
-    onSuccess: () => onVerified?.(),
+    // Dojah reported success → show the transition screen first, then resume.
+    onSuccess: () => setShowSuccess(true),
     onClose: () => onCancel?.(),
   });
+
+  // Hold the success state for ~1s, then resume exactly where the user left off.
+  useEffect(() => {
+    if (!showSuccess) return;
+    const t = setTimeout(() => {
+      if (verifiedCalled.current) return;
+      verifiedCalled.current = true;
+      onVerified?.();
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [showSuccess, onVerified]);
 
   // Auto-launch the Dojah widget as soon as configuration is ready.
   useEffect(() => {
@@ -26,6 +41,56 @@ export default function RampKycGate({ onVerified, onCancel, actionLabel = 'trans
       launch();
     }
   }, [loadingConfig, configError, status, launch]);
+
+  // ── Success transition ─────────────────────────────────────────────────
+  // Brief celebratory state before resuming the Quidax flow (no direct jump).
+  if (showSuccess || status === 'success') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="flex flex-col items-center justify-center py-12 text-center"
+      >
+        <motion.div
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 220, damping: 16 }}
+          className="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center mb-5 ring-4 ring-emerald-500/10"
+        >
+          <CheckCircle2 className="w-9 h-9 text-emerald-400" />
+        </motion.div>
+        <h3 className="text-lg font-space font-semibold text-foreground mb-1">Identity Verified</h3>
+        <p className="text-sm text-muted-foreground">Preparing your transaction…</p>
+        <Loader2 className="w-4 h-4 text-emerald-400/70 animate-spin mt-3" />
+      </motion.div>
+    );
+  }
+
+  // ── Premium loading screen while the secure widget opens ────────────────
+  if (status === 'launching') {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center">
+        <div className="relative w-16 h-16 mb-5">
+          <span className="absolute inset-0 rounded-full border-2 border-primary/20" />
+          <motion.span
+            className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary"
+            animate={{ rotate: 360 }}
+            transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
+          />
+          <motion.span
+            className="absolute inset-1.5 rounded-full border-2 border-transparent border-t-primary/40"
+            animate={{ rotate: -360 }}
+            transition={{ repeat: Infinity, duration: 1.6, ease: 'linear' }}
+          />
+          <div className="absolute inset-0 flex items-center justify-center">
+            <ShieldCheck className="w-6 h-6 text-primary" />
+          </div>
+        </div>
+        <h3 className="text-base font-space font-semibold text-foreground mb-1">Opening secure identity verification…</h3>
+        <p className="text-sm text-muted-foreground">This usually takes a few seconds.</p>
+      </div>
+    );
+  }
 
   if (loadingConfig) {
     return (

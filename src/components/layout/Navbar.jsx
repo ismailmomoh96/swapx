@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import LanguageSwitcher from './LanguageSwitcher';
+import VerifiedBadge from '@/components/kyc/VerifiedBadge';
 
 export default function Navbar({ theme, toggleTheme }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -16,7 +17,7 @@ export default function Navbar({ theme, toggleTheme }) {
     { label: 'Swap', path: '/' },
     { label: 'Track', path: '/track' },
     { label: 'FAQ', path: '/faq' },
-    ...(isAuthenticated ? [{ label: 'My Orders', path: '/my-orders' }] : []),
+    ...(isAuthenticated ? [{ label: 'My Orders', path: '/my-orders' }, { label: 'Verify', path: '/verify' }] : []),
   ];
 
   const isActive = (path) => location.pathname === path;
@@ -62,6 +63,11 @@ export default function Navbar({ theme, toggleTheme }) {
           <Button variant="ghost" size="icon" onClick={toggleTheme} className="text-muted-foreground hover:text-foreground">
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </Button>
+          {isAuthenticated && (
+            <div className="hidden md:flex items-center">
+              <VerifiedBadge />
+            </div>
+          )}
           {isAuthenticated ? (
             <Button
               variant="ghost"
@@ -132,6 +138,11 @@ export default function Navbar({ theme, toggleTheme }) {
                 </Link>
               )}
               <div className="border-t border-border mt-2 pt-2">
+                {isAuthenticated && (
+                  <div className="px-4 py-2">
+                    <VerifiedBadge />
+                  </div>
+                )}
                 {isAuthenticated ? (
                   <button
                     onClick={() => { setMobileOpen(false); logout(); }}
