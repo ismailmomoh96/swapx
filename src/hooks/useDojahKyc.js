@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
+import { DOJAH_BUSINESS_WIDGET_ID } from '@/config/kycConfig';
 
 // Dojah Web Widget SDK — loaded from the official CDN.
 // Per docs, do NOT add async/defer (inline use may return undefined); we await onload.
@@ -68,7 +69,7 @@ function installInitialiseLogger() {
  *       · closed while "launching" → treated as a true cancel → onClose fired.
  *       · closed after an "error"   → onClose NOT fired (lets the user retry).
  */
-export function useDojahKyc({ onSuccess, onError, onClose } = {}) {
+export function useDojahKyc({ onSuccess, onError, onClose, verificationType = 'personal' } = {}) {
   const [config, setConfig] = useState(null);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [configError, setConfigError] = useState(null);
@@ -120,7 +121,7 @@ export function useDojahKyc({ onSuccess, onError, onClose } = {}) {
 
       const appId = freshConfig.appId;
       const pKey = freshConfig.publicKey;
-      const widgetId = freshConfig.widgetId;
+      const widgetId = verificationType === 'business' ? DOJAH_BUSINESS_WIDGET_ID : freshConfig.widgetId;
       const referenceId = 'DJ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
 
       // Initialize EXACTLY as documented in the Dojah Web Widget docs:
@@ -138,7 +139,7 @@ export function useDojahKyc({ onSuccess, onError, onClose } = {}) {
           try {
             await base44.functions.invoke('dojah', {
               action: 'save-result',
-              verificationType: 'widget',
+              verificationType,
               reference: referenceId,
               dojahReference: response?.data?.id || response?.id || '',
               status: 'success',

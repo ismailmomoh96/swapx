@@ -3,9 +3,10 @@ import { ShieldCheck, Loader2, AlertCircle, CheckCircle2, RefreshCw, Lock } from
 import { motion } from 'framer-motion';
 import { useDojahKyc } from '@/hooks/useDojahKyc';
 
-export default function DojahKycWidget({ onVerified }) {
+export default function DojahKycWidget({ onVerified, verificationType = 'personal' }) {
   const [showSuccess, setShowSuccess] = useState(false);
   const { config, loadingConfig, configError, status, errorMsg, fetchConfig, launch } = useDojahKyc({
+    verificationType,
     onSuccess: () => setShowSuccess(true),
   });
 

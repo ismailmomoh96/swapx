@@ -15,10 +15,11 @@ import { useDojahKyc } from '@/hooks/useDojahKyc';
  * auto-stop on a transient error, only on an explicit cancel / widget close
  * during the verification attempt (handled inside the hook).
  */
-export default function RampKycGate({ onVerified, onCancel, actionLabel = 'transaction' }) {
+export default function RampKycGate({ onVerified, onCancel, actionLabel = 'transaction', verificationType = 'personal' }) {
   const [showSuccess, setShowSuccess] = useState(false);
   const verifiedCalled = useRef(false);
   const { status, errorMsg, loadingConfig, configError, launch, fetchConfig } = useDojahKyc({
+    verificationType,
     // Dojah reported success → show the transition screen first, then resume.
     onSuccess: () => setShowSuccess(true),
     onClose: () => onCancel?.(),

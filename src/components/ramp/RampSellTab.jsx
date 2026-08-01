@@ -9,6 +9,7 @@ import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
 import RampSellStatus from './RampSellStatus';
 import RampKycGate from './RampKycGate';
+import VerificationTypeModal from '@/components/kyc/VerificationTypeModal';
 import { useKycStatus } from '@/hooks/useKycStatus';
 import { formatQuoteError, formatTransactionError } from '@/lib/quoteErrors';
 
@@ -39,6 +40,8 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   const [creating, setCreating] = useState(false);
   const [txn, setTxn] = useState(null);
   const [kycGate, setKycGate] = useState(false);
+  const [kycSelectOpen, setKycSelectOpen] = useState(false);
+  const [kycType, setKycType] = useState('personal');
 
   const { verified: kycVerified, refresh: refreshKyc } = useKycStatus();
 
@@ -127,8 +130,20 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     let verified = kycVerified;
     if (!verified) verified = await refreshKyc();
     if (verified) { runCreate(); return; }
-    // Not verified → launch the Dojah KYC gate. No Quidax order is created yet.
+    // Not verified → open the verification selection modal. No Quidax order is created yet.
+    setKycSelectOpen(true);
+  };
+
+  // User chose a verification type → launch the matching Dojah widget.
+  const handleSelectContinue = (type) => {
+    setKycType(type);
+    setKycSelectOpen(false);
     setKycGate(true);
+  };
+
+  const handleSelectCancel = () => {
+    setKycSelectOpen(false);
+    setError('Identity verification is required to continue. No deposit details were created.');
   };
 
   // KYC succeeded inside the gate → resume the sell flow with saved form data.
@@ -160,6 +175,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
           <div className="glass rounded-2xl p-4 sm:p-6 border border-border">
             <RampKycGate
               actionLabel="sell order"
+              verificationType={kycType}
               onVerified={handleKycVerified}
               onCancel={handleKycCancel}
             />
@@ -170,6 +186,11 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     }
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+        <VerificationTypeModal
+          open={kycSelectOpen}
+          onContinue={handleSelectContinue}
+          onCancel={handleSelectCancel}
+        />
         <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
           <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
             <CoinIcon legacyTicker={coin} ticker={token} size={24} />

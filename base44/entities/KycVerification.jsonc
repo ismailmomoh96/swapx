@@ -21,9 +21,11 @@
         "nin",
         "selfie",
         "document",
-        "widget"
+        "widget",
+        "personal",
+        "business"
       ],
-      "description": "Type of verification performed"
+      "description": "Type of verification performed (personal = KYC, business = KYB)"
     },
     "reference": {
       "type": "string",
