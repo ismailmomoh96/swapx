@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rampStablecoinAssets } from '@/config/rampConfig';
 import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
@@ -19,7 +19,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
   const [error, setError] = useState('');
 
   const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
-  const { receiveAmount, fee, loading: quoteLoading, error: quoteError, rate, token } = useRampQuote({
+  const { receiveAmount, fee, loading: quoteLoading, error: quoteError, rate, token, lowLiquidity } = useRampQuote({
     amount, currency, coin, side: 'buy',
   });
 
@@ -139,6 +139,12 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
               {quoteError && (
                 <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
               )}
+              {lowLiquidity && (
+                <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                  <span>Low liquidity — Quidax can't quote this network/amount. Try another network or amount.</span>
+                </p>
+              )}
             </>
           )}
         </div>
@@ -160,7 +166,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
 
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!amount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!amount || (!!provider && !isTransfi && lowLiquidity)} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

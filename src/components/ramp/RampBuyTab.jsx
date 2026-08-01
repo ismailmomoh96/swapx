@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
@@ -52,11 +52,18 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
       const res = await base44.functions.invoke('quidaxRamp', {
         action: 'buy-quote', currency: fiatCurrency, token, fiatAmount, network,
       });
+      // Dev-only: log the raw Quidax quote so rate/fee/amount/network can be
+      // compared against the UI. (The backend also logs the full HTTP response.)
+      console.log('[Quidax Buy] raw buy-quote response:', { network, token, fiatAmount, raw: res.data });
       if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else setQuoteError(formatQuoteError({ response: { data: res.data } }));
-    } catch (e) { setQuoteError(formatQuoteError(e)); }
+      else { setQuote(null); setQuoteError(formatQuoteError({ response: { data: res.data } })); }
+    } catch (e) { setQuote(null); setQuoteError(formatQuoteError(e)); }
     setQuoteLoading(false);
   }, [fiatAmount, fiatCurrency, token, network]);
+
+  // No valid live quote for the current amount/network — never let the user
+  // proceed on a stale or estimated price.
+  const lowLiquidity = !!fiatAmount && parseFloat(fiatAmount) > 0 && !quoteLoading && (!quote || !!quoteError);
 
   const skipInitialFetch = useRef(!!initialQuote);
   useEffect(() => {
@@ -181,6 +188,9 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
             <p className="text-xs sm:text-sm text-muted-foreground">{coinObj.symbol} · {networkLabel(network)}</p>
           </div>
         </div>
+        {quote && quote.fee != null && (
+          <p className="text-[11px] text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Rate from Quidax</p>
+        )}
 
         <CountrySelect value={country} onChange={setCountry} />
 
@@ -255,19 +265,25 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
               ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
               : <p className={`text-2xl font-space font-semibold ${quote ? 'text-primary' : 'text-muted-foreground/40'}`}>{quote ? formatCrypto(quote.to_amount) : '0.00'}</p>}
             <p className="text-xs text-muted-foreground mt-0.5">{quote ? `${coinObj.symbol} · ${networkLabel(network)}` : 'Rate at checkout'}</p>
-            {quoteError && !quoteLoading && (
-              <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
+            {quote && quote.fee != null && (
+              <p className="text-[11px] text-muted-foreground/70 mt-0.5">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol}</p>
+            )}
+            {lowLiquidity && (
+              <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                <span>Low liquidity — Quidax can't quote this network/amount. Try another network or amount.</span>
+              </p>
             )}
           </div>
         </div>
       </div>
 
       {quote && !quoteLoading && (
-        <p className="text-xs text-muted-foreground/80 text-center">Rate updated live · Fees included</p>
+        <p className="text-xs text-muted-foreground/80 text-center">Live Quidax rate · Network fee shown separately</p>
       )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!fiatAmount || quoteLoading} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!fiatAmount || quoteLoading || lowLiquidity} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

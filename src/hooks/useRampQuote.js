@@ -27,11 +27,12 @@ export function formatFiat(n) {
  * @param {string}  opts.coin     — legacyTicker e.g. 'usdtbep20'
  * @param {'buy'|'sell'} opts.side
  *
- * @returns {{ receiveAmount:number|null, fee:number|null, rate:number|null, loading:boolean, error:string, token:string }}
+ * @returns {{ receiveAmount:number|null, fee:number|null, rate:number|null, loading:boolean, error:string, lowLiquidity:boolean, token:string }}
  */
 export function useRampQuote({ amount, currency, coin, side }) {
   const [receiveAmount, setReceiveAmount] = useState(null);
   const [fee, setFee] = useState(null);
+  const [rate, setRate] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const reqIdRef = useRef(0);
@@ -47,6 +48,7 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (cached && Date.now() - cached.ts < CACHE_TTL) {
       setReceiveAmount(cached.receiveAmount);
       setFee(cached.fee);
+      setRate(cached.rate);
       setLoading(false);
       setError('');
       return;
@@ -68,21 +70,40 @@ export function useRampQuote({ amount, currency, coin, side }) {
       if (reqId !== reqIdRef.current) return;
 
       const d = res.data?.data;
+      // Dev-only: log the raw Quidax quote so rate/fee/amount/network can be
+      // compared against the UI. (The backend also logs the full HTTP response.)
+      if (import.meta.env.MODE !== 'production') {
+        console.log('[useRampQuote] raw Quidax quote', { side: sd, params, raw: res.data });
+      }
       if (d?.to_amount) {
         const recv = parseFloat(d.to_amount);
-        const f = d.fee != null ? parseFloat(d.fee) : null;
-        cache.set(key, { receiveAmount: recv, fee: f, ts: Date.now() });
+        const f = d.fee != null ? parseFloat(d.fee)
+          : d.blockchain_fee != null ? parseFloat(d.blockchain_fee)
+          : d.network_fee != null ? parseFloat(d.network_fee) : null;
+        // Use the rate Quidax returns — never locally estimate one.
+        const r = d.rate != null ? parseFloat(d.rate)
+          : d.price != null ? parseFloat(d.price)
+          : d.exchange_rate != null ? parseFloat(d.exchange_rate)
+          : d.unit_price != null ? parseFloat(d.unit_price) : null;
+        cache.set(key, { receiveAmount: recv, fee: f, rate: r, ts: Date.now() });
         setReceiveAmount(recv);
         setFee(f);
+        setRate(r);
         setError('');
       } else {
+        // No valid quote — clear everything. Never keep a stale/cached price.
+        setReceiveAmount(null);
+        setFee(null);
+        setRate(null);
         setError(formatQuoteError({ response: { data: res.data } }));
-        // Keep the previous quote displayed if available — only update the error message
       }
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
+      // API failed — never fall back to a cached/previous price.
+      setReceiveAmount(null);
+      setFee(null);
+      setRate(null);
       setError(formatQuoteError(e));
-      // Keep the previous quote displayed if available — only update the error message
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
     }
@@ -92,6 +113,7 @@ export function useRampQuote({ amount, currency, coin, side }) {
     if (!amount || parseFloat(amount) <= 0) {
       setReceiveAmount(null);
       setFee(null);
+      setRate(null);
       setLoading(false);
       setError('');
       return;
@@ -100,12 +122,9 @@ export function useRampQuote({ amount, currency, coin, side }) {
     return () => clearTimeout(t);
   }, [amount, currency, token, net, side, fetchQuote]);
 
-  // Derive the effective exchange rate (fiat per crypto unit)
-  const amt = parseFloat(amount) || 0;
-  let rate = null;
-  if (receiveAmount && amt > 0) {
-    rate = side === 'buy' ? amt / receiveAmount : receiveAmount / amt;
-  }
+  // `rate` comes straight from the Quidax API response (when provided).
+  // We never locally estimate or calculate an exchange rate.
+  const lowLiquidity = !loading && !!amount && parseFloat(amount) > 0 && (!receiveAmount || !!error);
 
-  return { receiveAmount, fee, loading, error, rate, token };
+  return { receiveAmount, fee, rate, loading, error, lowLiquidity, token };
 }
