@@ -120,7 +120,12 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   };
 
   if (step === 3 && txn) {
-    return <RampSellStatus reference={txn.merchantReference || txn.reference} country={country} initialData={txn} onNew={reset} />;
+    return (
+      <div className="space-y-4">
+        <RampSellStatus reference={txn.merchantReference || txn.reference} country={country} initialData={txn} />
+        <Button variant="outline" onClick={reset} className="w-full">New Transaction</Button>
+      </div>
+    );
   }
 
   if (step === 2) {
