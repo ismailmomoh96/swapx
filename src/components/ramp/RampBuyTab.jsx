@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState } from 'react';
 import { ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
@@ -11,7 +11,8 @@ import RampTransactionStatus from './RampTransactionStatus';
 import RampKycGate from './RampKycGate';
 import VerificationTypeModal from '@/components/kyc/VerificationTypeModal';
 import { useKycStatus } from '@/hooks/useKycStatus';
-import { formatQuoteError, formatTransactionError } from '@/lib/quoteErrors';
+import { formatTransactionError } from '@/lib/quoteErrors';
+import { useRampQuote, formatFiat } from '@/hooks/useRampQuote';
 
 function formatCrypto(n) {
   if (!n) return null;
@@ -23,14 +24,11 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const [country, setCountry] = useState(initialCurrency ? countryByCurrency(initialCurrency).code : 'NG');
   const [coin, setCoin] = useState(initialCoin && parseRampAsset(initialCoin).network ? initialCoin : 'usdtbep20');
   const [fiatAmount, setFiatAmount] = useState(initialAmount || '');
-  const [quote, setQuote] = useState(initialQuote || null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
   const [wallet, setWallet] = useState('');
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
-  const [quoteError, setQuoteError] = useState('');
   const [creating, setCreating] = useState(false);
   const [txn, setTxn] = useState(null);
   const [kycGate, setKycGate] = useState(false);
@@ -44,33 +42,13 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const coinObj = coinByCode(token);
   const fiatSymbol = fiatCurrency === 'ngn' ? '₦' : '₵';
 
-  const fetchQuote = useCallback(async () => {
-    if (!fiatAmount || parseFloat(fiatAmount) <= 0) { setQuote(null); setQuoteError(''); return; }
-    setQuoteLoading(true);
-    setQuoteError('');
-    try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action: 'buy-quote', currency: fiatCurrency, token, fiatAmount, network,
-      });
-      // Dev-only: log the raw Quidax quote so rate/fee/amount/network can be
-      // compared against the UI. (The backend also logs the full HTTP response.)
-      console.log('[Quidax Buy] raw buy-quote response:', { network, token, fiatAmount, raw: res.data });
-      if (res.data?.data?.to_amount) setQuote(res.data.data);
-      else { setQuote(null); setQuoteError(formatQuoteError({ response: { data: res.data } })); }
-    } catch (e) { setQuote(null); setQuoteError(formatQuoteError(e)); }
-    setQuoteLoading(false);
-  }, [fiatAmount, fiatCurrency, token, network]);
-
-  // No valid live quote for the current amount/network — never let the user
-  // proceed on a stale or estimated price.
-  const lowLiquidity = !!fiatAmount && parseFloat(fiatAmount) > 0 && !quoteLoading && (!quote || !!quoteError);
-
-  const skipInitialFetch = useRef(!!initialQuote);
-  useEffect(() => {
-    if (skipInitialFetch.current) { skipInitialFetch.current = false; return; }
-    const t = setTimeout(fetchQuote, 700);
-    return () => clearTimeout(t);
-  }, [fetchQuote]);
+  // Single shared live-quote service (Buy & Sell use the same hook). Every
+  // quote comes straight from the Quidax Quote API — no caching, estimating,
+  // or deriving from liquidity. Re-fetches on amount/currency/asset/network
+  // change and auto-refreshes before a quote can expire.
+  const { quote, loading: quoteLoading, error: quoteError, lowLiquidity, rate } = useRampQuote({
+    amount: fiatAmount, currency: fiatCurrency, coin, side: 'buy', initialQuote,
+  });
 
   const handleContinue = () => {
     if (!fiatAmount || parseFloat(fiatAmount) <= 0) return setError('Enter a valid amount');
@@ -145,7 +123,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
 
   const reset = () => {
     if (onBack) { onBack(); return; }
-    setStep(1); setTxn(null); setFiatAmount(''); setWallet(''); setQuote(null); setError('');
+    setStep(1); setTxn(null); setFiatAmount(''); setWallet(''); setError('');
   };
 
   if (step === 3 && txn) {
@@ -188,8 +166,11 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
             <p className="text-xs sm:text-sm text-muted-foreground">{coinObj.symbol} · {networkLabel(network)}</p>
           </div>
         </div>
+        {quote && rate != null && (
+          <p className="text-[11px] text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
+        )}
         {quote && quote.fee != null && (
-          <p className="text-[11px] text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Rate from Quidax</p>
+          <p className="text-[11px] text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Network: {networkLabel(network)}</p>
         )}
 
         <CountrySelect value={country} onChange={setCountry} />
@@ -265,13 +246,16 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
               ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
               : <p className={`text-2xl font-space font-semibold ${quote ? 'text-primary' : 'text-muted-foreground/40'}`}>{quote ? formatCrypto(quote.to_amount) : '0.00'}</p>}
             <p className="text-xs text-muted-foreground mt-0.5">{quote ? `${coinObj.symbol} · ${networkLabel(network)}` : 'Rate at checkout'}</p>
+            {quote && rate != null && (
+              <p className="text-[11px] text-muted-foreground/70 mt-0.5">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()}</p>
+            )}
             {quote && quote.fee != null && (
               <p className="text-[11px] text-muted-foreground/70 mt-0.5">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol}</p>
             )}
             {lowLiquidity && (
               <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                <span>Low liquidity — Quidax can't quote this network/amount. Try another network or amount.</span>
+                <span>{quoteError || 'Insufficient liquidity for this amount. Try another network or amount.'}</span>
               </p>
             )}
           </div>

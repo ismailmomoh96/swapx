@@ -3,10 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { parseRampAsset } from '@/config/rampConfig';
 import { formatQuoteError } from '@/lib/quoteErrors';
 
-const CACHE_TTL = 30_000; // 30 seconds
-const DEBOUNCE_MS = 400;
-
-const cache = new Map();
+const DEBOUNCE_MS = 500;
+const REFRESH_MS = 30_000; // re-fetch the live quote before it can expire
 
 export function formatCrypto(n) {
   if (n == null || isNaN(n)) return '0.00';
@@ -19,112 +17,107 @@ export function formatFiat(n) {
 }
 
 /**
- * Live quote hook for the homepage Buy/Sell tabs.
+ * Single shared live-quote service for Buy AND Sell (homepage + in-flow tabs).
  *
- * @param {object}  opts
- * @param {string}  opts.amount   — user-entered amount (fiat for buy, crypto for sell)
- * @param {string}  opts.currency — 'ngn' | 'ghs'
- * @param {string}  opts.coin     — legacyTicker e.g. 'usdtbep20'
- * @param {'buy'|'sell'} opts.side
+ * Every quote comes straight from the Quidax Quote API — nothing is cached,
+ * estimated, or derived from wallet balances or liquidity. The exchange rate
+ * is taken from the API's rate field when present, otherwise computed directly
+ * from the quote's own to_amount and the input amount.
  *
- * @returns {{ receiveAmount:number|null, fee:number|null, rate:number|null, loading:boolean, error:string, lowLiquidity:boolean, token:string }}
+ * Re-fetches on every input change (amount, fiat currency, crypto asset,
+ * network, side) and auto-refreshes periodically so a quote never goes stale.
+ * On any API failure the previous quote is cleared and the provider's actual
+ * error is surfaced — never a fallback/estimated price.
  */
-export function useRampQuote({ amount, currency, coin, side }) {
-  const [receiveAmount, setReceiveAmount] = useState(null);
-  const [fee, setFee] = useState(null);
-  const [rate, setRate] = useState(null);
+export function useRampQuote({ amount, currency, coin, side, initialQuote = null }) {
+  const { token, network } = parseRampAsset(coin);
+  const net = network || 'bep20';
+
+  // Seed from an optional initial quote (e.g. carried over from the homepage).
+  const initRecv = initialQuote?.to_amount != null ? parseFloat(initialQuote.to_amount) : null;
+  const initFee = initialQuote?.fee != null ? parseFloat(initialQuote.fee) : null;
+  const initAmt = parseFloat(amount);
+  const initRate = initialQuote?.rate != null ? parseFloat(initialQuote.rate)
+    : initialQuote?.price != null ? parseFloat(initialQuote.price)
+    : (initRecv != null && initRecv > 0 && initAmt > 0)
+      ? (side === 'buy' ? initAmt / initRecv : initRecv / initAmt)
+      : null;
+
+  const [quote, setQuote] = useState(initialQuote || null);
+  const [receiveAmount, setReceiveAmount] = useState(initRecv);
+  const [fee, setFee] = useState(initFee);
+  const [rate, setRate] = useState(initRate);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const reqIdRef = useRef(0);
 
-  const { token, network } = parseRampAsset(coin);
-  const net = network || 'bep20';
+  const applyQuote = useCallback((d, amt, sd) => {
+    const recv = parseFloat(d.to_amount);
+    const f = d.fee != null ? parseFloat(d.fee)
+      : d.blockchain_fee != null ? parseFloat(d.blockchain_fee)
+      : d.network_fee != null ? parseFloat(d.network_fee) : null;
+    // Prefer the rate Quidax returns; otherwise derive it directly from the
+    // quote's to_amount and the input amount — never from balances/liquidity.
+    let r = d.rate != null ? parseFloat(d.rate)
+      : d.price != null ? parseFloat(d.price)
+      : d.exchange_rate != null ? parseFloat(d.exchange_rate)
+      : d.unit_price != null ? parseFloat(d.unit_price) : null;
+    if (r == null && recv > 0 && amt > 0) {
+      r = sd === 'buy' ? amt / recv : recv / amt;
+    }
+    setQuote(d); setReceiveAmount(recv); setFee(f); setRate(r); setError('');
+  }, []);
+
+  const clearQuote = useCallback(() => {
+    setQuote(null); setReceiveAmount(null); setFee(null); setRate(null);
+  }, []);
 
   const fetchQuote = useCallback(async (amt, cur, tok, netw, sd) => {
-    const key = `${sd}:${amt}:${cur}:${tok}:${netw}`;
-
-    // Return cached result if fresh
-    const cached = cache.get(key);
-    if (cached && Date.now() - cached.ts < CACHE_TTL) {
-      setReceiveAmount(cached.receiveAmount);
-      setFee(cached.fee);
-      setRate(cached.rate);
-      setLoading(false);
-      setError('');
-      return;
-    }
-
     const reqId = ++reqIdRef.current;
-    setLoading(true);
-    setError('');
-
+    setLoading(true); setError('');
     try {
       const action = sd === 'buy' ? 'buy-quote' : 'sell-quote';
       const params = sd === 'buy'
         ? { action, currency: cur, token: tok, fiatAmount: amt, network: netw }
         : { action, token: tok, currency: cur, tokenAmount: amt, network: netw };
-
       const res = await base44.functions.invoke('quidaxRamp', params);
-
-      // Ignore stale responses from slower in-flight requests
-      if (reqId !== reqIdRef.current) return;
-
+      if (reqId !== reqIdRef.current) return; // ignore stale in-flight responses
       const d = res.data?.data;
       // Dev-only: log the raw Quidax quote so rate/fee/amount/network can be
       // compared against the UI. (The backend also logs the full HTTP response.)
       if (import.meta.env.MODE !== 'production') {
         console.log('[useRampQuote] raw Quidax quote', { side: sd, params, raw: res.data });
       }
-      if (d?.to_amount) {
-        const recv = parseFloat(d.to_amount);
-        const f = d.fee != null ? parseFloat(d.fee)
-          : d.blockchain_fee != null ? parseFloat(d.blockchain_fee)
-          : d.network_fee != null ? parseFloat(d.network_fee) : null;
-        // Use the rate Quidax returns — never locally estimate one.
-        const r = d.rate != null ? parseFloat(d.rate)
-          : d.price != null ? parseFloat(d.price)
-          : d.exchange_rate != null ? parseFloat(d.exchange_rate)
-          : d.unit_price != null ? parseFloat(d.unit_price) : null;
-        cache.set(key, { receiveAmount: recv, fee: f, rate: r, ts: Date.now() });
-        setReceiveAmount(recv);
-        setFee(f);
-        setRate(r);
-        setError('');
-      } else {
-        // No valid quote — clear everything. Never keep a stale/cached price.
-        setReceiveAmount(null);
-        setFee(null);
-        setRate(null);
-        setError(formatQuoteError({ response: { data: res.data } }));
-      }
+      if (d?.to_amount) applyQuote(d, parseFloat(amt), sd);
+      else { clearQuote(); setError(formatQuoteError({ response: { data: res.data } })); }
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
       // API failed — never fall back to a cached/previous price.
-      setReceiveAmount(null);
-      setFee(null);
-      setRate(null);
+      clearQuote();
       setError(formatQuoteError(e));
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
     }
-  }, []);
+  }, [applyQuote, clearQuote]);
 
+  // Re-fetch on every relevant input change (amount, currency, asset, network, side).
   useEffect(() => {
-    if (!amount || parseFloat(amount) <= 0) {
-      setReceiveAmount(null);
-      setFee(null);
-      setRate(null);
-      setLoading(false);
-      setError('');
-      return;
-    }
+    if (!amount || parseFloat(amount) <= 0) { clearQuote(); setLoading(false); setError(''); return; }
     const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);
     return () => clearTimeout(t);
+  }, [amount, currency, token, net, side, fetchQuote, clearQuote]);
+
+  // Keep the quote live — re-fetch periodically so it never goes stale while
+  // displayed (handles quote expiry automatically, including across tab idle).
+  useEffect(() => {
+    if (!amount || parseFloat(amount) <= 0) return;
+    const id = setInterval(() => fetchQuote(amount, currency, token, net, side), REFRESH_MS);
+    return () => clearInterval(id);
   }, [amount, currency, token, net, side, fetchQuote]);
 
-  // `rate` comes straight from the Quidax API response (when provided).
-  // We never locally estimate or calculate an exchange rate.
+  // No valid live quote for the current amount/network — never let the user
+  // proceed on a stale or estimated price.
   const lowLiquidity = !loading && !!amount && parseFloat(amount) > 0 && (!receiveAmount || !!error);
 
-  return { receiveAmount, fee, rate, loading, error, lowLiquidity, token };
+  return { quote, receiveAmount, fee, rate, loading, error, lowLiquidity, token, network: net };
 }
