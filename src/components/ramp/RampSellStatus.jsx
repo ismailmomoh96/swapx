@@ -56,23 +56,31 @@ export default function RampSellStatus({ reference, country = 'NG', initialData 
 
   const fetchStatus = async () => {
     setLoading(true); setPollError('');
+    // ALWAYS poll with the merchant_reference (SWX-RAMP-…).
+    const mr = txnRef.current?.merchantReference || initialData?.merchantReference || merchantReference || '';
+    const reqPayload = { action: 'track-off-ramp', merchantReference: mr, reference: mr };
+    console.log('[Quidax Sell] poll →', { action: 'track-off-ramp', merchantReference: mr, referenceProp: reference, initialDataMr: initialData?.merchantReference, txnMr: txnRef.current?.merchantReference });
+    if (!mr) {
+      const reason = 'Merchant reference missing — cannot poll.';
+      console.error('[Quidax Sell] UI falling back to "Couldn\'t refresh status" because:', reason);
+      setPollError(reason);
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action: 'track-off-ramp',
-        merchantReference,
-        reference: merchantReference,
-      });
+      const res = await base44.functions.invoke('quidaxRamp', reqPayload);
       const d = res.data;
+      console.log('[Quidax Sell] poll ←', { ok: d?.ok, status: d?.status, rampStatus: d?.rampStatus, httpStatus: d?.httpStatus, error: d?.error, raw: d?.raw });
       if (d?.ok) {
         setTxn(prev => ({ ...prev, ...d, reference: prev?.reference || d.reference }));
       } else {
         const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Could not refresh status');
-        console.error('[Quidax Sell] status polling failed:', { stage: d?.stage, error: realError });
+        console.error('[Quidax Sell] UI falling back to "Couldn\'t refresh status" because backend returned ok=false:', { stage: d?.stage, action: 'track-off-ramp', merchantReference: mr, error: realError, httpStatus: d?.httpStatus, detail: d?.detail });
         if (txnRef.current) setPollError(realError);
       }
     } catch (e) {
       const realError = formatTransactionError(e);
-      console.error('[Quidax Sell] status polling error:', realError);
+      console.error('[Quidax Sell] UI falling back to "Couldn\'t refresh status" because invoke threw:', { action: 'track-off-ramp', merchantReference: mr, message: e?.message, error: realError, stack: e?.stack, httpStatus: e?.response?.status, response: e?.response?.data });
       if (txnRef.current) setPollError(realError);
     }
     setLoading(false);

@@ -40,25 +40,35 @@ export default function RampTransactionStatus({ reference, side, initialData }) 
   const fetchStatus = async () => {
     setLoading(true); setError(''); setPollError('');
     const action = side === 'buy' ? 'track-on-ramp' : 'track-off-ramp';
+    // ALWAYS poll with the merchant_reference (SWX-RAMP-…). The `reference` prop
+    // for buy is the Quidax TRX- ref, which the status endpoint 404s on — never
+    // fall back to it. Derive merchantReference only from stored txn data.
+    const mr = txnRef.current?.merchantReference || initialData?.merchantReference || '';
+    const reqPayload = { action, merchantReference: mr, reference: mr };
+    console.log('[Quidax Buy] poll →', { action, merchantReference: mr, referenceProp: reference, initialDataMr: initialData?.merchantReference, txnMr: txnRef.current?.merchantReference });
+    if (!mr) {
+      const reason = 'Merchant reference missing — cannot poll (reference prop was a Quidax TRX- ref, not the merchant_reference).';
+      console.error('[Quidax Buy] UI falling back to "Couldn\'t refresh status" because:', reason);
+      if (txnRef.current) setPollError(reason); else setError(reason);
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await base44.functions.invoke('quidaxRamp', {
-        action,
-        reference,
-        merchantReference: txnRef.current?.merchantReference || initialData?.merchantReference || reference,
-      });
+      const res = await base44.functions.invoke('quidaxRamp', reqPayload);
       const d = res.data;
+      console.log('[Quidax Buy] poll ←', { ok: d?.ok, status: d?.status, rampStatus: d?.rampStatus, httpStatus: d?.httpStatus, error: d?.error, raw: d?.raw });
       if (d?.ok) {
         // Merge so bank details + the displayed reference survive status refreshes.
         setTxn(prev => ({ ...prev, ...d, reference: prev?.reference || d.reference }));
       } else {
         const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Could not refresh status');
-        console.error('[Quidax Ramp] status polling failed:', { stage: d?.stage || 'transaction status polling', action, reference, error: realError, httpStatus: d?.httpStatus, detail: d?.detail });
+        console.error('[Quidax Buy] UI falling back to "Couldn\'t refresh status" because backend returned ok=false:', { stage: d?.stage || 'transaction status polling', action, merchantReference: mr, error: realError, httpStatus: d?.httpStatus, detail: d?.detail });
         // A failed refresh must NOT discard an already-created transaction.
         if (txnRef.current) setPollError(realError); else setError(realError);
       }
     } catch (e) {
       const realError = formatTransactionError(e);
-      console.error('[Quidax Ramp] status polling error:', { stage: 'transaction status polling', action, reference, error: realError, httpStatus: e?.response?.status, response: e?.response?.data });
+      console.error('[Quidax Buy] UI falling back to "Couldn\'t refresh status" because invoke threw:', { action, merchantReference: mr, message: e?.message, error: realError, stack: e?.stack, httpStatus: e?.response?.status, response: e?.response?.data });
       if (txnRef.current) setPollError(realError); else setError(realError);
     }
     setLoading(false);

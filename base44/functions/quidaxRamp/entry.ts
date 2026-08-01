@@ -129,8 +129,12 @@ class RampClient {
       opts.body = JSON.stringify(body);
     }
 
-    // ── Before the API call: log endpoint, HTTP method, request payload (secrets masked) ──
+    // ── Before the API call: log endpoint, HTTP method, request headers + payload (secrets masked) ──
     console.log(`[QuidaxRamp] → ${method} ${url}`);
+    const maskedReqHeaders = { ...headers };
+    if (maskedReqHeaders['x-private-key']) maskedReqHeaders['x-private-key'] = maskKey(maskedReqHeaders['x-private-key']);
+    if (maskedReqHeaders['x-public-key']) maskedReqHeaders['x-public-key'] = maskKey(maskedReqHeaders['x-public-key']);
+    console.log(`[QuidaxRamp] Request headers (secrets masked): ${JSON.stringify(maskedReqHeaders)}`);
     if (body != null) {
       console.log(`[QuidaxRamp] Request payload (secrets masked): ${JSON.stringify(this._maskSecrets(body))}`);
     }
@@ -558,9 +562,15 @@ Deno.serve(async (req) => {
       // ── Status tracking ──────────────────────────────────────────────────────
       case 'track-on-ramp': {
         // The requery endpoint expects the merchant_reference (SWX-RAMP-…),
-        // NOT the Quidax reference (TRX-…).
+        // NOT the Quidax reference (TRX-…). Reject TRX- references explicitly
+        // so a missing merchantReference surfaces a clear error instead of a 404.
         const reference = body.merchantReference || body.reference;
+        console.log(`[QuidaxRamp] status poll: action=track-on-ramp side=buy merchant_reference=${reference} endpoint=GET /merchants/on_ramp_transaction/${reference}`);
         if (!reference) return Response.json({ ok: false, error: 'Reference required' }, { status: 400 });
+        if (typeof reference === 'string' && reference.startsWith('TRX-')) {
+          console.error(`[QuidaxRamp] status poll rejected: merchant_reference missing, got Quidax TRX- ref instead: ${reference}`);
+          return Response.json({ ok: false, error: 'Merchant reference missing — cannot poll with Quidax transaction reference', stage: 'transaction status polling' }, { status: 400 });
+        }
         const endpoint = `/merchants/on_ramp_transaction/${reference}`;
         const { status, data } = await client.getOnRampTransaction({ reference });
         if (status !== 200) {
@@ -570,6 +580,7 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
         }
         const txn = extractTxn(data, 'buy');
+        console.log(`[QuidaxRamp] status poll OK: action=track-on-ramp merchant_reference=${reference} http=${status} rampStatus=${txn.rampStatus} status=${txn.status}`);
         // The requery response does NOT include bank details; merge them back
         // from the persisted order (stored at initiate time from the confirm call).
         let bankDetails = {};
@@ -605,7 +616,12 @@ Deno.serve(async (req) => {
       case 'track-off-ramp': {
         // The requery endpoint expects the merchant_reference (SWX-RAMP-…).
         const reference = body.merchantReference || body.reference;
+        console.log(`[QuidaxRamp] status poll: action=track-off-ramp side=sell merchant_reference=${reference} endpoint=GET /merchants/off_ramp_transaction/${reference}`);
         if (!reference) return Response.json({ ok: false, error: 'Reference required' }, { status: 400 });
+        if (typeof reference === 'string' && reference.startsWith('TRX-')) {
+          console.error(`[QuidaxRamp] status poll rejected: merchant_reference missing, got Quidax TRX- ref instead: ${reference}`);
+          return Response.json({ ok: false, error: 'Merchant reference missing — cannot poll with Quidax transaction reference', stage: 'transaction status polling' }, { status: 400 });
+        }
         const endpoint = `/merchants/off_ramp_transaction/${reference}`;
         const { status, data } = await client.getOffRampTransaction({ reference });
         if (status !== 200) {
@@ -615,6 +631,7 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: quidaxMsg || 'Failed to fetch transaction', detail: data, stage: 'transaction status polling', httpStatus: status }, { status: 502 });
         }
         const txn = extractTxn(data, 'sell');
+        console.log(`[QuidaxRamp] status poll OK: action=track-off-ramp merchant_reference=${reference} http=${status} rampStatus=${txn.rampStatus} status=${txn.status}`);
 
         // The requery response may omit the deposit address / memo / bank
         // details / fees — merge them back from the persisted order.
