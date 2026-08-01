@@ -8,6 +8,8 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
 import RampTransactionStatus from './RampTransactionStatus';
+import RampKycGate from './RampKycGate';
+import { useKycStatus } from '@/hooks/useKycStatus';
 import { formatQuoteError, formatTransactionError } from '@/lib/quoteErrors';
 
 function formatCrypto(n) {
@@ -30,6 +32,9 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const [quoteError, setQuoteError] = useState('');
   const [creating, setCreating] = useState(false);
   const [txn, setTxn] = useState(null);
+  const [kycGate, setKycGate] = useState(false);
+
+  const { verified: kycVerified, refresh: refreshKyc } = useKycStatus();
 
   const fiatCurrency = countryByCode(country).currency;
   const { token, network } = parseRampAsset(coin);
@@ -62,9 +67,9 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     setError(''); setStep(2);
   };
 
-  const handleCreate = async () => {
-    if (!wallet.trim()) return setError('Wallet address required');
-    if (!email.trim()) return setError('Email required');
+  // Creates the Quidax buy order. Only ever called AFTER successful KYC
+  // (or once the user is already verified). Never reached without it.
+  const runCreate = async () => {
     setError(''); setCreating(true);
     const payload = {
       action: 'initiate-buy',
@@ -91,6 +96,31 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     finally { setCreating(false); }
   };
 
+  // Buy Now → validate form, ensure KYC, then create the Quidax order.
+  const handleBuyNow = async () => {
+    if (!wallet.trim()) return setError('Wallet address required');
+    if (!email.trim()) return setError('Email required');
+    setError('');
+    let verified = kycVerified;
+    if (!verified) verified = await refreshKyc();
+    if (verified) { runCreate(); return; }
+    // Not verified → launch the Dojah KYC gate. No Quidax order is created yet.
+    setKycGate(true);
+  };
+
+  // KYC succeeded inside the gate → resume the buy flow with saved form data.
+  const handleKycVerified = () => {
+    setKycGate(false);
+    refreshKyc();
+    runCreate();
+  };
+
+  // KYC cancelled/failed → stop. No Quidax order is created.
+  const handleKycCancel = () => {
+    setKycGate(false);
+    setError('Identity verification is required to continue. No payment details were created.');
+  };
+
   const reset = () => {
     if (onBack) { onBack(); return; }
     setStep(1); setTxn(null); setFiatAmount(''); setWallet(''); setQuote(null); setError('');
@@ -101,6 +131,20 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   }
 
   if (step === 2) {
+    if (kycGate) {
+      return (
+        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+          <div className="glass rounded-2xl p-4 sm:p-6 border border-border">
+            <RampKycGate
+              actionLabel="buy order"
+              onVerified={handleKycVerified}
+              onCancel={handleKycCancel}
+            />
+          </div>
+          <Button variant="outline" onClick={() => { setKycGate(false); setStep(1); }} className="w-full h-11">Back</Button>
+        </motion.div>
+      );
+    }
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
         <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
@@ -146,7 +190,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
 
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => onBack ? onBack() : setStep(1)} className="flex-1 h-11">Back</Button>
-          <Button onClick={handleCreate} disabled={creating || !wallet || !email} className="flex-1 h-11 font-semibold glow-cyan">
+          <Button onClick={handleBuyNow} disabled={creating || !wallet || !email} className="flex-1 h-11 font-semibold glow-cyan">
             {creating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
             {creating ? 'Creating…' : 'Buy Now'}
           </Button>

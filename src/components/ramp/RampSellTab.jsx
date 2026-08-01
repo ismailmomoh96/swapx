@@ -8,6 +8,8 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
 import { CountrySelect } from './RampSelectFields';
 import RampSellStatus from './RampSellStatus';
+import RampKycGate from './RampKycGate';
+import { useKycStatus } from '@/hooks/useKycStatus';
 import { formatQuoteError, formatTransactionError } from '@/lib/quoteErrors';
 
 function formatFiat(n, currency) {
@@ -36,6 +38,9 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   const [quoteError, setQuoteError] = useState('');
   const [creating, setCreating] = useState(false);
   const [txn, setTxn] = useState(null);
+  const [kycGate, setKycGate] = useState(false);
+
+  const { verified: kycVerified, refresh: refreshKyc } = useKycStatus();
 
   const fiatCurrency = countryByCode(country).currency;
   const { token, network } = parseRampAsset(coin);
@@ -83,11 +88,9 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     setError(''); setStep(2);
   };
 
-  const handleCreate = async () => {
-    if (!firstName.trim() || !lastName.trim()) return setError('Enter the account holder name');
-    if (!bankCode) return setError('Select your bank');
-    if (!accountNumber.trim()) return setError('Enter your account number');
-    if (!email.trim()) return setError('Email required');
+  // Creates the Quidax sell order. Only ever called AFTER successful KYC
+  // (or once the user is already verified). Never reached without it.
+  const runCreate = async () => {
     setError(''); setCreating(true);
     const payload = {
       action: 'initiate-sell',
@@ -114,6 +117,33 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     finally { setCreating(false); }
   };
 
+  // Sell Now → validate form, ensure KYC, then create the Quidax sell order.
+  const handleSellNow = async () => {
+    if (!firstName.trim() || !lastName.trim()) return setError('Enter the account holder name');
+    if (!bankCode) return setError('Select your bank');
+    if (!accountNumber.trim()) return setError('Enter your account number');
+    if (!email.trim()) return setError('Email required');
+    setError('');
+    let verified = kycVerified;
+    if (!verified) verified = await refreshKyc();
+    if (verified) { runCreate(); return; }
+    // Not verified → launch the Dojah KYC gate. No Quidax order is created yet.
+    setKycGate(true);
+  };
+
+  // KYC succeeded inside the gate → resume the sell flow with saved form data.
+  const handleKycVerified = () => {
+    setKycGate(false);
+    refreshKyc();
+    runCreate();
+  };
+
+  // KYC cancelled/failed → stop. No Quidax order is created.
+  const handleKycCancel = () => {
+    setKycGate(false);
+    setError('Identity verification is required to continue. No deposit details were created.');
+  };
+
   const reset = () => {
     if (onBack) { onBack(); return; }
     setStep(1); setTxn(null); setCryptoAmount(''); setQuote(null); setError('');
@@ -124,6 +154,20 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   }
 
   if (step === 2) {
+    if (kycGate) {
+      return (
+        <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+          <div className="glass rounded-2xl p-4 sm:p-6 border border-border">
+            <RampKycGate
+              actionLabel="sell order"
+              onVerified={handleKycVerified}
+              onCancel={handleKycCancel}
+            />
+          </div>
+          <Button variant="outline" onClick={() => { setKycGate(false); setStep(1); }} className="w-full h-11">Back</Button>
+        </motion.div>
+      );
+    }
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
         <div className="bg-secondary/40 rounded-2xl p-3 sm:p-4 border border-border flex items-center justify-between gap-2">
@@ -188,7 +232,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
 
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => onBack ? onBack() : setStep(1)} className="flex-1 h-11">Back</Button>
-          <Button onClick={handleCreate} disabled={creating || !email || !bankCode || !accountNumber || !firstName || !lastName}
+          <Button onClick={handleSellNow} disabled={creating || !email || !bankCode || !accountNumber || !firstName || !lastName}
             className="flex-1 h-11 font-semibold bg-accent hover:bg-accent/90 text-white">
             {creating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
             {creating ? 'Creating…' : 'Continue'}
