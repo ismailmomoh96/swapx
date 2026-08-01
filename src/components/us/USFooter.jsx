@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeftRight, ShoppingCart, TrendingDown, Search, Zap } from 'lucide-react';
+import TechnologyPartners from './TechnologyPartners';
 
 const TRUST_SIGNALS = [
   { label: 'Non-Custodial' },
@@ -127,6 +128,9 @@ export default function USFooter() {
           </div>
         </div>
       </div>
+
+      {/* ── Technology & Liquidity Partners ─────────────────── */}
+      <TechnologyPartners />
 
       {/* ── Bottom Bar ───────────────────────────────────────── */}
       <div className="max-w-6xl mx-auto px-6">
