@@ -6,7 +6,7 @@ import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
 import CoinPicker from '@/components/swap/CoinPicker';
 import BuySellProviderSelector from '@/components/swap/BuySellProviderSelector';
 import TransFiAssetPicker from '@/components/transfi/TransFiAssetPicker';
-import TransfiFiatPicker from '@/components/transfi/TransfiFiatPicker';
+import TransfiCountryPicker from '@/components/transfi/TransfiCountryPicker';
 import { useRampQuote, formatFiat, formatCrypto } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
@@ -89,7 +89,7 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
       <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
         {(isTransfi || noProvider) ? (
-          <TransfiFiatPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} placement="top" />
+          <TransfiCountryPicker fiats={tf.fiats} value={tf.fiatCurrency} onChange={tf.setFiatCurrency} placement="top" />
         ) : (
           <RampCurrencyPicker value={currency} onChange={setCurrency} />
         )}

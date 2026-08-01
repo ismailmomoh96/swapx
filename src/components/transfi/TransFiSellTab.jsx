@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { transfiProvider } from '@/providers/transfi';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
 import TransFiAssetPicker from './TransFiAssetPicker';
-import TransfiFiatPicker from './TransfiFiatPicker';
+import TransfiCountryPicker from './TransfiCountryPicker';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 
 function formatFiat(n, code) {
@@ -118,7 +118,7 @@ export default function TransFiSellTab() {
               ? <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
               : <span>{estFiat != null ? formatFiat(estFiat, fiatCurrency) : '0.00'}</span>}
           </div>
-          <TransfiFiatPicker fiats={fiats} value={fiatCurrency} onChange={setFiatCurrency} placement="top" />
+          <TransfiCountryPicker fiats={fiats} value={fiatCurrency} onChange={setFiatCurrency} placement="top" />
         </div>
       </div>
 

@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { Globe, ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FlagIcon } from '@/components/transfi/TransfiFiatPicker';
 
 const LANGUAGES = [
-  { id: 'en-us', code: 'en', flagCode: 'USD', label: 'English' },
+  { id: 'en-us', code: 'en', flagCode: 'US', label: 'English' },
   { id: 'es', code: 'es', flagCode: 'ES', label: 'Español' },
   { id: 'fr', code: 'fr', flagCode: 'FR', label: 'Français' },
   { id: 'de', code: 'de', flagCode: 'DE', label: 'Deutsch' },
@@ -16,6 +15,22 @@ const LANGUAGES = [
   { id: 'ja', code: 'ja', flagCode: 'JP', label: '日本語' },
   { id: 'ko', code: 'ko', flagCode: 'KR', label: '한국어' },
 ];
+
+// Circular official flag (flagcdn SVG) with a globe fallback on error.
+function LangFlag({ code, size = 18 }) {
+  const [err, setErr] = useState(false);
+  useEffect(() => { setErr(false); }, [code]);
+  if (err || !code) return <Globe style={{ width: size, height: size }} className="text-muted-foreground flex-shrink-0" />;
+  return (
+    <img
+      src={`https://flagcdn.com/${code.toLowerCase()}.svg`}
+      alt={code}
+      onError={() => setErr(true)}
+      style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+      className="ring-1 ring-border bg-secondary"
+    />
+  );
+}
 
 const STORAGE_KEY = 'swapx_lang';
 const DEFAULT_ID = 'en-us';
@@ -123,7 +138,7 @@ export default function LanguageSwitcher() {
           className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-all duration-200"
           title="Change language"
         >
-          <FlagIcon code={activeLang.flagCode} size={18} />
+          <LangFlag code={activeLang.flagCode} size={18} />
           <span className="text-xs font-medium hidden sm:block max-w-[140px] truncate">
             {activeLang.label}
           </span>
@@ -149,7 +164,7 @@ export default function LanguageSwitcher() {
                     className="w-full text-left px-4 py-2.5 text-sm text-foreground hover:bg-secondary transition-colors flex items-center justify-between group"
                   >
                     <span className="flex items-center gap-2.5">
-                      <FlagIcon code={lang.flagCode} size={18} />
+                      <LangFlag code={lang.flagCode} size={18} />
                       <span>{lang.label}</span>
                     </span>
                     {active === lang.id && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
