@@ -289,6 +289,56 @@ function extractQuidaxMessage(data) {
   try { return JSON.stringify(data); } catch { return String(data); }
 }
 
+// ── Capability discovery helpers (used by action: 'capabilities') ────────────
+function _toList(v) {
+  if (!v) return [];
+  if (Array.isArray(v)) return v;
+  if (Array.isArray(v.data)) return v.data;
+  if (Array.isArray(v.items)) return v.items;
+  if (v.data && typeof v.data === 'object') return Object.values(v.data);
+  return [];
+}
+function normalizeFiats(v) {
+  return _toList(v).map(x => {
+    if (typeof x === 'string') return { code: x.toLowerCase(), source: 'live' };
+    return { code: String(x.code || x.currency || x.iso || '').toLowerCase(), name: x.name || x.currency_name || '', source: 'live' };
+  }).filter(x => x.code);
+}
+function normalizeCountries(v) {
+  return _toList(v).map(x => {
+    if (typeof x === 'string') return { code: x.toUpperCase(), source: 'live' };
+    return { code: String(x.code || x.iso || x.country || x.id || '').toUpperCase(), name: x.name || x.country_name || '', source: 'live' };
+  }).filter(x => x.code);
+}
+function normalizeAssets(v) {
+  return _toList(v).map(x => {
+    const code = String(x.code || x.symbol || x.ticker || x.currency || '').toLowerCase();
+    const nets = x.networks || x.network || [];
+    const networks = Array.isArray(nets)
+      ? nets.map(n => typeof n === 'string' ? n : String(n.code || n.network || '')).filter(Boolean)
+      : (nets ? [String(nets)] : []);
+    return { code, name: x.name || '', networks, source: 'live' };
+  }).filter(x => x.code);
+}
+function extractPaymentMethods(v) {
+  return _toList(v).map(x => ({
+    id: x.id || x.code || x.public_id || x.slug || '',
+    name: x.name || x.label || x.title || '',
+    type: x.type || x.channel || x.kind || '',
+  })).filter(x => x.id || x.name);
+}
+function extractBanks(v) {
+  return _toList(v).map(x => ({ code: x.code || x.public_id || '', name: x.name || '' })).filter(x => x.code || x.name);
+}
+function deriveFiatsFromPaymentMethods(v) {
+  const set = new Set();
+  for (const x of _toList(v)) {
+    const c = String(x.currency || x.fiat_currency || x.code || '').toLowerCase();
+    if (c && c.length <= 5) set.add(c);
+  }
+  return [...set].map(code => ({ code, source: 'payment_methods' }));
+}
+
 // ── Request handler ───────────────────────────────────────────────────────────
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
@@ -340,6 +390,104 @@ Deno.serve(async (req) => {
           return Response.json({ ok: false, error: 'Failed to fetch banks', detail: data }, { status: 502 });
         }
         return Response.json(data);
+      }
+
+      // ── Capability discovery ────────────────────────────────────────────────
+      // Fetches merchant capabilities directly from the Quidax Ramp API so the
+      // Buy/Sell UI can be built from live data instead of hardcoded lists.
+      // Probes candidate list-endpoints (full response logged, graceful fall-back
+      // on 404), then aggregates the real dynamic endpoints: payment_methods
+      // (per fiat × side) and banks (per country). The documented seed matrix is
+      // used ONLY to enumerate dynamic endpoints when no list-endpoint exists.
+      case 'capabilities': {
+        const SEED_FIATS = ['ngn', 'ghs'];
+        const SEED_COUNTRIES = ['NG', 'GH'];
+        const SEED_ASSETS = [
+          { code: 'usdt', networks: ['bep20', 'erc20', 'solana', 'trc20', 'celo'] },
+          { code: 'usdc', networks: ['bep20', 'erc20', 'solana'] },
+          { code: 'cngn', networks: ['bep20'] },
+        ];
+        const PROBE_PATHS = [
+          '/merchants/supported_currencies',
+          '/merchants/supported_countries',
+          '/merchants/supported_tokens',
+          '/merchants/supported_networks',
+          '/merchants/capabilities',
+        ];
+        const probed = [];
+        let liveFiats = null, liveCountries = null, liveAssets = null;
+
+        for (const path of PROBE_PATHS) {
+          try {
+            const r = await client._request('GET', path);
+            console.log(`[QuidaxRamp][capabilities] probe ${path} → HTTP ${r.status} body: ${(r.rawText || '').substring(0, 500)}`);
+            probed.push({ path, status: r.status, body: r.data });
+            if (r.status === 200 && r.data) {
+              if (/countr/i.test(path)) liveCountries = r.data;
+              else if (/currency|fiat/i.test(path)) liveFiats = r.data;
+              else if (/token|crypto|asset/i.test(path)) liveAssets = r.data;
+            }
+          } catch (e) {
+            console.log(`[QuidaxRamp][capabilities] probe ${path} error: ${e.message}`);
+            probed.push({ path, error: e.message });
+          }
+        }
+
+        // Fiats: live list-endpoint → param-less payment_methods → seed.
+        let fiats = liveFiats ? normalizeFiats(liveFiats) : null;
+        if (!fiats || !fiats.length) {
+          try {
+            const r = await client.getPaymentMethods({});
+            console.log(`[QuidaxRamp][capabilities] payment_methods (no params) → HTTP ${r.status} body: ${(r.rawText || '').substring(0, 500)}`);
+            if (r.status === 200 && r.data) fiats = deriveFiatsFromPaymentMethods(r.data);
+          } catch (e) { console.log(`[QuidaxRamp][capabilities] payment_methods no-params error: ${e.message}`); }
+        }
+        if (!fiats || !fiats.length) fiats = SEED_FIATS.map(code => ({ code, source: 'seed' }));
+
+        // Countries: live list-endpoint → seed.
+        let countries = liveCountries ? normalizeCountries(liveCountries) : null;
+        if (!countries || !countries.length) countries = SEED_COUNTRIES.map(code => ({ code, source: 'seed' }));
+
+        // Payment rails: per (fiat × side) — fully dynamic.
+        const paymentMethods = { on_ramp: {}, off_ramp: {} };
+        for (const f of fiats) {
+          for (const side of ['on_ramp', 'off_ramp']) {
+            try {
+              const r = await client.getPaymentMethods({ currency: f.code, side });
+              if (r.status === 200 && r.data) {
+                paymentMethods[side][f.code] = extractPaymentMethods(r.data);
+              } else {
+                console.log(`[QuidaxRamp][capabilities] payment_methods ${f.code}/${side} → HTTP ${r.status} body: ${(r.rawText || '').substring(0, 300)}`);
+                paymentMethods[side][f.code] = [];
+              }
+            } catch (e) { paymentMethods[side][f.code] = []; }
+          }
+        }
+
+        // Payout institutions: per country — fully dynamic.
+        const banks = {};
+        for (const c of countries) {
+          try {
+            const r = await client.getBanks({ country: c.code });
+            if (r.status === 200 && r.data) banks[c.code] = extractBanks(r.data);
+            else { console.log(`[QuidaxRamp][capabilities] banks ${c.code} → HTTP ${r.status} body: ${(r.rawText || '').substring(0, 300)}`); banks[c.code] = []; }
+          } catch (e) { banks[c.code] = []; }
+        }
+
+        // Assets/networks: live list-endpoint → seed (Quidax Ramp has no list-endpoint today).
+        const assets = liveAssets ? normalizeAssets(liveAssets) : SEED_ASSETS.map(a => ({ ...a, source: 'seed' }));
+
+        return Response.json({
+          ok: true,
+          countries,
+          fiats,
+          assets,
+          paymentMethods,
+          banks,
+          probedEndpoints: probed,
+          source: (liveFiats || liveCountries || liveAssets) ? 'live' : 'seed+dynamic',
+          fetchedAt: new Date().toISOString(),
+        });
       }
 
       case 'buy-quote': {
