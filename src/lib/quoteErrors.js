@@ -1,24 +1,12 @@
 /**
- * Fallback message for the current production/testing transaction limit.
- * Used ONLY when the provider doesn't return a more specific error.
- * This is NOT a permanent business rule — it will be updated once the
- * final merchant limit is confirmed and increased by Quidax.
- */
-const LIMIT_FALLBACK_MSG = 'New users are limited to ₦5,000,000 per transaction.';
-
-/**
- * Format a quote request error into a user-friendly message.
+ * Format a quote request error into a user-facing message.
  *
  * The quidaxRamp backend wraps provider errors as:
  *   { ok: false, error: 'Quote unavailable', detail: <raw Quidax response> }
  *
- * Priority:
- *   1. If the provider (Quidax) returned a specific error message in `detail`, surface it.
- *   2. If the backend returned a non-generic `error` field, surface it.
- *   3. If the request failed with HTTP 400 (likely limit exceeded), use the fallback limit message.
- *   4. Otherwise, a generic friendly message.
- *
- * Never exposes raw errors like "Request failed with status code 400".
+ * The native Quidax error message is always surfaced exactly as returned —
+ * never replaced, filtered, or substituted with a SwapX-generated liquidity
+ * or transaction-limit message.
  *
  * @param {Error|{response?:{status?:number,data?:any}}} e
  * @returns {string}
@@ -28,7 +16,7 @@ export function formatQuoteError(e) {
   const data = resp?.data;
 
   if (data) {
-    // 1. Check the raw provider response in `detail` for a specific message
+    // 1. Surface the exact native provider message from `detail`.
     const detail = data.detail;
     if (detail) {
       let msg = '';
@@ -42,26 +30,16 @@ export function formatQuoteError(e) {
           detail.errors?.message ||
           '';
       }
-      // "Invalid amount" from the provider actually means the amount exceeds the limit —
-      // skip it so the fallback limit message is used instead.
-      if (msg && msg.trim() && !/invalid amount/i.test(msg)) {
-        return msg.trim();
-      }
+      if (msg && msg.trim()) return msg.trim();
     }
 
-    // 2. Check the backend's own error field (skip generic messages that actually indicate a limit issue)
-    if (data.error && data.error !== 'Quote unavailable' && !/invalid amount/i.test(data.error)) {
+    // 2. Surface the backend's own non-generic error field.
+    if (data.error && data.error !== 'Quote unavailable') {
       return data.error;
     }
   }
 
-  // 3. Fallback: HTTP 400 → likely amount exceeds current limit
-  const status = resp?.status;
-  if (status === 400) {
-    return LIMIT_FALLBACK_MSG;
-  }
-
-  // 4. Generic fallback for network errors or other failures
+  // 3. Generic fallback for network errors with no provider message.
   return 'Unable to fetch rate. Please try again.';
 }
 
