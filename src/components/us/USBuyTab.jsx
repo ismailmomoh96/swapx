@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rampStablecoinAssets } from '@/config/rampConfig';
 import { RampCurrencyPicker } from '@/components/ramp/RampSelectFields';
@@ -139,12 +139,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
               {quoteError && (
                 <p className="text-xs text-destructive mt-0.5">{quoteError}</p>
               )}
-              {lowLiquidity && (
-                <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                  <span>Low liquidity — Quidax can't quote this network/amount. Try another network or amount.</span>
-                </p>
-              )}
+
             </>
           )}
         </div>

@@ -252,10 +252,10 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
             {quote && quote.fee != null && (
               <p className="text-[11px] text-muted-foreground/70 mt-0.5">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol}</p>
             )}
-            {lowLiquidity && (
+            {lowLiquidity && quoteError && (
               <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                <span>{quoteError || 'Insufficient liquidity for this amount. Try another network or amount.'}</span>
+                <span>{quoteError}</span>
               </p>
             )}
           </div>
