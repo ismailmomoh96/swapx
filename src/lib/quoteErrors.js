@@ -1,12 +1,4 @@
 /**
- * Fallback message for the current production/testing transaction limit.
- * Used ONLY when the provider doesn't return a more specific error.
- * This is NOT a permanent business rule — it will be updated once the
- * final merchant limit is confirmed and increased by Quidax.
- */
-const LIMIT_FALLBACK_MSG = 'New users are limited to ₦5,000,000 per transaction.';
-
-/**
  * Format a quote request error into a user-friendly message.
  *
  * The quidaxRamp backend wraps provider errors as:
@@ -15,8 +7,7 @@ const LIMIT_FALLBACK_MSG = 'New users are limited to ₦5,000,000 per transactio
  * Priority:
  *   1. If the provider (Quidax) returned a specific error message in `detail`, surface it.
  *   2. If the backend returned a non-generic `error` field, surface it.
- *   3. If the request failed with HTTP 400 (likely limit exceeded), use the fallback limit message.
- *   4. Otherwise, a generic friendly message.
+ *   3. Otherwise, a generic friendly message.
  *
  * Never exposes raw errors like "Request failed with status code 400".
  *
@@ -55,13 +46,8 @@ export function formatQuoteError(e) {
     }
   }
 
-  // 3. Fallback: HTTP 400 → likely amount exceeds current limit
-  const status = resp?.status;
-  if (status === 400) {
-    return LIMIT_FALLBACK_MSG;
-  }
-
-  // 4. Generic fallback for network errors or other failures
+  // Generic fallback for network errors or other failures (including HTTP 400
+  // with no specific provider message).
   return 'Unable to fetch rate. Please try again.';
 }
 
