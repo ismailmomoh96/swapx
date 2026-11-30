@@ -1,0 +1,23 @@
+# netlify.toml — SwapX on Netlify + Supabase
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Let /api/... go to Netlify Functions (your new backend, in later steps)
+# This MUST come before the SPA redirect below
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+# Single Page App fallback: let React Router handle /admin, /swap, etc.
+# If a page doesn't exist as a real file, show index.html instead of a 404
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
