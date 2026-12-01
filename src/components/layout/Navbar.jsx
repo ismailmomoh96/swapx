@@ -4,14 +4,13 @@ import { Zap, Menu, X, Sun, Moon, BarChart3, LogIn, LogOut, UserPlus } from 'luc
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
-import { base44 } from '@/api/base44Client';
 import LanguageSwitcher from './LanguageSwitcher';
 import VerifiedBadge from '@/components/kyc/VerifiedBadge';
 
 export default function Navbar({ theme, toggleTheme }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, navigateToLogin } = useAuth();
 
   const links = [
     { label: 'Swap', path: '/' },
@@ -83,7 +82,7 @@ export default function Navbar({ theme, toggleTheme }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => base44.auth.redirectToLogin(window.location.href)}
+                onClick={() => navigateToLogin()}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <LogIn className="w-4 h-4 mr-1.5" />
@@ -91,7 +90,7 @@ export default function Navbar({ theme, toggleTheme }) {
               </Button>
               <Button
                 size="sm"
-                onClick={() => base44.auth.redirectToLogin(window.location.href)}
+                onClick={() => navigateToLogin()}
                 className="font-medium"
               >
                 <UserPlus className="w-4 h-4 mr-1.5" />
@@ -153,13 +152,13 @@ export default function Navbar({ theme, toggleTheme }) {
                 ) : (
                   <>
                     <button
-                      onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(window.location.href); }}
+                      onClick={() => { setMobileOpen(false); navigateToLogin(); }}
                       className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
                       >
                         <LogIn className="w-4 h-4" /> Login
                     </button>
                     <button
-                      onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(window.location.href); }}
+                      onClick={() => { setMobileOpen(false); navigateToLogin(); }}
                       className="w-full text-left px-4 py-3 rounded-lg text-sm text-primary font-medium flex items-center gap-2"
                     >
                       <UserPlus className="w-4 h-4" /> Sign Up
