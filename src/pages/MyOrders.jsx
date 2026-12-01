@@ -8,17 +8,19 @@ import { Button } from '@/components/ui/button';
 import OrderCard from '@/components/orders/OrderCard';
 
 export default function MyOrders() {
-  const { user, isAuthenticated, isLoadingAuth } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth, navigateToLogin } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!isLoadingAuth && !isAuthenticated) {
-      base44.auth.redirectToLogin(window.location.href);
+      // FIXED: Old Base44 had base44.auth.redirectToLogin()
+      // New Supabase uses navigateToLogin() from AuthContext
+      navigateToLogin();
       return;
     }
     if (user) loadOrders();
-  }, [user, isAuthenticated, isLoadingAuth]);
+  }, [user, isAuthenticated, isLoadingAuth, navigateToLogin]);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -101,7 +103,7 @@ export default function MyOrders() {
                   <s.icon className={`w-4 h-4 ${s.color} flex-shrink-0`} />
                   <div>
                     <p className={`text-lg font-space font-bold ${s.color}`}>{s.value}</p>
-                    <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                    <p className="text- text-muted-foreground">{s.label}</p>
                   </div>
                 </div>
               ))}
