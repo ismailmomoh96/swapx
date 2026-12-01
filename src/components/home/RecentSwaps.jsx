@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
 
 function maskAddress(addr) {
   if (!addr || addr.length < 10) return addr;
@@ -22,8 +22,15 @@ export default function RecentSwaps() {
   const [orders, setOrders] = useState([]);
 
   useEffect(() => {
-    base44.entities.SwapOrder.list('-created_date', 8)
-      .then(data => setOrders(data || []));
+    const load = async () => {
+      const { data, error } = await supabase
+        .from('SwapOrder')
+        .select('id, from_currency, to_currency, deposit_address, from_amount, status')
+        .order('created_at', { ascending: false })
+        .limit(8);
+      if (!error && data) setOrders(data);
+    };
+    load();
   }, []);
 
   if (orders.length === 0) return null;
