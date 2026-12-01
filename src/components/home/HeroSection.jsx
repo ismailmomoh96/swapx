@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Globe } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useAuth } from '@/lib/AuthContext';
 
 const SUPPORTED_COINS = ['BTC', 'ETH', 'SOL', 'XMR', 'LTC', 'USDT', 'BNB', 'DOGE'];
 
 export default function HeroSection() {
+  const { navigateToLogin } = useAuth();
+
   return (
     <section className="pt-32 pb-8 px-4 relative overflow-hidden">
       {/* Background decoration */}
@@ -18,7 +20,7 @@ export default function HeroSection() {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-3 py-1.5 text-[10px] xs:text-xs font-medium text-primary mb-6 whitespace-nowrap"
+            className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-3 py-1.5 text- xs:text-xs font-medium text-primary mb-6 whitespace-nowrap"
           >
             <Globe className="w-3 h-3 flex-shrink-0" />
             Instant cross-chain swaps — no account required
@@ -46,13 +48,12 @@ export default function HeroSection() {
             </p>
             <p className="text-sm text-muted-foreground/70 leading-relaxed">
               Want to track orders?{' '}
-              <Link
-                to="/"
-                onClick={() => { import('@/api/base44Client').then(m => m.base44.auth.redirectToLogin(window.location.href)); }}
-                className="text-primary/80 hover:text-primary underline-offset-2 hover:underline transition-colors cursor-pointer"
+              <button
+                onClick={() => navigateToLogin()}
+                className="text-primary/80 hover:text-primary underline-offset-2 hover:underline transition-colors cursor-pointer bg-transparent border-0 p-0"
               >
                 Create an account
-              </Link>
+              </button>
               {' '}to manage your{' '}
               <span className="whitespace-nowrap">history.</span>
             </p>
