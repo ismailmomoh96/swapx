@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
 import { X, Loader2, CheckCircle2, Clock, AlertCircle, ExternalLink, RefreshCw, ShoppingCart } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 
@@ -27,7 +26,12 @@ export default function TransfiOrderModal({ orderId, paymentUrl, onClose, onComp
   const fetchStatus = async () => {
     if (!orderId) return;
     try {
-      const res = await base44.functions.invoke('transfi', { action: 'getOrderStatus', orderId });
+      const r = await fetch('/.netlify/functions/transfi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getOrderStatus', orderId }),
+      });
+      const res = await r.json();
       const d = res.data;
       if (d?.status) {
         setStatus(d.status);
@@ -90,14 +94,14 @@ export default function TransfiOrderModal({ orderId, paymentUrl, onClose, onComp
               return (
                 <div key={step.key} className="flex items-center flex-1">
                   <div className="flex flex-col items-center gap-1">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 transition-all ${
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text- font-bold border-2 transition-all ${
                       done ? 'bg-green-400/20 border-green-400 text-green-400' :
                       active ? 'bg-primary/20 border-primary text-primary animate-pulse' :
                       'bg-secondary border-border text-muted-foreground'
                     }`}>
                       {done ? '✓' : i + 1}
                     </div>
-                    <span className={`text-[9px] font-medium whitespace-nowrap ${done ? 'text-green-400' : active ? 'text-primary' : 'text-muted-foreground'}`}>
+                    <span className={`text- font-medium whitespace-nowrap ${done ? 'text-green-400' : active ? 'text-primary' : 'text-muted-foreground'}`}>
                       {step.label}
                     </span>
                   </div>
