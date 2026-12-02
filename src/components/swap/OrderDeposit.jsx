@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
 import { formatAmount } from '@/utils/format';
 import { Copy, ExternalLink, CheckCircle2, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,7 +7,6 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import CountdownTimer from '@/components/shared/CountdownTimer';
 import CoinIcon from '@/components/us/CoinIcon';
-
 
 function QRCodeDisplay({ value, size = 140 }) {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(value)}&bgcolor=1a1b3a&color=00d4ff&margin=10`;
@@ -18,7 +16,6 @@ function QRCodeDisplay({ value, size = 140 }) {
     </div>
   );
 }
-
 
 const ACTIVE_STATUSES = new Set(['NEW', 'PENDING']);
 const REDIRECT_STATUSES = new Set(['EXCHANGE', 'WITHDRAW', 'DONE']);
@@ -43,11 +40,16 @@ export default function OrderDeposit({ order, coins = [] }) {
     // Poll every 10s while in NEW/PENDING
     pollRef.current = setInterval(async () => {
       try {
-        const res = await base44.functions.invoke('fixedfloat', {
-          action: 'getOrder',
-          params: { id: orderId, token }
+        const res = await fetch('/.netlify/functions/fixedfloat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'getOrder',
+            params: { id: orderId, token }
+          }),
         });
-        const status = res?.data?.data?.status;
+        const d = await res.json();
+        const status = d?.data?.status;
         if (status && REDIRECT_STATUSES.has(status)) {
           clearInterval(pollRef.current);
           navigate(`/track?id=${orderId}&token=${token}`);
@@ -57,7 +59,6 @@ export default function OrderDeposit({ order, coins = [] }) {
 
     return () => clearInterval(pollRef.current);
   }, [order?.id, order?.token]);
-
 
   const copy = (text, key) => {
     navigator.clipboard.writeText(text);
@@ -75,7 +76,6 @@ const token = order?.token;
 const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : null;
 const fromCoin = coins.find(c => c.code === fromCcy);
 const toCoin = coins.find(c => c.code === toCcy);
-
 
   return (
     <motion.div
