@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabaseClient';
 import { DOJAH_BUSINESS_WIDGET_ID } from '@/config/kycConfig';
 
 // Dojah Web Widget SDK — loaded from the official CDN.
@@ -86,11 +86,15 @@ export function useDojahKyc({ onSuccess, onError, onClose, verificationType = 'p
     setLoadingConfig(true);
     setConfigError(null);
     try {
-      const res = await base44.functions.invoke('dojah', { action: 'config' });
-      const resData = res?.data ?? res;
-      if (resData?.error) throw new Error(resData.error);
-      const me = await base44.auth.me().catch(() => null);
-      setConfig({ ...resData, email: me?.email });
+      const res = await fetch('/.netlify/functions/dojah', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'config' }),
+      });
+      const resData = await res.json();
+      if (!res.ok || resData?.error) throw new Error(resData.error || 'Failed to load KYC configuration');
+      const { data: { user } } = await supabase.auth.getUser();
+      setConfig({ ...resData, email: user?.email });
     } catch (e) {
       setConfigError(e?.message || 'Failed to load KYC configuration');
     } finally {
@@ -106,11 +110,15 @@ export function useDojahKyc({ onSuccess, onError, onClose, verificationType = 'p
     setErrorMsg(null);
     try {
       // Always fetch a FRESH backend response — do not rely on cached state.
-      const invokeRes = await base44.functions.invoke('dojah', { action: 'config' });
-      const freshRes = invokeRes?.data ?? invokeRes;
-      if (freshRes?.error) throw new Error(freshRes.error);
-      const me = await base44.auth.me().catch(() => null);
-      const freshConfig = { ...freshRes, email: me?.email };
+      const invokeRes = await fetch('/.netlify/functions/dojah', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'config' }),
+      });
+      const freshRes = await invokeRes.json();
+      if (!invokeRes.ok || freshRes?.error) throw new Error(freshRes.error || 'Failed to load KYC configuration');
+      const { data: { user } } = await supabase.auth.getUser();
+      const freshConfig = { ...freshRes, email: user?.email };
       setConfig(freshConfig);
 
       console.log('FULL CONFIG OBJECT', freshConfig);
@@ -137,14 +145,18 @@ export function useDojahKyc({ onSuccess, onError, onClose, verificationType = 'p
         onSuccess: async (response) => {
           updateStatus('success');
           try {
-            await base44.functions.invoke('dojah', {
-              action: 'save-result',
-              verificationType,
-              reference: referenceId,
-              dojahReference: response?.data?.id || response?.id || '',
-              status: 'success',
-              verifiedData: response?.data || response,
-              rawResponse: response,
+            await fetch('/.netlify/functions/dojah', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'save-result',
+                verificationType,
+                reference: referenceId,
+                dojahReference: response?.data?.id || response?.id || '',
+                status: 'success',
+                verifiedData: response?.data || response,
+                rawResponse: response,
+              }),
             });
           } catch { /* best-effort persistence */ }
           callbacksRef.current.onSuccess?.(response, referenceId);
@@ -174,7 +186,7 @@ export function useDojahKyc({ onSuccess, onError, onClose, verificationType = 'p
       updateStatus('error');
       callbacksRef.current.onError?.(msg);
     }
-  }, []);
+  }, [verificationType]);
 
   return { config, loadingConfig, configError, status, errorMsg, fetchConfig, launch };
 }
