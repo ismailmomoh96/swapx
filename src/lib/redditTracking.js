@@ -1,12 +1,10 @@
-import { base44 } from '@/api/base44Client';
-
 /**
- * Reddit Ads Pixel + Conversions API tracking utilities.
+  * Reddit Ads Pixel + Conversions API tracking utilities.
  *
- * - Browser Pixel is loaded globally in index.html <head> (init + initial PageVisit).
- * - Each track call fires the browser pixel AND the server-side Conversions API
- *   (via the `redditConversions` backend function) using a SHARED conversion_id
- *   so Reddit deduplicates the two channels and no event is double-counted.
+  * - Browser Pixel is loaded globally in index.html <head> (init + initial PageVisit).
+  * - Each track call fires the browser pixel AND the server-side Conversions API
+  *   (via the `redditConversions` backend function) using a SHARED conversion_id
+  *   so Reddit deduplicates the two channels and no event is double-counted.
  */
 
 export const REDDIT_PIXEL_ID = 'a2_jehyxa6kmbxl';
@@ -36,8 +34,8 @@ export async function sha256Hex(value) {
 }
 
 /**
- * Re-initialize the pixel with hashed user data for Advanced Matching.
- * Called after the authenticated user is known. No-op if pixel missing or no user.
+  * Re-initialize the pixel with hashed user data for Advanced Matching.
+  * Called after the authenticated user is known. No-op if pixel missing or no user.
  */
 export async function applyRedditAdvancedMatching(user) {
   if (typeof window === 'undefined' || !window.rdt || !user) return;
@@ -70,11 +68,11 @@ function getTestId() {
 }
 
 /**
- * Fire a Reddit event on BOTH the browser Pixel and the Conversions API,
- * sharing one conversion_id for deduplication.
+  * Fire a Reddit event on BOTH the browser Pixel and the Conversions API,
+  * sharing one conversion_id for deduplication.
  *
- * @param {string} event  PageVisit | SignUp | Lead | Purchase | SwapStarted | BuyCrypto | SellCrypto
- * @param {object} opts   { value, currency, itemCount, products, eventSourceUrl, conversionId }
+  * @param {string} event  PageVisit | SignUp | Lead | Purchase | SwapStarted | BuyCrypto | SellCrypto
+  * @param {object} opts   { value, currency, itemCount, products, eventSourceUrl, conversionId }
  */
 export function trackRedditEvent(event, opts = {}) {
   if (typeof window === 'undefined') return null;
@@ -109,18 +107,22 @@ export function trackRedditEvent(event, opts = {}) {
 
   // --- Conversions API (server-side) with the SAME conversion_id ---
   try {
-    base44.functions.invoke('redditConversions', {
-      pixel_id: REDDIT_PIXEL_ID,
-      tracking_type: trackingType,
-      custom_event_name: isCustom ? event : null,
-      conversion_id: conversionId,
-      // Commerce fields only for revenue-related events; null otherwise (backend omits nulls).
-      value: isCommerce ? (opts.value ?? null) : null,
-      currency: isCommerce ? (opts.currency || null) : null,
-      item_count: isCommerce ? (opts.itemCount ?? null) : null,
-      products: isCommerce ? (opts.products || null) : null,
-      event_source_url: url,
-      test_id: testId,
+    fetch('/.netlify/functions/redditConversions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pixel_id: REDDIT_PIXEL_ID,
+        tracking_type: trackingType,
+        custom_event_name: isCustom ? event : null,
+        conversion_id: conversionId,
+        // Commerce fields only for revenue-related events; null otherwise (backend omits nulls).
+        value: isCommerce ? (opts.value ?? null) : null,
+        currency: isCommerce ? (opts.currency || null) : null,
+        item_count: isCommerce ? (opts.itemCount ?? null) : null,
+        products: isCommerce ? (opts.products || null) : null,
+        event_source_url: url,
+        test_id: testId,
+      }),
     }).catch(() => {});
   } catch {
     /* ignore server errors — tracking must never break UX */
