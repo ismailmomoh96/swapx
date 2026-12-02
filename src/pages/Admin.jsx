@@ -3,7 +3,7 @@ import { BarChart3, RefreshCw, ArrowLeft, TrendingUp, Activity, AlertTriangle, C
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import OrderDetailModal from '@/components/admin/OrderDetailModal';
 import QuidaxAdminTab from '@/components/admin/QuidaxAdminTab';
@@ -53,9 +53,9 @@ export default function Admin() {
 
   const loadOrders = async () => {
     setLoading(true);
-    const [data, doneOrders] = await Promise.all([
-      base44.entities.SwapOrder.list('-created_date', 500),
-      base44.entities.SwapOrder.filter({ status: 'DONE' }, '-created_date', 10000),
+    const [{ data }, { data: doneOrders }] = await Promise.all([
+      supabase.from('SwapOrder').select('*').order('created_date', { ascending: false }).limit(500),
+      supabase.from('SwapOrder').select('*').eq('status', 'DONE').order('created_date', { ascending: false }).limit(10000),
     ]);
     setOrders(data || []);
     const vol = (doneOrders || []).reduce((s, o) => s + (o.order_volume_usd || 0), 0);
@@ -66,8 +66,13 @@ export default function Admin() {
   const handleBackfill = async () => {
     setBackfilling(true);
     setBackfillMsg('');
-    const res = await base44.functions.invoke('backfillVolume', {});
-    setBackfillMsg(res.data?.message || 'Done');
+    const r = await fetch('/.netlify/functions/backfillVolume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const d = await r.json();
+    setBackfillMsg(d?.message || 'Done');
     setBackfilling(false);
     loadOrders();
   };
@@ -78,8 +83,12 @@ export default function Admin() {
   const handleSyncStatuses = async () => {
     setSyncing(true);
     setBackfillMsg('');
-    const res = await base44.functions.invoke('syncOrderStatuses', {});
-    const d = res.data;
+    const r = await fetch('/.netlify/functions/syncOrderStatuses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const d = await r.json();
     setBackfillMsg(d?.message
       ? `Sync: ${d.updated} updated, ${d.expired} expired, ${d.failed} failed (${d.checked} checked)`
       : 'Sync done');
@@ -90,8 +99,12 @@ export default function Admin() {
   const handleHardSync = async () => {
     setHardSyncing(true);
     setBackfillMsg('');
-    const res = await base44.functions.invoke('syncOrderStatuses', { hardSync: true });
-    const d = res.data;
+    const r = await fetch('/.netlify/functions/syncOrderStatuses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hardSync: true }),
+    });
+    const d = await r.json();
     setBackfillMsg(d?.message
       ? `Hard Sync: ${d.updated} updated, ${d.expired} expired, ${d.failed} failed (${d.checked} checked)`
       : 'Hard Sync done');
