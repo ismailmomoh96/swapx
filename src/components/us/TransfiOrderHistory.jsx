@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Clock, CheckCircle2, AlertCircle, Loader2, RefreshCw, ExternalLink } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 
 const STATUS_CONFIG = {
   PENDING:  { label: 'Pending',    color: 'text-yellow-400', bg: 'bg-yellow-400/10', Icon: Clock },
@@ -16,7 +15,12 @@ export default function TransfiOrderHistory({ onReopen }) {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('transfi', { action: 'listMyOrders' });
+      const r = await fetch('/.netlify/functions/transfi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'listMyOrders' }),
+      });
+      const res = await r.json();
       setOrders(res.data?.orders || []);
     } catch (e) {
       console.warn('[TransfiHistory] Failed to load:', e.message);
@@ -66,13 +70,13 @@ export default function TransfiOrderHistory({ onReopen }) {
                 <p className="text-xs font-semibold text-foreground">
                   {order.fiat_amount} {order.fiat_currency} → {order.crypto_currency}
                 </p>
-                <p className="text-[11px] text-muted-foreground truncate">
+                <p className="text- text-muted-foreground truncate">
                   {order.wallet_address ? order.wallet_address.slice(0, 10) + '…' : '—'} · {new Date(order.created_date).toLocaleDateString()}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.color}`}>
+              <span className={`text- font-semibold px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.color}`}>
                 {cfg.label}
               </span>
               {order.payment_url && (order.status === 'PENDING' || order.status === 'EXCHANGE') && (
