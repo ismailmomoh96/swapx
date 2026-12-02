@@ -6,7 +6,6 @@ import RampWizard from './RampWizard';
 import FixedFloatSwapTab from '@/components/swap/FixedFloatSwapTab';
 import ProviderSelector from '@/components/swap/ProviderSelector';
 import { detectUserCountry } from '@/lib/countryDetection';
-import { base44 } from '@/api/base44Client';
 
 const TABS = [
   { id: 'swap', label: 'Swap', icon: ArrowLeftRight },
@@ -30,9 +29,13 @@ export default function USActionPanel({ coins, coinsLoading, activeTab: external
   // Load FixedFloat coins when FF is selected
   useEffect(() => {
     if (provider === 'fixedfloat' && ffCoins.length === 0) {
-      base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
-        .then(res => {
-          const d = res.data;
+      fetch('/.netlify/functions/fixedfloat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getCurrencies', params: {} }),
+      })
+        .then(r => r.json())
+        .then(d => {
           if (d?.data) setFfCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
         })
         .catch(() => {});
