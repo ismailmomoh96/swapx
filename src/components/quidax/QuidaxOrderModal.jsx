@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Copy, Check, Loader2, Clock, CheckCircle2, AlertCircle, RefreshCw, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 
 const BUY_STATUS_CONFIG = {
   PENDING:    { label: 'Order Pending',     color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/30', icon: Clock },
@@ -83,7 +82,13 @@ export default function QuidaxOrderModal({
   const poll = useCallback(async () => {
     if (!orderId) return;
     try {
-      const res = await base44.functions.invoke('quidax', { action: 'getOrderStatus', orderId });
+      const response = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getOrderStatus', orderId }),
+      });
+      if (!response.ok) throw new Error(`getOrderStatus failed: ${response.status}`);
+      const res = await response.json();
       if (res.data?.order) {
         const o = res.data.order;
         setOrderData(o);
@@ -104,10 +109,16 @@ export default function QuidaxOrderModal({
     setAddrLoading(true);
     setAddrError(false);
     try {
-      const res = await base44.functions.invoke('quidax', {
-        action: 'getDepositAddress',
-        currency: cryptoCurrency,
+      const response = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getDepositAddress',
+          currency: cryptoCurrency,
+        }),
       });
+      if (!response.ok) throw new Error(`getDepositAddress failed: ${response.status}`);
+      const res = await response.json();
       if (res.data?.depositAddress) {
         setDepositAddress(res.data.depositAddress);
         setDepositMemo(res.data.depositMemo || '');
@@ -142,7 +153,7 @@ export default function QuidaxOrderModal({
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
       <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
-        className="bg-card border border-border rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+        className="bg-card border border-border rounded-2xl w-full max-w-md max-h- overflow-y-auto">
 
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
@@ -292,7 +303,7 @@ export default function QuidaxOrderModal({
                 : ['Order Placed', 'Processing', 'Completed'];
               return (
                 <div key={step} className="flex items-center gap-3">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 flex-shrink-0 transition-all ${
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text- font-bold border-2 flex-shrink-0 transition-all ${
                     isDone ? 'bg-green-400/20 border-green-400 text-green-400' :
                     isCur  ? 'bg-primary/20 border-primary text-primary animate-pulse' :
                              'bg-secondary border-border text-muted-foreground'
