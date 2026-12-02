@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
 import { Clock, CheckCircle2, AlertCircle, RefreshCw, ArrowDownToLine, ExternalLink } from 'lucide-react';
 import { Loader2 } from 'lucide-react';
 
@@ -18,7 +17,12 @@ export default function SellOrderHistory({ onReopen }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    base44.functions.invoke('sellOrder', { action: 'listMySellOrders' })
+    fetch('/.netlify/functions/sellOrder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'listMySellOrders' }),
+    })
+      .then(r => r.json())
       .then(res => setOrders(res.data?.orders || []))
       .catch(() => setOrders([]))
       .finally(() => setLoading(false));
@@ -50,7 +54,7 @@ export default function SellOrderHistory({ onReopen }) {
               <p className="text-xs font-semibold text-foreground">
                 {order.crypto_amount} {order.crypto_currency} → {order.fiat_currency}
               </p>
-              <p className={`text-[10px] font-medium ${conf.color}`}>{conf.label}</p>
+              <p className={`text- font-medium ${conf.color}`}>{conf.label}</p>
             </div>
             {canReopen && (
               <button
