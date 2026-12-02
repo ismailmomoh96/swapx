@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Mail, CheckCircle2, X, Loader2 } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 
 export default function WaitlistModal({ open, onClose, type = 'buy' }) {
   const [email, setEmail] = useState('');
@@ -14,17 +13,27 @@ export default function WaitlistModal({ open, onClose, type = 'buy' }) {
     if (!email) return;
     setLoading(true);
     setErrorMsg('');
-    const res = await base44.functions.invoke('joinWaitlist', { email, type });
-    setLoading(false);
-    if (res.data?.alreadyExists) {
-      setErrorMsg("You're already on the waitlist.");
-      return;
+    try {
+      const r = await fetch('/.netlify/functions/joinWaitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, type }),
+      });
+      const d = await r.json();
+      setLoading(false);
+      if (d?.alreadyExists) {
+        setErrorMsg("You're already on the waitlist.");
+        return;
+      }
+      if (d?.error) {
+        setErrorMsg(d.error);
+        return;
+      }
+      setSubmitted(true);
+    } catch {
+      setLoading(false);
+      setErrorMsg('Something went wrong. Please try again.');
     }
-    if (res.data?.error) {
-      setErrorMsg(res.data.error);
-      return;
-    }
-    setSubmitted(true);
   };
 
   const handleClose = () => { setEmail(''); setSubmitted(false); setErrorMsg(''); onClose(); };
