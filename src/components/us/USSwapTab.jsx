@@ -4,7 +4,6 @@ import ProviderSelector from '@/components/swap/ProviderSelector';
 import QRCode from 'react-qr-code';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
 import { formatAmount } from '@/utils/format';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker, { DEFAULT_COINS as DEFAULTS } from '@/components/swap/CoinPicker';
@@ -39,7 +38,7 @@ function CopyButton({ value, label = '' }) {
 
 function PoweredBy() {
   return (
-    <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
+    <div className="flex items-center justify-center gap-1.5 text- text-muted-foreground">
       <span className="text-primary font-semibold">Trusted Liquidity Network</span>
     </div>
   );
@@ -75,15 +74,20 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
     const fc = coinList.find(c => c.legacyTicker === fromCcy) || coinList[0];
     const tc = coinList.find(c => c.legacyTicker === toCcy) || coinList[1];
     console.log(`[ChangeNOW] Fetching min amount for pair: ${fc.ticker}(${fc.network}) → ${tc.ticker}(${tc.network})`);
-    base44.functions.invoke('changenow', {
-      action: 'getMinAmount',
-      params: { fromCurrency: fc.ticker, toCurrency: tc.ticker, fromNetwork: fc.network, toNetwork: tc.network }
+    fetch('/.netlify/functions/changenow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'getMinAmount',
+        params: { fromCurrency: fc.ticker, toCurrency: tc.ticker, fromNetwork: fc.network, toNetwork: tc.network }
+      }),
     })
-      .then(res => {
-        if (res.data?.minAmount) {
-          setMinAmount(res.data.minAmount);
-        } else if (res.data?.error) {
-          console.warn('[ChangeNOW] getMinAmount error:', res.data.message || res.data.error);
+      .then(r => r.json())
+      .then(d => {
+        if (d?.minAmount) {
+          setMinAmount(d.minAmount);
+        } else if (d?.error) {
+          console.warn('[ChangeNOW] getMinAmount error:', d.message || d.error);
         }
       })
       .catch(() => {});
@@ -101,15 +105,19 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       const fromCoin = cl.find(c => c.legacyTicker === fc) || cl[0];
       const toCoin = cl.find(c => c.legacyTicker === tc) || cl[1];
       console.log('[ChangeNOW] Fetching swap rate:', amt, `${fromCoin.ticker}(${fromCoin.network})`, '→', `${toCoin.ticker}(${toCoin.network})`);
-      const res = await base44.functions.invoke('changenow', {
-        action: 'getEstimate',
-        params: {
-          fromCurrency: fromCoin.ticker, toCurrency: toCoin.ticker,
-          fromNetwork: fromCoin.network, toNetwork: toCoin.network,
-          fromAmount: parseFloat(amt)
-        }
+      const r = await fetch('/.netlify/functions/changenow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getEstimate',
+          params: {
+            fromCurrency: fromCoin.ticker, toCurrency: toCoin.ticker,
+            fromNetwork: fromCoin.network, toNetwork: toCoin.network,
+            fromAmount: parseFloat(amt)
+          }
+        }),
       });
-      const d = res.data;
+      const d = await r.json();
       if (d?.toAmount) {
         setToAmount(String(d.toAmount));
         setError('');
@@ -158,19 +166,23 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
     setCreating(true); setError('');
     try {
       console.log('[ChangeNOW] Creating transaction:', fromAmount, `${fromCoin.ticker}(${fromCoin.network})`, '→', `${toCoin.ticker}(${toCoin.network})`);
-      const res = await base44.functions.invoke('changenow', {
-        action: 'createTransaction',
-        params: {
-          fromCurrency: fromCoin.ticker,
-          toCurrency: toCoin.ticker,
-          fromNetwork: fromCoin.network,
-          toNetwork: toCoin.network,
-          fromAmount: parseFloat(fromAmount),
-          address: toAddress.trim(),
-          ...(email.trim() && { email: email.trim() }),
-        }
+      const r = await fetch('/.netlify/functions/changenow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'createTransaction',
+          params: {
+            fromCurrency: fromCoin.ticker,
+            toCurrency: toCoin.ticker,
+            fromNetwork: fromCoin.network,
+            toNetwork: toCoin.network,
+            fromAmount: parseFloat(fromAmount),
+            address: toAddress.trim(),
+            ...(email.trim() && { email: email.trim() }),
+          }
+        }),
       });
-      const d = res.data;
+      const d = await r.json();
       if (d?.error) {
         setError(friendlyError(d) || 'Transaction creation failed. Please try again.');
         setCreating(false);
@@ -225,7 +237,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
                 level="M"
               />
             </div>
-            <p className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
+            <p className="text- text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
           </div>
 
           {/* Address + copy */}
