@@ -3,10 +3,9 @@ import { Search, RefreshCw, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabaseClient';
 import { trackPurchase } from '@/lib/redditTracking';
 import OrderStatus from '@/components/tracking/OrderStatus';
-
 
 const REFRESH_INTERVAL = 15000;
 
@@ -34,9 +33,13 @@ export default function TrackOrder() {
   const timerRef = useRef(null);
 
   useEffect(() => {
-    base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
-      .then(res => {
-        const d = res.data;
+    fetch('/.netlify/functions/fixedfloat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getCurrencies', params: {} }),
+    })
+      .then(r => r.json())
+      .then(d => {
         if (d?.data) setCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
       })
       .catch(() => {});
@@ -49,7 +52,7 @@ export default function TrackOrder() {
 
     // Look up token from local DB
     let tok = null;
-    const saved = await base44.entities.SwapOrder.filter({ order_id: id });
+    const { data: saved } = await supabase.from('SwapOrder').select('*').eq('order_id', id).limit(1);
     if (saved?.length > 0 && saved[0].token) {
       tok = saved[0].token;
     }
@@ -61,22 +64,26 @@ export default function TrackOrder() {
     }
 
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'getOrder',
-        params: { id, token: tok }
+      const r = await fetch('/.netlify/functions/fixedfloat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getOrder',
+          params: { id, token: tok }
+        }),
       });
-      const d = res.data;
+      const d = await r.json();
       if (d?.code === 0 && d?.data) {
         const apiOrder = d.data;
         const mappedStatus = STATUS_MAP[apiOrder.status] || apiOrder.status;
 
         // Update local DB record
         if (saved?.length > 0) {
-          await base44.entities.SwapOrder.update(saved[0].id, {
+          await supabase.from('SwapOrder').update({
             status: mappedStatus,
             from_tx_hash: apiOrder.from?.txid || '',
             to_tx_hash: apiOrder.to?.txid || '',
-          });
+          }).eq('id', saved[0].id);
         }
 
         const dbRecord = saved?.[0] || {};
