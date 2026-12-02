@@ -5,7 +5,6 @@ import {
   RefreshCw, ArrowRight, Building2, Hash, User, Banknote
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 
 const STATUS_CONFIG = {
   PENDING:    { label: 'Awaiting Payment',    color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/30', icon: Clock },
@@ -44,7 +43,7 @@ function InfoRow({ icon: Icon, label, value, mono, copyable }) {
         <Icon className="w-3.5 h-3.5 text-muted-foreground" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[10px] text-muted-foreground mb-0.5">{label}</p>
+        <p className="text- text-muted-foreground mb-0.5">{label}</p>
         <p className={`text-sm font-semibold text-foreground break-all ${mono ? 'font-mono' : ''}`}>{value}</p>
       </div>
       {copyable && <CopyBtn text={value} />}
@@ -110,7 +109,13 @@ export default function QuidaxBuyModal({
     setPaymentLoading(true);
     setPaymentError(false);
     try {
-      const res = await base44.functions.invoke('quidax', { action: 'getBuyPaymentDetails' });
+      const response = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getBuyPaymentDetails' }),
+      });
+      if (!response.ok) throw new Error(`getBuyPaymentDetails failed: ${response.status}`);
+      const res = await response.json();
       if (res.data?.paymentDetails) {
         setPaymentDetails(res.data.paymentDetails);
         setPaymentLoading(false);
@@ -133,7 +138,13 @@ export default function QuidaxBuyModal({
   const pollStatus = useCallback(async () => {
     if (!orderId || isTerminal) return;
     try {
-      const res = await base44.functions.invoke('quidax', { action: 'getOrderStatus', orderId });
+      const response = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getOrderStatus', orderId }),
+      });
+      if (!response.ok) throw new Error(`getOrderStatus failed: ${response.status}`);
+      const res = await response.json();
       if (res.data?.order) {
         const o = res.data.order;
         setOrderData(o);
@@ -162,7 +173,7 @@ export default function QuidaxBuyModal({
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4">
       <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
-        className="bg-card border border-border rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto">
+        className="bg-card border border-border rounded-2xl w-full max-w-md max-h- overflow-y-auto">
 
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
@@ -170,7 +181,7 @@ export default function QuidaxBuyModal({
             <ArrowRight className="w-5 h-5 text-green-400" />
             <div>
               <h3 className="font-bold text-foreground text-sm">Buy {cryptoCurrency}</h3>
-              <p className="text-[10px] text-muted-foreground">Transfer NGN to pay for your order</p>
+              <p className="text- text-muted-foreground">Transfer NGN to pay for your order</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-secondary transition-colors">
@@ -196,7 +207,7 @@ export default function QuidaxBuyModal({
             <div className="space-y-3">
               <div className="bg-blue-400/10 border border-blue-400/30 rounded-xl p-3">
                 <p className="text-xs font-bold text-blue-400 mb-0.5">How to complete your order</p>
-                <p className="text-[11px] text-blue-400/80">
+                <p className="text- text-blue-400/80">
                   Transfer exactly <span className="font-bold text-blue-400">{formatNgn(fiatAmount)}</span> to the bank account below. 
                   Your {cryptoCurrency} will be sent to your wallet automatically after confirmation.
                 </p>
@@ -206,14 +217,14 @@ export default function QuidaxBuyModal({
               <div className="bg-secondary border border-border rounded-xl overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-border/60 flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground">Bank Transfer Details</span>
-                  <span className="text-[10px] text-green-400 font-medium bg-green-400/10 px-2 py-0.5 rounded-full">Use exactly</span>
+                  <span className="text- text-green-400 font-medium bg-green-400/10 px-2 py-0.5 rounded-full">Use exactly</span>
                 </div>
 
                 {paymentLoading ? (
                   <div className="p-6 flex flex-col items-center gap-3">
                     <Loader2 className="w-5 h-5 animate-spin text-primary" />
                     <p className="text-xs text-muted-foreground">Generating your payment account…</p>
-                    <p className="text-[10px] text-muted-foreground/60">This may take a few seconds</p>
+                    <p className="text- text-muted-foreground/60">This may take a few seconds</p>
                   </div>
                 ) : paymentError ? (
                   <div className="p-5 space-y-3">
@@ -242,7 +253,7 @@ export default function QuidaxBuyModal({
               {/* Amount highlight */}
               <div className="bg-yellow-400/10 border border-yellow-400/30 rounded-xl p-3 flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] text-yellow-400/80 mb-0.5">Transfer exactly</p>
+                  <p className="text- text-yellow-400/80 mb-0.5">Transfer exactly</p>
                   <p className="text-lg font-bold text-yellow-400 font-mono">{formatNgn(fiatAmount)}</p>
                 </div>
                 <CopyBtn text={fiatAmount} />
@@ -296,7 +307,7 @@ export default function QuidaxBuyModal({
               const cur  = i === stepIdx;
               return (
                 <div key={step.key} className="flex items-center gap-3">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 flex-shrink-0 transition-all ${
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text- font-bold border-2 flex-shrink-0 transition-all ${
                     done ? 'bg-green-400/20 border-green-400 text-green-400' :
                     cur  ? 'bg-primary/20 border-primary text-primary animate-pulse' :
                            'bg-secondary border-border text-muted-foreground'
