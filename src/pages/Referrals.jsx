@@ -3,7 +3,7 @@ import { ArrowLeft, RefreshCw, DollarSign, TrendingUp, Users, BarChart3, AlertTr
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 
 const DEFAULT_COMMISSION = 30;
@@ -34,7 +34,7 @@ export default function Referrals() {
 
   const loadOrders = async () => {
     setLoading(true);
-    const data = await base44.entities.SwapOrder.list('-created_date', 1000);
+    const { data } = await supabase.from('SwapOrder').select('*').order('created_date', { ascending: false }).limit(1000);
     setOrders(data || []);
     setLoading(false);
   };
