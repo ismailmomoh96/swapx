@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowRight, RefreshCw, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
 import StatusPill from './StatusPill';
 
 const ORDER_TYPE_LABEL = {
@@ -50,10 +49,17 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
     if (!isInternal || !order.id || isTerminal) return;
     setSyncing(true);
     try {
-      const res = await base44.functions.invoke('swapxCore', { action: 'syncOrderStatus', orderId: order.id });
-      if (res.data?.status) {
-        setLocalStatus(res.data.status);
-        if (onRefreshed) onRefreshed(order.id, res.data.status);
+      const response = await fetch('/.netlify/functions/swapxCore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'syncOrderStatus', orderId: order.id }),
+      });
+      if (!response.ok) throw new Error(`syncOrderStatus failed: ${response.status}`);
+      const res = await response.json();
+      const newStatus = res.data?.status || res.status;
+      if (newStatus) {
+        setLocalStatus(newStatus);
+        if (onRefreshed) onRefreshed(order.id, newStatus);
       }
     } catch (e) {
       console.error('Sync failed:', e);
@@ -91,10 +97,10 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
+              <span className="text- font-semibold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
                 {ORDER_TYPE_LABEL[order.order_type] || 'Swap'}
               </span>
-              <span className="text-[10px] text-muted-foreground font-mono">
+              <span className="text- text-muted-foreground font-mono">
                 #{externalId?.slice(-8)}
               </span>
             </div>
