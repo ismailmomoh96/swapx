@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
 import { motion } from 'framer-motion';
 import HomeHero from '@/components/home/HomeHero';
 import HomeSwapPanel from '@/components/home/HomeSwapPanel';
@@ -33,9 +32,13 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    base44.functions.invoke('fixedfloat', { action: 'getCurrencies', params: {} })
-      .then(res => {
-        const d = res.data;
+    fetch('/.netlify/functions/fixedfloat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getCurrencies', params: {} }),
+    })
+      .then(r => r.json())
+      .then(d => {
         if (d?.data) {
           setCoins(Array.isArray(d.data) ? d.data : Object.values(d.data));
         }
