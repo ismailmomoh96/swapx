@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
 import { Clock, CheckCircle2, AlertCircle, RefreshCw, Loader2, ExternalLink } from 'lucide-react';
 
 const STATUS_CONFIG = {
@@ -21,10 +20,23 @@ export default function QuidaxOrderHistory({ orderType, onReopen }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    base44.functions.invoke('quidax', { action: 'listMyOrders', orderType })
-      .then(res => setOrders(res.data?.orders || []))
-      .catch(() => setOrders([]))
-      .finally(() => setLoading(false));
+    const loadOrders = async () => {
+      try {
+        const response = await fetch('/.netlify/functions/quidax', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'listMyOrders', orderType }),
+        });
+        if (!response.ok) throw new Error(`listMyOrders failed: ${response.status}`);
+        const res = await response.json();
+        setOrders(res.data?.orders || res.orders || []);
+      } catch (_) {
+        setOrders([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadOrders();
   }, [orderType]);
 
   if (loading) return <div className="flex justify-center py-3"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>;
@@ -47,7 +59,7 @@ export default function QuidaxOrderHistory({ orderType, onReopen }) {
                   ? `${formatNgn(order.fiat_amount)} → ${order.crypto_currency}`
                   : `${order.crypto_amount} ${order.crypto_currency} → NGN`}
               </p>
-              <p className={`text-[10px] font-medium ${conf.color}`}>{conf.label}</p>
+              <p className={`text- font-medium ${conf.color}`}>{conf.label}</p>
             </div>
             {onReopen && (order.status === 'AWAITING_DEPOSIT' || order.status === 'PENDING') && (
               <button onClick={() => onReopen(order)} className="p-1.5 rounded-lg hover:bg-card transition-colors flex-shrink-0">
