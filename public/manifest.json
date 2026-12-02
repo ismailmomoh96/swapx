@@ -1,0 +1,17 @@
+{
+  "name": "SwapX — Instant Crypto Exchange",
+  "short_name": "SwapX",
+  "description": "Swap Bitcoin, Ethereum, Solana and 100+ cryptocurrencies instantly. No account needed. Fast, private, non-custodial.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0f1e",
+  "theme_color": "#00e5ff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
