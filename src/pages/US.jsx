@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
 import USHero from '@/components/us/USHero';
 import USActionPanel from '@/components/us/USActionPanel';
 import USTrustBar from '@/components/us/USTrustBar';
@@ -16,9 +15,14 @@ export default function US() {
 
   useEffect(() => {
     console.log('[ChangeNOW] Fetching available currencies');
-    base44.functions.invoke('changenow', { action: 'getCurrencies' })
-      .then(res => {
-        if (Array.isArray(res.data)) setCoins(res.data);
+    fetch('/.netlify/functions/changenow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getCurrencies', params: {} }),
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (Array.isArray(d)) setCoins(d);
       })
       .catch(() => {})
       .finally(() => setCoinsLoading(false));
@@ -26,7 +30,6 @@ export default function US() {
 
   return (
     <>
-
 
       <main className="min-h-screen bg-background">
         {/* Hero + Action Panel */}
