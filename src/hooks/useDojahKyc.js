@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { supabase } from '@/lib/supabaseClient';
+import { supabase } from '@/lib/supabase';
 import { DOJAH_BUSINESS_WIDGET_ID } from '@/config/kycConfig';
 
 // Dojah Web Widget SDK — loaded from the official CDN.
