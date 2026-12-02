@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ArrowRight, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 import { AnimatePresence } from 'framer-motion';
 import QuidaxBuyModal from './QuidaxBuyModal';
 import QuidaxOrderHistory from './QuidaxOrderHistory';
@@ -40,10 +39,16 @@ export default function QuidaxBuyTab() {
     setTickerLoading(true);
     setTicker(null);
     try {
-      const res = await base44.functions.invoke('quidax', {
-        action: 'getTicker',
-        pair: `${coin.toLowerCase()}ngn`,
+      const response = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getTicker',
+          pair: `${coin.toLowerCase()}ngn`,
+        }),
       });
+      if (!response.ok) throw new Error(`getTicker failed: ${response.status}`);
+      const res = await response.json();
       setTicker(res.data?.ticker?.ticker || res.data?.ticker || null);
     } catch (_) {}
     setTickerLoading(false);
@@ -60,11 +65,17 @@ export default function QuidaxBuyTab() {
     setError('');
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('quidax', {
-        action: 'createBuyOrder',
-        params: { cryptoCurrency: crypto, fiatAmount: parseFloat(amount), walletAddress: wallet.trim() },
+      const response = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'createBuyOrder',
+          params: { cryptoCurrency: crypto, fiatAmount: parseFloat(amount), walletAddress: wallet.trim() },
+        }),
       });
-      const d = res.data;
+      if (!response.ok) throw new Error(`createBuyOrder failed: ${response.status}`);
+      const res = await response.json();
+      const d = res.data || res;
       if (d?.error) return setError(d.error);
       setModal({
         orderId:         d.orderId,
@@ -107,7 +118,7 @@ export default function QuidaxBuyTab() {
               }`}
             >
               <CoinIcon symbol={c.symbol} size={22} />
-              <span className="text-[10px] font-semibold">{c.symbol}</span>
+              <span className="text- font-semibold">{c.symbol}</span>
             </button>
           ))}
         </div>
@@ -172,7 +183,7 @@ export default function QuidaxBuyTab() {
         {loading ? 'Creating Order…' : <>Buy {crypto} with NGN <ArrowRight className="ml-2 w-4 h-4" /></>}
       </Button>
 
-      <p className="text-center text-[10px] text-muted-foreground">Powered by <span className="text-green-400 font-semibold">Quidax</span></p>
+      <p className="text-center text- text-muted-foreground">Powered by <span className="text-green-400 font-semibold">Quidax</span></p>
 
       <button onClick={() => setShowHistory(v => !v)} className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-1">
         {showHistory ? 'Hide' : 'View'} buy history
