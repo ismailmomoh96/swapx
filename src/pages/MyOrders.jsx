@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, RefreshCw, Clock, Activity, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import OrderCard from '@/components/orders/OrderCard';
@@ -25,8 +24,13 @@ export default function MyOrders() {
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('swapxCore', { action: 'listMyOrders', limit: 100 });
-      setOrders(res.data?.orders || []);
+      const r = await fetch('/.netlify/functions/swapxCore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'listMyOrders', limit: 100 }),
+      });
+      const d = await r.json();
+      setOrders(d?.orders || []);
     } catch (e) {
       console.error('MyOrders load error:', e);
     } finally {
