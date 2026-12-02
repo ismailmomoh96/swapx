@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Copy, Check, Loader2, ExternalLink, ArrowDownToLine, Clock, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 
 const SELL_STEPS = [
   { key: 'AWAITING_DEPOSIT',  label: 'Awaiting Deposit' },
@@ -43,7 +42,12 @@ export default function SellOrderModal({ orderId, paymentUrl, depositAddress, de
   const pollStatus = useCallback(async () => {
     if (!orderId) return;
     try {
-      const res = await base44.functions.invoke('sellOrder', { action: 'getSellOrderStatus', orderId });
+      const r = await fetch('/.netlify/functions/sellOrder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getSellOrderStatus', orderId }),
+      });
+      const res = await r.json();
       if (res.data) {
         setOrderData(res.data);
         setStatus(res.data.status || 'AWAITING_DEPOSIT');
@@ -82,7 +86,7 @@ export default function SellOrderModal({ orderId, paymentUrl, depositAddress, de
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 40 }}
         transition={{ duration: 0.2 }}
-        className="bg-card border border-border rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl"
+        className="bg-card border border-border rounded-3xl w-full max-w-md max-h- overflow-y-auto shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
