@@ -4,7 +4,6 @@ import {
   Timer, Hash, Calendar, Network as NetworkIcon, Percent, Receipt,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 import QRCode from 'react-qr-code';
 import { networkLabel, coinByCode } from '@/config/rampConfig';
 import { formatTransactionError } from '@/lib/quoteErrors';
@@ -96,8 +95,14 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
       return;
     }
     try {
-      const res = await base44.functions.invoke('quidaxRamp', reqPayload);
-      const d = res.data;
+      const response = await fetch('/.netlify/functions/quidaxRamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqPayload),
+      });
+      if (!response.ok) throw new Error(`track-off-ramp failed: ${response.status}`);
+      const res = await response.json();
+      const d = res.data || res;
       console.log('[Quidax Sell] poll ←', { ok: d?.ok, status: d?.status, rampStatus: d?.rampStatus, httpStatus: d?.httpStatus, error: d?.error, raw: d?.raw });
       if (d?.ok) {
         setTxn(prev => ({ ...prev, ...d, reference: prev?.reference || d.reference }));
@@ -108,7 +113,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
       }
     } catch (e) {
       const realError = formatTransactionError(e);
-      console.error('[Quidax Sell] UI falling back to "Couldn\'t refresh status" because invoke threw:', { action: 'track-off-ramp', merchantReference: mr, message: e?.message, error: realError, stack: e?.stack, httpStatus: e?.response?.status, response: e?.response?.data });
+      console.error('[Quidax Sell] UI falling back to "Couldn\'t refresh status" because fetch threw:', { action: 'track-off-ramp', merchantReference: mr, message: e?.message, error: realError, stack: e?.stack });
       if (txnRef.current) setPollError(realError);
     }
     setLoading(false);
@@ -182,7 +187,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
         <div className="min-w-0 w-full">
           <h3 className="font-space font-bold text-lg text-foreground">{displayLabel}</h3>
           <div className="flex items-center justify-center gap-1.5 mt-0.5 min-w-0">
-            <p className="text-xs text-muted-foreground font-mono break-all max-w-[220px] sm:max-w-none">{txn?.reference || merchantReference}</p>
+            <p className="text-xs text-muted-foreground font-mono break-all max-w- sm:max-w-none">{txn?.reference || merchantReference}</p>
             {(txn?.reference || merchantReference) && <RampCopyButton value={txn?.reference || merchantReference} label="Reference ID" />}
           </div>
         </div>
@@ -211,7 +216,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
 
       {/* Transient sync issue — keep last status, retry silently */}
       {pollError && (
-        <p className="text-[11px] text-muted-foreground/70 text-center">Last sync unavailable — retrying automatically…</p>
+        <p className="text- text-muted-foreground/70 text-center">Last sync unavailable — retrying automatically…</p>
       )}
 
       {/* Timeline */}
@@ -241,7 +246,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
               <RampCopyButton value={memo} label="Memo/Tag" />
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground/80 text-center">
+          <p className="text- text-muted-foreground/80 text-center">
             Send exactly {txn?.cryptoAmount ? `${parseFloat(txn.cryptoAmount).toLocaleString('en-US', { maximumFractionDigits: 6 })} ${cryptoSym}` : 'the quoted amount'} · single-use address
           </p>
         </div>
@@ -281,7 +286,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
             <Hash className="w-3.5 h-3.5" /> Reference
           </span>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-mono text-xs text-foreground truncate max-w-[150px] sm:max-w-none">{txn?.reference || merchantReference}</span>
+            <span className="font-mono text-xs text-foreground truncate max-w- sm:max-w-none">{txn?.reference || merchantReference}</span>
             <RampCopyButton value={txn?.reference || merchantReference} label="Reference ID" />
           </div>
         </div>
