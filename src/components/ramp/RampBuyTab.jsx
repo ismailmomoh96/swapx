@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
 import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
@@ -68,9 +67,15 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     };
     console.log('[Quidax Buy] → initiate-buy request:', payload);
     try {
-      const res = await base44.functions.invoke('quidaxRamp', payload);
-      console.log('[Quidax Buy] ← initiate-buy response:', res?.data);
-      const d = res.data;
+      const response = await fetch('/.netlify/functions/quidaxRamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(`initiate-buy failed: ${response.status}`);
+      const res = await response.json();
+      console.log('[Quidax Buy] ← initiate-buy response:', res?.data || res);
+      const d = res.data || res;
       if (!d?.ok) {
         const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Quidax request failed');
         console.error('[Quidax Buy] initiate-buy failed:', realError, d?.detail);
@@ -167,10 +172,10 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
           </div>
         </div>
         {quote && rate != null && (
-          <p className="text-[11px] text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
+          <p className="text- text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
         )}
         {quote && quote.fee != null && (
-          <p className="text-[11px] text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Network: {networkLabel(network)}</p>
+          <p className="text- text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Network: {networkLabel(network)}</p>
         )}
 
         <CountrySelect value={country} onChange={setCountry} />
@@ -218,60 +223,4 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
           <input type="number" value={fiatAmount} onChange={e => setFiatAmount(e.target.value)} placeholder="0.00" min="1"
-            className="flex-1 min-w-0 bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40" />
-          <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiatCurrency.toUpperCase()}</span>
-        </div>
-      </div>
-
-      <div className="relative h-10" style={{ overflow: 'visible', zIndex: 10 }}>
-        <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
-          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-            <span className="text-[10px] sm:text-xs font-medium text-foreground">Quidax Ramp</span>
-          </div>
-        </div>
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-xl bg-secondary border border-border flex items-center justify-center">
-          <ArrowRight className="w-4 h-4 text-primary" />
-        </div>
-      </div>
-
-      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
-        <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
-        <div className="flex items-center gap-3">
-          <div className="flex-shrink-0">
-            <CoinPicker coins={rampStablecoinAssets()} value={coin} onChange={setCoin} />
-          </div>
-          <div className="flex-1 min-w-0">
-            {quoteLoading
-              ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-              : <p className={`text-2xl font-space font-semibold ${quote ? 'text-primary' : 'text-muted-foreground/40'}`}>{quote ? formatCrypto(quote.to_amount) : '0.00'}</p>}
-            <p className="text-xs text-muted-foreground mt-0.5">{quote ? `${coinObj.symbol} · ${networkLabel(network)}` : 'Rate at checkout'}</p>
-            {quote && rate != null && (
-              <p className="text-[11px] text-muted-foreground/70 mt-0.5">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()}</p>
-            )}
-            {quote && quote.fee != null && (
-              <p className="text-[11px] text-muted-foreground/70 mt-0.5">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol}</p>
-            )}
-            {lowLiquidity && (
-              <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                <span>{quoteError || 'Insufficient liquidity for this amount. Try another network or amount.'}</span>
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {quote && !quoteLoading && (
-        <p className="text-xs text-muted-foreground/80 text-center">Live Quidax rate · Network fee shown separately</p>
-      )}
-      {error && <p className="text-sm text-destructive text-center">{error}</p>}
-
-      <Button onClick={handleContinue} disabled={!fiatAmount || quoteLoading || lowLiquidity} className="w-full h-12 text-base font-semibold glow-cyan">
-        Continue <ArrowRight className="ml-2 w-4 h-4" />
-      </Button>
-
-      <p className="text-center text-[10px] text-muted-foreground">Powered by Quidax Ramp</p>
-    </div>
-  );
-}
+            className="flex-1 min-w
