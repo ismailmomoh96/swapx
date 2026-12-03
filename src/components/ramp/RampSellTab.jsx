@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { ArrowRight, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
 import { countryByCode, countryByCurrency, coinByCode, networkLabel, rampStablecoinAssets, parseRampAsset } from '@/config/rampConfig';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker from '@/components/swap/CoinPicker';
@@ -60,8 +59,13 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
   useEffect(() => {
     if (step !== 2) return;
     setBanksLoading(true); setBanks([]);
-    base44.functions.invoke('quidaxRamp', { action: 'banks', country })
-      .then(res => setBanks(res.data?.data || []))
+    fetch('/.netlify/functions/quidaxRamp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'banks', country }),
+    })
+      .then(res => { if (!res.ok) throw new Error(`banks failed: ${res.status}`); return res.json(); })
+      .then(res => setBanks((res.data || res)?.data || []))
       .catch(() => setBanks([]))
       .finally(() => setBanksLoading(false));
   }, [country, step]);
@@ -89,9 +93,15 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
     };
     console.log('[Quidax Sell] → initiate-sell request:', payload);
     try {
-      const res = await base44.functions.invoke('quidaxRamp', payload);
-      console.log('[Quidax Sell] ← initiate-sell response:', res?.data);
-      const d = res.data;
+      const response = await fetch('/.netlify/functions/quidaxRamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(`initiate-sell failed: ${response.status}`);
+      const res = await response.json();
+      console.log('[Quidax Sell] ← initiate-sell response:', res?.data || res);
+      const d = res.data || res;
       if (!d?.ok) {
         const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Quidax request failed');
         console.error('[Quidax Sell] initiate-sell failed:', realError, d?.detail);
@@ -190,10 +200,10 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
           </div>
         </div>
         {quote && rate != null && (
-          <p className="text-[11px] text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiatNum(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
+          <p className="text- text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiatNum(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
         )}
         {quote && quote.fee != null && (
-          <p className="text-[11px] text-muted-foreground/70 text-center">Network fee: {formatFiat(quote.fee, fiatCurrency)} · Network: {networkLabel(network)}</p>
+          <p className="text- text-muted-foreground/70 text-center">Network fee: {formatFiat(quote.fee, fiatCurrency)} · Network: {networkLabel(network)}</p>
         )}
 
         <CountrySelect value={country} onChange={setCountry} />
@@ -272,7 +282,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
         <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
           <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border">
             <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-            <span className="text-[10px] sm:text-xs font-medium text-foreground">Quidax Ramp</span>
+            <span className="text- sm:text-xs font-medium text-foreground">Quidax Ramp</span>
           </div>
         </div>
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-xl bg-secondary border border-border flex items-center justify-center">
@@ -290,10 +300,10 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
           <span className="text-xs font-bold text-muted-foreground bg-secondary px-2 py-1 rounded-lg flex-shrink-0">{fiatCurrency.toUpperCase()}</span>
         </div>
         {quote && rate != null && (
-          <p className="text-[11px] text-muted-foreground/70 mt-1">1 {coinObj.symbol} = {fiatSymbol}{formatFiatNum(rate)} {fiatCurrency.toUpperCase()}</p>
+          <p className="text- text-muted-foreground/70 mt-1">1 {coinObj.symbol} = {fiatSymbol}{formatFiatNum(rate)} {fiatCurrency.toUpperCase()}</p>
         )}
         {quote && quote.fee != null && (
-          <p className="text-[11px] text-muted-foreground/70 mt-0.5">Network fee: {formatFiat(quote.fee, fiatCurrency)}</p>
+          <p className="text- text-muted-foreground/70 mt-0.5">Network fee: {formatFiat(quote.fee, fiatCurrency)}</p>
         )}
         {lowLiquidity && (
           <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
@@ -312,7 +322,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <p className="text-center text-[10px] text-muted-foreground">Powered by Quidax Ramp</p>
+      <p className="text-center text- text-muted-foreground">Powered by Quidax Ramp</p>
     </div>
   );
 }
