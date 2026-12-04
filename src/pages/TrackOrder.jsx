@@ -3,7 +3,7 @@ import { Search, RefreshCw, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
-import { supabase } from '@/lib/supabaseClient';
+import { supabase } from '@/lib/supabase';
 import { trackPurchase } from '@/lib/redditTracking';
 import OrderStatus from '@/components/tracking/OrderStatus';
 
