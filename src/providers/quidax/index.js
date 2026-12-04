@@ -1,11 +1,20 @@
-import { base44 } from '@/api/base44Client';
-
 /**
  * Quidax Ramp provider — inline on/off-ramp API.
  *
  * Flow: live quote → initiate transaction → poll status.
  * Countries: NG, GH  ·  Tokens: USDT, USDC
  */
+async function callQuidaxRamp(action, params = {}) {
+  const res = await fetch('/.netlify/functions/quidaxRamp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, params }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || `QuidaxRamp ${action} failed`);
+  return json.data ?? json;
+}
+
 export const quidaxProvider = {
   id: 'quidax',
   label: 'Quidax Ramp',
@@ -29,60 +38,77 @@ export const quidaxProvider = {
   ],
 
   async fetchBuyQuote({ currency, token, amount, network }) {
-    const res = await base44.functions.invoke('quidaxRamp', {
-      action: 'buy-quote', currency, token, fiatAmount: amount, network,
-    });
-    return res.data?.data?.to_amount ? res.data.data : null;
+    try {
+      const d = await callQuidaxRamp('buy-quote', { currency, token, fiatAmount: amount, network });
+      const inner = d?.data ?? d;
+      return inner?.to_amount ? inner : null;
+    } catch {
+      return null;
+    }
   },
 
   async fetchSellQuote({ token, currency, amount, network }) {
-    const res = await base44.functions.invoke('quidaxRamp', {
-      action: 'sell-quote', token, currency, tokenAmount: amount, network,
-    });
-    return res.data?.data?.to_amount ? res.data.data : null;
+    try {
+      const d = await callQuidaxRamp('sell-quote', { token, currency, tokenAmount: amount, network });
+      const inner = d?.data ?? d;
+      return inner?.to_amount ? inner : null;
+    } catch {
+      return null;
+    }
   },
 
   async fetchBanks({ country }) {
-    const res = await base44.functions.invoke('quidaxRamp', { action: 'banks', country });
-    return res.data?.data || [];
+    try {
+      const d = await callQuidaxRamp('banks', { country });
+      return d?.data || d || [];
+    } catch {
+      return [];
+    }
   },
 
   async initiateBuy(params) {
-    const res = await base44.functions.invoke('quidaxRamp', {
-      action: 'initiate-buy',
-      country: params.country,
-      fiatCurrency: params.fiatCurrency,
-      cryptoCurrency: params.token,
-      network: params.network,
-      fiatAmount: parseFloat(params.fiatAmount),
-      walletAddress: params.walletAddress.trim(),
-      customer: { email: params.email, first_name: params.firstName, last_name: params.lastName },
-    });
-    const d = res.data;
-    return d?.ok ? d : { error: d?.error || 'Failed to create transaction' };
+    try {
+      const d = await callQuidaxRamp('initiate-buy', {
+        country: params.country,
+        fiatCurrency: params.fiatCurrency,
+        cryptoCurrency: params.token,
+        network: params.network,
+        fiatAmount: parseFloat(params.fiatAmount),
+        walletAddress: params.walletAddress.trim(),
+        customer: { email: params.email, first_name: params.firstName, last_name: params.lastName },
+      });
+      return d?.ok ? d : { error: d?.error || 'Failed to create transaction' };
+    } catch (e) {
+      return { error: e.message || 'Failed to create transaction' };
+    }
   },
 
   async initiateSell(params) {
-    const res = await base44.functions.invoke('quidaxRamp', {
-      action: 'initiate-sell',
-      country: params.country,
-      fiatCurrency: params.fiatCurrency,
-      cryptoCurrency: params.token,
-      network: params.network,
-      cryptoAmount: parseFloat(params.cryptoAmount),
-      bankCode: params.bankCode,
-      accountNumber: params.accountNumber.trim(),
-      bankName: params.bankName,
-      customer: { email: params.email, first_name: params.firstName, last_name: params.lastName },
-    });
-    const d = res.data;
-    return d?.ok ? d : { error: d?.error || 'Failed to create transaction' };
+    try {
+      const d = await callQuidaxRamp('initiate-sell', {
+        country: params.country,
+        fiatCurrency: params.fiatCurrency,
+        cryptoCurrency: params.token,
+        network: params.network,
+        cryptoAmount: parseFloat(params.cryptoAmount),
+        bankCode: params.bankCode,
+        accountNumber: params.accountNumber.trim(),
+        bankName: params.bankName,
+        customer: { email: params.email, first_name: params.firstName, last_name: params.lastName },
+      });
+      return d?.ok ? d : { error: d?.error || 'Failed to create transaction' };
+    } catch (e) {
+      return { error: e.message || 'Failed to create transaction' };
+    }
   },
 
   async trackTransaction({ reference, side }) {
-    const action = side === 'buy' ? 'track-on-ramp' : 'track-off-ramp';
-    const res = await base44.functions.invoke('quidaxRamp', { action, reference });
-    const d = res.data;
-    return d?.ok ? d : { error: d?.error || 'Failed to fetch status' };
+    try {
+      const action = side === 'buy' ? 'track-on-ramp' : 'track-off-ramp';
+      const d = await callQuidaxRamp(action, { reference });
+      return d?.ok ? d : { error: d?.error || 'Failed to fetch status' };
+    } catch (e) {
+      return { error: e.message || 'Failed to fetch status' };
+    }
   },
 };
