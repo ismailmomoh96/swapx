@@ -3,7 +3,6 @@
  * Falls back to static lists if the API is unavailable.
  */
 import { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
 import { getAllCryptoAssets, getDefaultNetworkForAsset } from '@/config/cryptoConfig';
 import { FIAT_CURRENCIES, getDefaultFiatForCountry } from '@/config/fiatConfig';
 import { getPaymentMethodsForCountry } from '@/config/paymentMethodsConfig';
@@ -14,7 +13,16 @@ const _moduleCache = {};
 async function cachedInvoke(action, params = {}) {
   const key = action + JSON.stringify(params);
   if (_moduleCache[key]) return _moduleCache[key];
-  const p = base44.functions.invoke('transfi', { action, ...params });
+  const p = (async () => {
+    const res = await fetch('/.netlify/functions/transfi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, params }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error || `TransFi ${action} failed`);
+    return { data: json.data ?? json };
+  })();
   _moduleCache[key] = p;
   p.catch(() => { delete _moduleCache[key]; }); // remove on error so next mount retries
   return p;
