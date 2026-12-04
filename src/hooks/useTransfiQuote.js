@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { base44 } from '@/api/base44Client';
 import { transfiProvider } from '@/providers/transfi';
 
 // CoinGecko symbol → ID map — only used for currencies Quidax doesn't cover (non-NGN/USD)
@@ -15,6 +14,17 @@ const COINGECKO_ID = {
 
 const RAMP_FEE_PCT = 0.02; // 2% — typical on/off-ramp fee estimate
 
+async function callQuidax(action, params = {}) {
+  const res = await fetch('/.netlify/functions/quidax', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, params }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || `Quidax ${action} failed`);
+  return json.data ?? json;
+}
+
 /**
  * Fetch a market rate via the Quidax exchange ticker (public, no auth).
  * Supports NGN and GHS pairs directly; USD via USDT/NGN bridge;
@@ -27,10 +37,8 @@ async function fetchQuidaxRate(cryptoSymbol, fiatCurrency) {
   // Direct Quidax pair for NGN / GHS
   if (fiat === 'ngn' || fiat === 'ghs') {
     try {
-      const res = await base44.functions.invoke('quidax', {
-        action: 'getTicker', pair: `${sym}${fiat}`,
-      });
-      const t = res.data?.ticker || {};
+      const d = await callQuidax('getTicker', { pair: `${sym}${fiat}` });
+      const t = d?.ticker || {};
       const rate = parseFloat(t.sell || t.last || 0);
       if (rate > 0) return rate;
     } catch {}
@@ -39,11 +47,11 @@ async function fetchQuidaxRate(cryptoSymbol, fiatCurrency) {
   // USD and others: bridge crypto via NGN, convert through USDT/NGN
   try {
     const [cryptoRes, usdtRes] = await Promise.all([
-      base44.functions.invoke('quidax', { action: 'getTicker', pair: `${sym}ngn` }),
-      base44.functions.invoke('quidax', { action: 'getTicker', pair: 'usdtngn' }),
+      callQuidax('getTicker', { pair: `${sym}ngn` }),
+      callQuidax('getTicker', { pair: 'usdtngn' }),
     ]);
-    const cryptoNgn = parseFloat(cryptoRes.data?.ticker?.sell || cryptoRes.data?.ticker?.last || 0);
-    const usdtNgn = parseFloat(usdtRes.data?.ticker?.sell || usdtRes.data?.ticker?.last || 0);
+    const cryptoNgn = parseFloat(cryptoRes?.ticker?.sell || cryptoRes?.ticker?.last || 0);
+    const usdtNgn = parseFloat(usdtRes?.ticker?.sell || usdtRes?.ticker?.last || 0);
 
     if (cryptoNgn > 0 && usdtNgn > 0) {
       if (fiat === 'usd') return cryptoNgn / usdtNgn;
