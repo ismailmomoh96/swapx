@@ -19,7 +19,6 @@
  * constraints — no UI/Buy/Sell logic changes). Wiring is the next task.
  */
 import { useState, useEffect, useCallback } from 'react';
-import { base44 } from '@/api/base44Client';
 
 const CACHE_KEY = 'swapx_quidax_capabilities';
 const TTL_MS = 10 * 60 * 1000;       // consider cache fresh for 10 min
@@ -51,8 +50,14 @@ export function useQuidaxCapabilities() {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await base44.functions.invoke('quidaxRamp', { action: 'capabilities' });
-      const caps = res?.data;
+      const res = await fetch('/.netlify/functions/quidaxRamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'capabilities', params: {} }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Capabilities request failed');
+      const caps = json.data ?? json;
       if (caps && caps.ok !== false) {
         writeCache(caps);
         setCapabilities(caps);
