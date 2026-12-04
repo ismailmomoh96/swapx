@@ -3,10 +3,19 @@
  * Real-time order status tracking and history
  */
 
-import { base44 } from '@/api/base44Client';
-
 // Polling interval for order status (8 seconds)
 const POLL_INTERVAL = 8000;
+
+async function transfi(action, params = {}) {
+  const res = await fetch('/.netlify/functions/transfi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, params }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || `TransFi ${action} failed`);
+  return json.data ?? json;
+}
 
 /**
  * Subscribe to order updates
@@ -16,12 +25,8 @@ export function subscribeToOrder(orderId, onUpdate, onError = null) {
 
   const fetchStatus = async () => {
     try {
-      const res = await base44.functions.invoke('transfi', {
-        action: 'getOrderStatus',
-        orderId,
-      });
+      const data = await transfi('getOrderStatus', { orderId });
 
-      const data = res.data;
       if (data?.status) {
         onUpdate(data);
       }
@@ -53,11 +58,8 @@ export function subscribeToOrder(orderId, onUpdate, onError = null) {
  */
 export async function getUserOrderHistory(limit = 50) {
   try {
-    const res = await base44.functions.invoke('transfi', {
-      action: 'listMyOrders',
-      limit,
-    });
-    return res.data?.orders || [];
+    const data = await transfi('listMyOrders', { limit });
+    return data?.orders || [];
   } catch (e) {
     console.error('[orderTracking] Failed to fetch order history:', e);
     throw e;
@@ -69,11 +71,8 @@ export async function getUserOrderHistory(limit = 50) {
  */
 export async function getOrderDetails(orderId) {
   try {
-    const res = await base44.functions.invoke('transfi', {
-      action: 'getOrderStatus',
-      orderId,
-    });
-    return res.data;
+    const data = await transfi('getOrderStatus', { orderId });
+    return data;
   } catch (e) {
     console.error('[orderTracking] Failed to fetch order details:', e);
     throw e;
