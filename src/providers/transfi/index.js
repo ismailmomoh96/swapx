@@ -1,5 +1,3 @@
-import { base44 } from '@/api/base44Client';
-
 /**
  * TransFi provider — hosted-widget on/off-ramp.
  *
@@ -9,6 +7,17 @@ import { base44 } from '@/api/base44Client';
  * No standalone quote endpoint — pricing is handled by the hosted widget.
  * Supports global fiat currencies and multiple payment methods (Card, Bank Transfer, UPI, Pix, SEPA, ACH).
  */
+async function callTransfi(action, params = {}) {
+  const res = await fetch('/.netlify/functions/transfi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, params }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || `TransFi ${action} failed`);
+  return json.data ?? json;
+}
+
 export const transfiProvider = {
   id: 'transfi',
   label: 'TransFi',
@@ -22,24 +31,35 @@ export const transfiProvider = {
   },
 
   async fetchSupportedCryptos() {
-    const res = await base44.functions.invoke('transfi', { action: 'getSupportedCryptos' });
-    return res.data?.items || [];
+    try {
+      const d = await callTransfi('getSupportedCryptos');
+      return d?.items || [];
+    } catch {
+      return [];
+    }
   },
 
   async fetchSupportedFiats() {
-    const res = await base44.functions.invoke('transfi', { action: 'getSupportedFiats' });
-    return res.data?.items || [];
+    try {
+      const d = await callTransfi('getSupportedFiats');
+      return d?.items || [];
+    } catch {
+      return [];
+    }
   },
 
   async fetchPaymentMethods(country) {
-    const res = await base44.functions.invoke('transfi', { action: 'getSupportedPaymentMethods', country: country || null });
-    return res.data?.items || [];
+    try {
+      const d = await callTransfi('getSupportedPaymentMethods', { country: country || null });
+      return d?.items || [];
+    } catch {
+      return [];
+    }
   },
 
   async initiateBuy(params) {
-    const res = await base44.functions.invoke('transfi', {
-      action: 'createOrder',
-      params: {
+    try {
+      const d = await callTransfi('createOrder', {
         walletAddress: params.walletAddress,
         fiatAmount: params.fiatAmount,
         fiatCurrency: params.fiatCurrency,
@@ -47,19 +67,19 @@ export const transfiProvider = {
         cryptoNetwork: params.network,
         paymentType: params.paymentType || 'card',
         country: params.country,
-      },
-    });
-    const d = res.data;
-    return d?.paymentUrl
-      ? { ok: true, reference: d.orderId, paymentUrl: d.paymentUrl, orderId: d.orderId, status: 'PENDING' }
-      : { error: d?.error || 'Failed to create order' };
+      });
+      return d?.paymentUrl
+        ? { ok: true, reference: d.orderId, paymentUrl: d.paymentUrl, orderId: d.orderId, status: 'PENDING' }
+        : { error: d?.error || 'Failed to create order' };
+    } catch (e) {
+      return { error: e.message || 'Failed to create order' };
+    }
   },
 
   async initiateSell(params) {
     // TransFi hosted widget handles both buy and sell directions.
-    const res = await base44.functions.invoke('transfi', {
-      action: 'createOrder',
-      params: {
+    try {
+      const d = await callTransfi('createOrder', {
         walletAddress: params.walletAddress,
         fiatAmount: params.fiatAmount,
         fiatCurrency: params.fiatCurrency,
@@ -67,50 +87,56 @@ export const transfiProvider = {
         cryptoNetwork: params.network,
         paymentType: params.paymentType || 'bank',
         country: params.country,
-      },
-    });
-    const d = res.data;
-    return d?.paymentUrl
-      ? { ok: true, reference: d.orderId, paymentUrl: d.paymentUrl, orderId: d.orderId, status: 'PENDING' }
-      : { error: d?.error || 'Failed to create order' };
+      });
+      return d?.paymentUrl
+        ? { ok: true, reference: d.orderId, paymentUrl: d.paymentUrl, orderId: d.orderId, status: 'PENDING' }
+        : { error: d?.error || 'Failed to create order' };
+    } catch (e) {
+      return { error: e.message || 'Failed to create order' };
+    }
   },
 
   async getBuyQuote(params) {
-    const res = await base44.functions.invoke('transfi', {
-      action: 'getBuyQuote',
-      params: {
+    try {
+      const d = await callTransfi('getBuyQuote', {
         fiatCurrency: params.fiatCurrency,
         fiatAmount: params.fiatAmount,
         cryptoCurrency: params.cryptoCurrency,
         cryptoNetwork: params.cryptoNetwork,
         country: params.country,
         paymentMethod: params.paymentMethod,
-      },
-    });
-    return res.data || {};
+      });
+      return d || {};
+    } catch {
+      return {};
+    }
   },
 
   async getSellQuote(params) {
-    const res = await base44.functions.invoke('transfi', {
-      action: 'getSellQuote',
-      params: {
+    try {
+      const d = await callTransfi('getSellQuote', {
         fiatCurrency: params.fiatCurrency,
         cryptoCurrency: params.cryptoCurrency,
         cryptoNetwork: params.cryptoNetwork,
         cryptoAmount: params.cryptoAmount,
         country: params.country,
         paymentMethod: params.paymentMethod,
-      },
-    });
-    return res.data || {};
+      });
+      return d || {};
+    } catch {
+      return {};
+    }
   },
 
   async trackTransaction({ reference }) {
-    const res = await base44.functions.invoke('transfi', { action: 'getOrderStatus', orderId: reference });
-    const d = res.data;
-    if (d?.id) {
-      return { ok: true, reference: d.id, status: d.status, paymentUrl: d.paymentUrl, depositAddress: null };
+    try {
+      const d = await callTransfi('getOrderStatus', { orderId: reference });
+      if (d?.id) {
+        return { ok: true, reference: d.id, status: d.status, paymentUrl: d.paymentUrl, depositAddress: null };
+      }
+      return { error: d?.error || 'Failed to fetch status' };
+    } catch (e) {
+      return { error: e.message || 'Failed to fetch status' };
     }
-    return { error: d?.error || 'Failed to fetch status' };
   },
 };
