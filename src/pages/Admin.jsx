@@ -3,7 +3,7 @@ import { BarChart3, RefreshCw, ArrowLeft, TrendingUp, Activity, AlertTriangle, C
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { supabase } from '@/lib/supabaseClient';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/AuthContext';
 import OrderDetailModal from '@/components/admin/OrderDetailModal';
 import QuidaxAdminTab from '@/components/admin/QuidaxAdminTab';
