@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { transfiProvider } from '@/providers/transfi';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
 import TransFiAssetPicker from './TransFiAssetPicker';
-import TransfiCountryPicker from './TransfiCountryPicker';
+import TransfiCountryPicker from './TransFiCountryPicker';
 import ComingSoonModal from '@/components/ramp/ComingSoonModal';
 
 function formatFiat(n, code) {
@@ -100,7 +100,7 @@ export default function TransFiSellTab() {
         <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
           <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/60 border border-border">
             <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-            <span className="text-[10px] sm:text-xs font-medium text-foreground">TransFi</span>
+            <span className="text- sm:text-xs font-medium text-foreground">TransFi</span>
           </div>
         </div>
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-xl bg-secondary border border-border flex items-center justify-center">
@@ -176,7 +176,7 @@ export default function TransFiSellTab() {
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <p className="text-center text-[10px] text-muted-foreground">Powered by TransFi</p>
+      <p className="text-center text- text-muted-foreground">Powered by TransFi</p>
 
       <ComingSoonModal open={comingSoon} onClose={() => setComingSoon(false)} side="sell" />
     </div>
