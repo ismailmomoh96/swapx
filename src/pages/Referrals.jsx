@@ -3,7 +3,7 @@ import { ArrowLeft, RefreshCw, DollarSign, TrendingUp, Users, BarChart3, AlertTr
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { supabase } from '@/lib/supabaseClient';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/AuthContext';
 
 const DEFAULT_COMMISSION = 30;
