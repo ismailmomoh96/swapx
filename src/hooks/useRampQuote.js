@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { base44 } from '@/api/base44Client';
 import { parseRampAsset } from '@/config/rampConfig';
 import { formatQuoteError } from '@/lib/quoteErrors';
 
@@ -78,18 +77,25 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
     try {
       const action = sd === 'buy' ? 'buy-quote' : 'sell-quote';
       const params = sd === 'buy'
-        ? { action, currency: cur, token: tok, fiatAmount: amt, network: netw }
-        : { action, token: tok, currency: cur, tokenAmount: amt, network: netw };
-      const res = await base44.functions.invoke('quidaxRamp', params);
+        ? { currency: cur, token: tok, fiatAmount: amt, network: netw }
+        : { token: tok, currency: cur, tokenAmount: amt, network: netw };
+      const res = await fetch('/.netlify/functions/quidaxRamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, params }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || `QuidaxRamp ${action} failed`);
       if (reqId !== reqIdRef.current) return; // ignore stale in-flight responses
-      const d = res.data?.data;
+      const payload = json.data ?? json;
+      const d = payload?.data ?? payload;
       // Dev-only: log the raw Quidax quote so rate/fee/amount/network can be
       // compared against the UI. (The backend also logs the full HTTP response.)
       if (import.meta.env.MODE !== 'production') {
-        console.log('[useRampQuote] raw Quidax quote', { side: sd, params, raw: res.data });
+        console.log('[useRampQuote] raw Quidax quote', { side: sd, params, raw: payload });
       }
       if (d?.to_amount) applyQuote(d, parseFloat(amt), sd);
-      else { clearQuote(); setError(formatQuoteError({ response: { data: res.data } })); }
+      else { clearQuote(); setError(formatQuoteError({ response: { data: payload } })); }
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
       // API failed — never fall back to a cached/previous price.
