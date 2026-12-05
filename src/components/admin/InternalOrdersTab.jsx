@@ -1,10 +1,9 @@
 /**
- * InternalOrdersTab — unified admin view over all providers via InternalOrder entity
+  * InternalOrdersTab — unified admin view over all providers via InternalOrder entity
  */
 import { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, Search, CheckCircle2, AlertCircle, Clock, ArrowRightLeft, Loader2, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 import { motion } from 'framer-motion';
 
 const PROVIDERS = ['fixedfloat', 'changenow', 'transfi', 'quidax'];
@@ -65,11 +64,19 @@ export default function InternalOrdersTab() {
     setSyncMsg('');
     try {
       const [ordersRes, analyticsRes] = await Promise.all([
-        base44.functions.invoke('swapxAdmin', { action: 'listOrders', limit: 200 }),
-        base44.functions.invoke('swapxAdmin', { action: 'getAnalytics' }),
+        fetch('/.netlify/functions/swapxAdmin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'listOrders', params: { limit: 200 } }),
+        }).then(r => r.json()),
+        fetch('/.netlify/functions/swapxAdmin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'getAnalytics', params: {} }),
+        }).then(r => r.json()),
       ]);
-      setOrders(ordersRes.data?.orders || []);
-      setAnalytics(analyticsRes.data?.analytics || null);
+      setOrders(ordersRes?.orders || []);
+      setAnalytics(analyticsRes?.analytics || null);
     } catch (e) {
       console.error('Failed to load:', e);
     }
@@ -82,10 +89,12 @@ export default function InternalOrdersTab() {
     setSyncing(true);
     setSyncMsg('');
     try {
-      const res = await base44.functions.invoke('swapxAdmin', {
-        action: 'bulkSyncOrders', ...(provider && { provider }),
+      const r = await fetch('/.netlify/functions/swapxAdmin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'bulkSyncOrders', params: provider ? { provider } : {} }),
       });
-      const d = res.data;
+      const d = await r.json();
       setSyncMsg(`Synced ${d.synced} orders — ${d.updated} updated, ${d.failed} failed`);
       await load();
     } catch (_) { setSyncMsg('Sync failed'); }
@@ -220,7 +229,7 @@ export default function InternalOrdersTab() {
                     <td className="px-4 py-3">
                       <div>
                         <ProviderBadge provider={order.provider} />
-                        <p className="text-[10px] font-mono text-muted-foreground/60 mt-0.5 max-w-20 truncate">
+                        <p className="text- font-mono text-muted-foreground/60 mt-0.5 max-w-20 truncate">
                           {order.provider_order_id || '—'}
                         </p>
                       </div>
@@ -234,7 +243,7 @@ export default function InternalOrdersTab() {
                     <td className="px-4 py-3 text-sm text-foreground whitespace-nowrap">
                       {order.from_amount} {order.from_currency}
                       {order.to_amount > 0 && (
-                        <p className="text-[10px] text-muted-foreground">{order.to_amount} {order.to_currency}</p>
+                        <p className="text- text-muted-foreground">{order.to_amount} {order.to_currency}</p>
                       )}
                     </td>
                     <td className="px-4 py-3">
