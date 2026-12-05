@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, RefreshCw, ExternalLink, Copy, CheckCheck } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const STATUS_COLORS = {
@@ -54,11 +54,12 @@ export default function ChangeNowOrderDetailModal({ order, onClose, onStatusUpda
     if (!order?.provider_order_id) return;
     setSyncing(true);
     try {
-      const res = await base44.functions.invoke('changenow', {
-        action: 'getTransaction',
-        params: { id: order.provider_order_id },
+      const r = await fetch('/.netlify/functions/changenow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'getTransaction', params: { id: order.provider_order_id } }),
       });
-      const d = res.data;
+      const d = await r.json();
       if (d && !d.error) {
         setLiveData(d);
         // Normalize the live status using the same map as the backend
@@ -69,7 +70,7 @@ export default function ChangeNowOrderDetailModal({ order, onClose, onStatusUpda
         };
         const newStatus = CN_STATUS_MAP[d.status?.toLowerCase()];
         if (newStatus && newStatus !== order.status) {
-          await base44.entities.InternalOrder.update(order.id, { status: newStatus });
+          await supabase.from('InternalOrder').update({ status: newStatus }).eq('id', order.id);
           onStatusUpdate?.(order.id, newStatus);
         }
       }
@@ -117,7 +118,7 @@ export default function ChangeNowOrderDetailModal({ order, onClose, onStatusUpda
           initial={{ opacity: 0, scale: 0.95, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
-          className="glass rounded-2xl border border-border w-full max-w-lg max-h-[85vh] overflow-y-auto"
+          className="glass rounded-2xl border border-border w-full max-w-lg max-h- overflow-y-auto"
           onClick={e => e.stopPropagation()}
         >
           {/* Header */}
@@ -148,7 +149,7 @@ export default function ChangeNowOrderDetailModal({ order, onClose, onStatusUpda
               </span>
               <span className="text-xs text-muted-foreground">{syncing ? 'Syncing live status...' : (liveData ? 'Live status synced' : 'Status from DB')}</span>
               {order?.sandbox && (
-                <span className="text-[10px] px-2 py-0.5 rounded-md bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">SANDBOX</span>
+                <span className="text- px-2 py-0.5 rounded-md bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">SANDBOX</span>
               )}
             </div>
 
@@ -166,7 +167,7 @@ export default function ChangeNowOrderDetailModal({ order, onClose, onStatusUpda
                 </div>
               </div>
               {liveData?.transactionSpeedForecast && (
-                <p className="text-[11px] text-muted-foreground text-center mt-3">⏱ {liveData.transactionSpeedForecast}</p>
+                <p className="text- text-muted-foreground text-center mt-3">⏱ {liveData.transactionSpeedForecast}</p>
               )}
             </div>
 
