@@ -21,14 +21,14 @@ function CoinPill({ ticker, name }) {
       <CoinIcon ticker={ticker.toLowerCase()} legacyTicker={ticker.toLowerCase()} size={28} />
       <div>
         <p className="text-sm font-semibold text-foreground">{ticker}</p>
-        <p className="text-[11px] text-muted-foreground">{name}</p>
+        <p className="text- text-muted-foreground">{name}</p>
       </div>
     </motion.div>
   );
 }
 
-export default function HomeSupportedCoins({ coins }) {
-  const total = Math.max(coins.length, 188);
+export default function HomeSupportedCoins({ coins = [] }) {
+  const total = Math.max(coins?.length || 0, 188);
 
   return (
     <section className="py-16 px-4">
