@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { getSupportedPaymentMethods } from '@/lib/providerCapabilities';
 
@@ -7,22 +7,35 @@ export default function DynamicPaymentMethodSelector({ value, onChange, provider
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Keep latest callbacks/values in refs so the fetch effect
+  // only re-runs when provider/country actually change.
+  const onChangeRef = useRef(onChange);
+  const valueRef = useRef(value);
+  onChangeRef.current = onChange;
+  valueRef.current = value;
+
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError(null);
     getSupportedPaymentMethods(provider, country)
       .then(data => {
+        if (cancelled) return;
         setMethods(data);
-        if (!data.some(m => m.code === value) && data.length > 0) {
-          onChange(data[0].code);
+        if (!data.some(m => m.code === valueRef.current) && data.length > 0) {
+          onChangeRef.current?.(data[0].code);
         }
       })
       .catch(e => {
+        if (cancelled) return;
         console.error('[DynamicPaymentMethodSelector] Failed to fetch methods:', e);
         setError('Failed to load payment methods');
       })
-      .finally(() => setLoading(false));
-  }, [provider, country, onChange, value]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [provider, country]);
 
   if (loading) {
     return (
