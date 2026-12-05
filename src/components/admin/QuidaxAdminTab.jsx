@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, Search, TrendingUp, TrendingDown, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
 
 const STATUS_COLORS = {
   PENDING:           'text-yellow-400 bg-yellow-400/10',
@@ -27,13 +26,20 @@ export default function QuidaxAdminTab() {
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('quidax', {
-        action: 'adminListOrders',
-        orderType: orderType || undefined,
-        filterStatus: filterStatus || undefined,
-        limit: 200,
+      const r = await fetch('/.netlify/functions/quidax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'adminListOrders',
+          params: {
+            orderType: orderType || undefined,
+            filterStatus: filterStatus || undefined,
+            limit: 200,
+          },
+        }),
       });
-      setOrders(res.data?.orders || []);
+      const d = await r.json();
+      setOrders(d?.orders || []);
     } catch (_) {}
     setLoading(false);
   };
@@ -74,7 +80,7 @@ export default function QuidaxAdminTab() {
         ].map(s => (
           <div key={s.label} className="glass rounded-xl p-3 border border-border text-center">
             <p className={`text-lg font-bold ${s.color}`}>{s.value}</p>
-            <p className="text-[10px] text-muted-foreground">{s.label}</p>
+            <p className="text- text-muted-foreground">{s.label}</p>
           </div>
         ))}
       </div>
