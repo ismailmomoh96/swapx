@@ -12,8 +12,7 @@ const TRUST_INDICATORS = [
 
 function FixedFloatLogo({ size = 40 }) {
   return (
-    <div style={{ width: size, height: size }} className="rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
-      <svg viewBox="0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
+    <div style={{ width: size, height: size }} className="rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0 overflow-hidden"[STRIPPED 21 bytes]"0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
         <circle cx="20" cy="20" r="10" stroke="hsl(186 100% 50%)" strokeWidth="3" opacity="0.9" />
         <path d="M14 20h12M20 14v12" stroke="hsl(186 100% 50%)" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
@@ -23,8 +22,7 @@ function FixedFloatLogo({ size = 40 }) {
 
 function TransFiLogo({ size = 40 }) {
   return (
-    <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
-      <svg viewBox="0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
+    <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0 overflow-hidden"[STRIPPED 21 bytes]"0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
         <rect x="6" y="13" width="28" height="5" rx="2.5" fill="hsl(262 80% 65%)" opacity="0.9" />
         <rect x="6" y="22" width="20" height="5" rx="2.5" fill="hsl(262 80% 65%)" opacity="0.55" />
         <circle cx="32" cy="24.5" r="3.5" fill="hsl(262 80% 65%)" opacity="0.85" />
@@ -72,15 +70,47 @@ const PROVIDERS = [
 function WaitlistModal({ open, onClose, type }) {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (email) setSubmitted(true);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) return;
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const res = await fetch('/.netlify/functions/joinWaitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          type,
+          source: 'home-providers',
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not join the waitlist. Please try again.');
+      }
+
+      setSubmitted(true);
+    } catch (err) {
+      setError(err.message || 'Could not join the waitlist. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleClose = () => {
     setEmail('');
     setSubmitted(false);
+    setLoading(false);
+    setError('');
     onClose();
   };
 
@@ -137,12 +167,16 @@ function WaitlistModal({ open, onClose, type }) {
                     placeholder="Enter your email"
                     className="w-full h-10 rounded-xl bg-secondary border border-border px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent/50 transition-colors"
                   />
+                  {error && (
+                    <p className="text-xs text-red-400 leading-relaxed">{error}</p>
+                  )}
                   <button
                     type="submit"
-                    className="w-full h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
+                    disabled={loading}
+                    className="w-full h-10 rounded-xl text-sm font-semibold transition-all duration-200 border disabled:opacity-60 disabled:cursor-not-allowed"
                     style={{ background: 'hsl(262 80% 65% / 0.18)', borderColor: 'hsl(262 80% 65% / 0.4)', color: 'hsl(262 80% 65%)' }}
                   >
-                    Notify Me
+                    {loading ? 'Joining...' : 'Notify Me'}
                   </button>
                 </form>
               </>
@@ -210,7 +244,7 @@ export default function HomeProviders() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <h3 className="font-space font-bold text-xl text-foreground">{provider.name}</h3>
-                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${provider.badgeColor}`}>{provider.badge}</span>
+                    <span className={`text- px-2.5 py-0.5 rounded-full font-bold border ${provider.badgeColor}`}>{provider.badge}</span>
                   </div>
                   <p className="text-sm font-medium text-muted-foreground">{provider.tagline}</p>
                 </div>
@@ -247,7 +281,7 @@ export default function HomeProviders() {
                       {provider.secondaryCtaLabel} → Join Waitlist
                     </button>
                   </div>
-                  <p className="text-[11px] text-muted-foreground/70 leading-relaxed text-center">{provider.comingSoonNote}</p>
+                  <p className="text- text-muted-foreground/70 leading-relaxed text-center">{provider.comingSoonNote}</p>
                 </div>
               )}
             </motion.div>
