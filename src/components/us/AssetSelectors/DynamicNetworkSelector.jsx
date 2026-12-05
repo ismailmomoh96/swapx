@@ -9,24 +9,37 @@ export default function DynamicNetworkSelector({ value, onChange, provider, asse
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
+  // Keep latest callbacks/values in refs so the fetch effect
+  // only re-runs when provider/asset actually change.
+  const onChangeRef = useRef(onChange);
+  const valueRef = useRef(value);
+  onChangeRef.current = onChange;
+  valueRef.current = value;
+
   const selected = networks.find(n => n.code === value);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError(null);
     getSupportedNetworks(provider, asset)
       .then(data => {
+        if (cancelled) return;
         setNetworks(data);
-        if (!data.some(n => n.code === value) && data.length > 0) {
-          onChange(data[0].code);
+        if (!data.some(n => n.code === valueRef.current) && data.length > 0) {
+          onChangeRef.current?.(data[0].code);
         }
       })
       .catch(e => {
+        if (cancelled) return;
         console.error('[DynamicNetworkSelector] Failed to fetch networks:', e);
         setError('Failed to load networks');
       })
-      .finally(() => setLoading(false));
-  }, [provider, asset, onChange, value]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [provider, asset]);
 
   useEffect(() => {
     const handler = (e) => {
