@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, Search, Activity, BarChart3, CheckCircle2, TrendingUp } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import ChangeNowOrderDetailModal from '@/components/admin/ChangeNowOrderDetailModal';
@@ -36,8 +35,13 @@ export default function ChangeNowAdminTab() {
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('changenow', { action: 'adminListOrders', params: { limit: 500 } });
-      setOrders(res.data?.orders || []);
+      const r = await fetch('/.netlify/functions/changenow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'adminListOrders', params: { limit: 500 } }),
+      });
+      const d = await r.json();
+      setOrders(d?.orders || []);
     } catch (e) {
       console.error('ChangeNOW admin load error:', e);
     } finally {
@@ -50,8 +54,12 @@ export default function ChangeNowAdminTab() {
     setter(true);
     setSyncMsg('');
     try {
-      const res = await base44.functions.invoke('changenow', { action: 'syncStatuses', params: { hardSync } });
-      const d = res.data;
+      const r = await fetch('/.netlify/functions/changenow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'syncStatuses', params: { hardSync } }),
+      });
+      const d = await r.json();
       const label = hardSync ? 'Hard Sync' : 'Sync';
       setSyncMsg(d
         ? `${label}: ${d.updated} updated, ${d.failed} failed (${d.checked} checked)`
