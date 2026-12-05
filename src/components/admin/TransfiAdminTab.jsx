@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 
 const STATUS_COLORS = {
   PENDING:           'text-yellow-400 bg-yellow-400/10',
@@ -23,8 +22,13 @@ export default function TransfiAdminTab() {
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const res = await base44.functions.invoke('transfi', { action: 'adminListOrders', limit: 200 });
-      setOrders(res.data?.orders || []);
+      const r = await fetch('/.netlify/functions/transfi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'adminListOrders', params: { limit: 200 } }),
+      });
+      const d = await r.json();
+      setOrders(d?.orders || []);
     } catch (e) {
       console.error('TransFi admin load error:', e);
     } finally {
