@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, RefreshCw, ExternalLink, Copy, CheckCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const STATUS_COLORS = {
@@ -44,16 +44,20 @@ export default function OrderDetailModal({ order, onClose, onStatusUpdate }) {
     if (!order?.order_id || !order?.token) return;
     setSyncing(true);
     try {
-      const res = await base44.functions.invoke('fixedfloat', {
-        action: 'getOrder',
-        params: { id: order.order_id, token: order.token }
+      const r = await fetch('/.netlify/functions/fixedfloat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'getOrder',
+          params: { id: order.order_id, token: order.token }
+        }),
       });
-      const d = res.data;
+      const d = await r.json();
       if (d?.code === 0 && d?.data) {
         const newStatus = d.data.status?.order || order.status;
         setLiveStatus(d.data);
         if (newStatus !== order.status) {
-          await base44.entities.SwapOrder.update(order.id, { status: newStatus });
+          await supabase.from('SwapOrder').update({ status: newStatus }).eq('id', order.id);
           onStatusUpdate?.(order.id, newStatus);
         }
       }
@@ -87,7 +91,7 @@ export default function OrderDetailModal({ order, onClose, onStatusUpdate }) {
           initial={{ opacity: 0, scale: 0.95, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 10 }}
-          className="glass rounded-2xl border border-border w-full max-w-lg max-h-[85vh] overflow-y-auto"
+          className="glass rounded-2xl border border-border w-full max-w-lg max-h- overflow-y-auto"
           onClick={e => e.stopPropagation()}
         >
           {/* Header */}
