@@ -11,26 +11,39 @@ export default function DynamicAssetSelector({ value, onChange, provider, countr
   const [error, setError] = useState(null);
   const ref = useRef(null);
 
+  // Keep latest callbacks/values in refs so the fetch effect
+  // only re-runs when provider/country actually change.
+  const onChangeRef = useRef(onChange);
+  const valueRef = useRef(value);
+  onChangeRef.current = onChange;
+  valueRef.current = value;
+
   const selected = assets.find(a => a.symbol === value);
 
   // Fetch assets when provider/country changes
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError(null);
     getSupportedAssets(provider, country)
       .then(data => {
+        if (cancelled) return;
         setAssets(data);
         // Auto-select first if current not available
-        if (!data.some(a => a.symbol === value) && data.length > 0) {
-          onChange(data[0].symbol);
+        if (!data.some(a => a.symbol === valueRef.current) && data.length > 0) {
+          onChangeRef.current?.(data[0].symbol);
         }
       })
       .catch(e => {
+        if (cancelled) return;
         console.error('[DynamicAssetSelector] Failed to fetch assets:', e);
         setError('Failed to load assets');
       })
-      .finally(() => setLoading(false));
-  }, [provider, country, onChange, value]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [provider, country]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -127,7 +140,7 @@ export default function DynamicAssetSelector({ value, onChange, provider, countr
                   </div>
                   <div className="flex-1 min-w-0">
                     <span className="font-semibold">{asset.symbol}</span>
-                    <p className="text-[10px] text-muted-foreground truncate">{asset.name}</p>
+                    <p className="text- text-muted-foreground truncate">{asset.name}</p>
                   </div>
                 </button>
               );
