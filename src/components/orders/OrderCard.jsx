@@ -78,8 +78,12 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
   const fiatAmt = order.fiat_amount ? fmt(order.fiat_amount) : null;
   const fiatCcy = (order.fiat_currency || '').toUpperCase();
 
+  // Created date — Supabase uses created_at, Base44 used created_date
+  const createdDate = order.created_date || order.created_at;
+
   // External order ID
   const externalId = order.provider_order_id || order.order_id || order.transfi_order_id || order.quidax_order_id || order.id;
+  const externalIdStr = externalId != null ? String(externalId) : '';
 
   return (
     <motion.div
@@ -101,7 +105,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
                 {ORDER_TYPE_LABEL[order.order_type] || 'Swap'}
               </span>
               <span className="text- text-muted-foreground font-mono">
-                #{externalId?.slice(-8)}
+                #{externalIdStr.slice(-8)}
               </span>
             </div>
             <div className="flex items-center gap-1.5 font-space font-bold text-sm text-foreground">
@@ -122,7 +126,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
               )}
             </p>
           )}
-          <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(order.created_date)}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(createdDate)}</p>
         </div>
 
         {/* Right: status + actions */}
@@ -164,7 +168,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
             {toAmt ? <span className="text-muted-foreground"> → {toAmt} {toCcy}</span> : null}
           </p>
         )}
-        <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(order.created_date)}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(createdDate)}</p>
       </div>
 
       {/* Expanded details */}
@@ -178,7 +182,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
             className="overflow-hidden"
           >
             <div className="border-t border-border px-4 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3 text-xs">
-              <Detail label="Order ID" value={externalId} mono />
+              <Detail label="Order ID" value={externalIdStr} mono />
               <Detail label="Status" value={<StatusPill status={localStatus} />} raw />
               <Detail label="Send" value={fromAmt ? `${fromAmt} ${fromCcy}` : null} />
               <Detail label="Receive" value={toAmt ? `${toAmt} ${toCcy}` : null} />
@@ -195,7 +199,7 @@ export default function OrderCard({ order, index = 0, onRefreshed }) {
                   </a>
                 </div>
               )}
-              <Detail label="Created" value={fmtDate(order.created_date)} />
+              <Detail label="Created" value={fmtDate(createdDate)} />
               {order.last_synced && <Detail label="Last Synced" value={fmtDate(order.last_synced)} />}
             </div>
           </motion.div>
