@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 /**
- * Global error boundary for better error handling
+ * Global error toast listener for better error handling.
+ * NOTE: Despite the name, this is not a React Error Boundary
+ * (it does not catch render errors) — it listens for window
+ * `error` / `unhandledrejection` events and shows toasts.
  */
 export default function ErrorBoundary({ children }) {
   const [errors, setErrors] = useState([]);
@@ -12,29 +15,31 @@ export default function ErrorBoundary({ children }) {
       const error = event.error || event.message;
       console.error('[ErrorBoundary] Caught error:', error);
 
+      const id = Date.now() + Math.random();
       setErrors(prev => [...prev, {
-        id: Date.now(),
+        id,
         message: error?.message || String(error),
         timestamp: new Date(),
       }]);
 
       // Auto-remove error after 8 seconds
       setTimeout(() => {
-        setErrors(prev => prev.filter(e => e.id !== event.timeStamp));
+        setErrors(prev => prev.filter(e => e.id !== id));
       }, 8000);
     };
 
     const handleUnhandledRejection = (event) => {
       console.error('[ErrorBoundary] Unhandled rejection:', event.reason);
-      
+
+      const id = Date.now() + Math.random();
       setErrors(prev => [...prev, {
-        id: Date.now(),
+        id,
         message: event.reason?.message || String(event.reason),
         timestamp: new Date(),
       }]);
 
       setTimeout(() => {
-        setErrors(prev => prev.filter(e => e.id !== event.timeStamp));
+        setErrors(prev => prev.filter(e => e.id !== id));
       }, 8000);
     };
 
