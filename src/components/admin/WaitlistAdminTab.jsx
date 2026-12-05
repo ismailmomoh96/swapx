@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, Download, RefreshCw, Mail, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { base44 } from '@/api/base44Client';
+import { supabase } from '@/lib/supabase';
 
 const TYPE_COLORS = {
   buy:  'text-green-400 bg-green-400/10',
@@ -17,8 +17,17 @@ export default function WaitlistAdminTab() {
 
   const load = async () => {
     setLoading(true);
-    const data = await base44.entities.WaitlistEntry.list('-created_date', 1000);
-    setEntries(data || []);
+    try {
+      const { data } = await supabase
+        .from('WaitlistEntry')
+        .select('*')
+        .order('created_date', { ascending: false })
+        .limit(1000);
+      setEntries(data || []);
+    } catch (e) {
+      console.error('Waitlist load error:', e);
+      setEntries([]);
+    }
     setLoading(false);
   };
 
