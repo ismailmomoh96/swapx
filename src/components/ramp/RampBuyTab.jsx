@@ -223,4 +223,45 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xl sm:text-2xl font-space font-semibold text-muted-foreground/60 flex-shrink-0">{fiatSymbol}</span>
           <input type="number" value={fiatAmount} onChange={e => setFiatAmount(e.target.value)} placeholder="0.00" min="1"
-            className="flex-1 min-w
+            className="flex-1 min-w-0 bg-transparent text-xl sm:text-2xl font-space font-semibold text-foreground outline-none placeholder:text-muted-foreground/40" />
+        </div>
+      </div>
+
+      <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
+        <p className="text-xs font-semibold text-foreground/65 mb-1.5">You Receive</p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CoinIcon legacyTicker={coin} ticker={token} size={24} />
+            <p className="text-xl sm:text-2xl font-space font-semibold text-foreground truncate">{quote ? formatCrypto(quote.to_amount) : '—'}</p>
+          </div>
+          <p className="text-sm text-muted-foreground flex-shrink-0">{coinObj.symbol} · {networkLabel(network)}</p>
+        </div>
+        {quote && rate != null && (
+          <p className="text-xs text-muted-foreground/70 mt-2">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
+        )}
+      </div>
+
+      <CountrySelect value={country} onChange={setCountry} />
+
+      {quoteLoading && <p className="text-sm text-muted-foreground text-center">Fetching live rate...</p>}
+      {quoteError && (
+        <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-xl">
+          <AlertTriangle className="w-4 h-4 text-destructive flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-destructive">{quoteError}</p>
+        </div>
+      )}
+      {lowLiquidity && (
+        <div className="flex items-start gap-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-amber-700">Low liquidity for this amount. Try a smaller amount.</p>
+        </div>
+      )}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+
+      <Button onClick={handleContinue} disabled={!fiatAmount || parseFloat(fiatAmount) <= 0 || quoteLoading} className="w-full h-11 font-semibold glow-cyan">
+        Continue
+        <ArrowRight className="w-4 h-4 ml-2" />
+      </Button>
+    </div>
+  );
+}
