@@ -1,7 +1,7 @@
+
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle } from 'lucide-react';
 import ProviderSelector from '@/components/swap/ProviderSelector';
-import QRCode from 'react-qr-code';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { formatAmount } from '@/utils/format';
@@ -293,7 +293,12 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
           <p className="text-xs text-muted-foreground font-medium">To this {fromCcy} deposit address</p>
           <div className="flex flex-col items-center gap-2">
             <div className="bg-white p-3 rounded-2xl inline-block">
-              <QRCode value={order.payinAddress} size={160} bgColor="#ffffff" fgColor="#0a0f1e" level="M" />
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&bgcolor=ffffff&color=0a0f1e&data=${encodeURIComponent(order.payinAddress)}`}
+                alt="Scan to pay"
+                width={160}
+                height={160}
+              />
             </div>
             <p className="text-xs text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
           </div>
@@ -493,3 +498,4 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
     </div>
   );
 }
+
