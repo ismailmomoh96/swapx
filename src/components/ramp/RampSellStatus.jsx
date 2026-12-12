@@ -4,7 +4,6 @@ import {
   Timer, Hash, Calendar, Network as NetworkIcon, Percent, Receipt,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import QRCode from 'react-qr-code';
 import { networkLabel, coinByCode } from '@/config/rampConfig';
 import { formatTransactionError } from '@/lib/quoteErrors';
 import RampCopyButton from './RampCopyButton';
@@ -187,7 +186,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
         <div className="min-w-0 w-full">
           <h3 className="font-space font-bold text-lg text-foreground">{displayLabel}</h3>
           <div className="flex items-center justify-center gap-1.5 mt-0.5 min-w-0">
-            <p className="text-xs text-muted-foreground font-mono break-all max-w- sm:max-w-none">{txn?.reference || merchantReference}</p>
+            <p className="text-xs text-muted-foreground font-mono break-all max-w-full sm:max-w-none">{txn?.reference || merchantReference}</p>
             {(txn?.reference || merchantReference) && <RampCopyButton value={txn?.reference || merchantReference} label="Reference ID" />}
           </div>
         </div>
@@ -216,7 +215,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
 
       {/* Transient sync issue — keep last status, retry silently */}
       {pollError && (
-        <p className="text- text-muted-foreground/70 text-center">Last sync unavailable — retrying automatically…</p>
+        <p className="text-xs text-muted-foreground/70 text-center">Last sync unavailable — retrying automatically…</p>
       )}
 
       {/* Timeline */}
@@ -233,7 +232,12 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
           </p>
           <div className="flex flex-col items-center gap-2">
             <div className="bg-white p-3 rounded-2xl inline-block">
-              <QRCode value={depositAddress} size={160} bgColor="#ffffff" fgColor="#0a0f1e" level="M" />
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&bgcolor=ffffff&color=0a0f1e&data=${encodeURIComponent(depositAddress)}`}
+                alt="Scan to pay"
+                width={160}
+                height={160}
+              />
             </div>
           </div>
           <div className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2.5">
@@ -246,7 +250,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
               <RampCopyButton value={memo} label="Memo/Tag" />
             </div>
           )}
-          <p className="text- text-muted-foreground/80 text-center">
+          <p className="text-xs text-muted-foreground/80 text-center">
             Send exactly {txn?.cryptoAmount ? `${parseFloat(txn.cryptoAmount).toLocaleString('en-US', { maximumFractionDigits: 6 })} ${cryptoSym}` : 'the quoted amount'} · single-use address
           </p>
         </div>
@@ -286,7 +290,7 @@ export default function RampSellStatus({ reference, country = 'NG', initialData,
             <Hash className="w-3.5 h-3.5" /> Reference
           </span>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-mono text-xs text-foreground truncate max-w- sm:max-w-none">{txn?.reference || merchantReference}</span>
+            <span className="font-mono text-xs text-foreground truncate max-w-full sm:max-w-none">{txn?.reference || merchantReference}</span>
             <RampCopyButton value={txn?.reference || merchantReference} label="Reference ID" />
           </div>
         </div>
