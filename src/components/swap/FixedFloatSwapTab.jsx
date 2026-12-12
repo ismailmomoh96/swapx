@@ -63,7 +63,10 @@ function CoinPicker({ coins, value, onChange, label }) {
         <span className="font-semibold text-sm text-foreground">
           {selected?.code}
           {selected?.network && selected.network !== selected.code && (
-            <span className="ml-1 text- text-muted-foreground font-normal"[STRIPPED 81 bytes]"w-3 h-3 text-muted-foreground ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <span className="ml-1 text-xs text-muted-foreground font-normal">({selected.network})</span>
+          )}
+        </span>
+        <svg className="w-3 h-3 text-muted-foreground ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
@@ -90,9 +93,9 @@ function CoinPicker({ coins, value, onChange, label }) {
                 <div className="flex-1 min-w-0">
                   <span className="font-semibold">{c.code}</span>
                   {c.network && c.network !== c.code && (
-                    <span className="ml-1 text- text-muted-foreground bg-secondary px-1.5 py-0.5 rounded">{c.network}</span>
+                    <span className="ml-1 text-xs text-muted-foreground bg-secondary px-1.5 py-0.5 rounded">{c.network}</span>
                   )}
-                  <p className="text- text-muted-foreground truncate">{c.name}</p>
+                  <p className="text-xs text-muted-foreground truncate">{c.name}</p>
                 </div>
               </button>
             ))}
@@ -292,7 +295,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
             <div className="bg-white p-3 rounded-2xl inline-block">
               <QRCode value={order.payinAddress} size={160} bgColor="#ffffff" fgColor="#0a0f1e" level="M" />
             </div>
-            <p className="text- text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
+            <p className="text-xs text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
           </div>
           <div className="flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-2.5">
             <p className="font-mono text-xs text-foreground break-all flex-1 leading-relaxed">{order.payinAddress}</p>
@@ -311,7 +314,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
 
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
 
-        <div className="flex items-center justify-center gap-1.5 text- text-muted-foreground">
+        <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <span className="text-primary font-semibold">Trusted Liquidity Network</span>
         </div>
 
@@ -389,7 +392,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
             {creating ? 'Creating...' : 'Create Swap'}
           </Button>
         </div>
-        <div className="flex items-center justify-center gap-1.5 text- text-muted-foreground">
+        <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <span className="text-primary font-semibold">Trusted Liquidity Network</span>
         </div>
       </motion.div>
@@ -407,7 +410,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
             value={rateType}
             onChange={e => handleRateType(e.target.value)}
             className="bg-secondary/60 border border-border rounded-xl px-2.5 py-1 text-xs font-semibold text-muted-foreground outline-none cursor-pointer hover:border-primary/40 transition-colors appearance-none pr-5"
-            style={{ backgroundImage: `url("data:image/svg+xml,[STRIPPED]//www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 6px center' }}
+            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 6px center' }}
           >
             <option value="float">Floating</option>
             <option value="fixed">Fixed</option>
@@ -484,7 +487,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <div className="flex items-center justify-center gap-1.5 text- text-muted-foreground">
+      <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
         <span className="text-primary font-semibold">Trusted Liquidity Network</span>
       </div>
     </div>
