@@ -53,8 +53,6 @@ export async function handler(event) {
       return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ error: 'Recipient address is required' }) };
     }
 
-    // For now Create Swap on the FixedFloat tab uses FixedFloat.
-    // If a future tab sends provider=changenow, it will be handled there.
     if (provider !== 'fixedfloat' && provider !== 'ff') {
       return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ error: 'Unknown provider: ' + provider }) };
     }
@@ -69,19 +67,16 @@ export async function handler(event) {
       ...(p.tag || p.extraId ? { tag: String(p.tag || p.extraId) } : {}),
     });
 
-    // FixedFloat returned an error - pass its message back so the site can show it
     if (!data || data.code !== 0) {
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify({ error: data?.msg || 'FixedFloat order failed' }) };
     }
 
     const order = data.data;
 
-    // Attach email for status updates, if given
-    if (email && order?.id && order?.token) {
-      try {
-        await ff('/setEmail', { id: order.id, token: order.token, email });
-      } catch (_e) {}
-    }
+    // DO NOT call FixedFloat /setEmail here.
+    // That makes FixedFloat send a FixedFloat-branded email.
+    // We save the email in SwapX so SwapX can notify with SwapX branding.
+    // For now users track via SwapX Track page with the Order ID.
 
     // Log to Supabase - don't fail the order if logging fails
     if (supabase && order?.id) {
@@ -96,7 +91,6 @@ export async function handler(event) {
       } catch (_dbErr) {}
     }
 
-    // Shape the site expects: { id, token, payinAddress, expectedAmount, receiveAmount, expiresAt }
     return {
       statusCode: 200,
       headers: HEADERS,
