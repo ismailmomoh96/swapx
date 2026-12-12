@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck } from 'lucide-react';
 import ProviderSelector from '@/components/swap/ProviderSelector';
-import QRCode from 'react-qr-code';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { formatAmount } from '@/utils/format';
@@ -30,15 +29,14 @@ function CopyButton({ value, label = '' }) {
       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors text-xs font-medium">
       {copied
         ? <><CheckCheck className="w-3.5 h-3.5 text-primary" /><span className="text-primary">Copied!</span></>
-        : <><Copy className="w-3.5 h-3.5 text-muted-foreground" />{label && <span className="text-muted-foreground">{label}</span>}</>
-      }
+        : <><Copy className="w-3.5 h-3.5 text-muted-foreground" />{label && <span className="text-muted-foreground">{label}</span>}</>}
     </button>
   );
 }
 
 function PoweredBy() {
   return (
-    <div className="flex items-center justify-center gap-1.5 text- text-muted-foreground">
+    <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
       <span className="text-primary font-semibold">Trusted Liquidity Network</span>
     </div>
   );
@@ -229,15 +227,14 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           {/* QR Code */}
           <div className="flex flex-col items-center gap-2">
             <div className="bg-white p-3 rounded-2xl inline-block">
-              <QRCode
-                value={order.payinAddress}
-                size={160}
-                bgColor="#ffffff"
-                fgColor="#0a0f1e"
-                level="M"
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&bgcolor=ffffff&color=0a0f1e&data=${encodeURIComponent(order.payinAddress)}`}
+                alt="Scan to pay"
+                width={160}
+                height={160}
               />
             </div>
-            <p className="text- text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
+            <p className="text-xs text-muted-foreground font-medium tracking-wide uppercase">Scan to pay</p>
           </div>
 
           {/* Address + copy */}
