@@ -12,21 +12,16 @@ const TRUST_INDICATORS = [
 
 function FixedFloatLogo({ size = 40 }) {
   return (
-    <div style={{ width: size, height: size }} className="rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0 overflow-hidden"[STRIPPED 21 bytes]"0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
-        <circle cx="20" cy="20" r="10" stroke="hsl(186 100% 50%)" strokeWidth="3" opacity="0.9" />
-        <path d="M14 20h12M20 14v12" stroke="hsl(186 100% 50%)" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
+    <div style={{ width: size, height: size }} className="rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0">
+      <span className="font-space font-bold text-primary" style={{ fontSize: size * 0.35 }}>FF</span>
     </div>
   );
 }
 
 function TransFiLogo({ size = 40 }) {
   return (
-    <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0 overflow-hidden"[STRIPPED 21 bytes]"0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
-        <rect x="6" y="13" width="28" height="5" rx="2.5" fill="hsl(262 80% 65%)" opacity="0.9" />
-        <rect x="6" y="22" width="20" height="5" rx="2.5" fill="hsl(262 80% 65%)" opacity="0.55" />
-        <circle cx="32" cy="24.5" r="3.5" fill="hsl(262 80% 65%)" opacity="0.85" />
-      </svg>
+    <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0">
+      <span className="font-space font-bold text-accent" style={{ fontSize: size * 0.35 }}>TF</span>
     </div>
   );
 }
@@ -203,7 +198,6 @@ export default function HomeProviders() {
       </div>
 
       <div className="relative max-w-5xl mx-auto">
-        {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -222,7 +216,6 @@ export default function HomeProviders() {
           </p>
         </motion.div>
 
-        {/* Provider Cards */}
         <div className="grid md:grid-cols-2 gap-6 mb-10">
           {PROVIDERS.map((provider, i) => (
             <motion.div
@@ -288,7 +281,6 @@ export default function HomeProviders() {
           ))}
         </div>
 
-        {/* Trust Indicators */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
