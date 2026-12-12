@@ -469,7 +469,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       {toAmount && !rateLoading && rate && (
         <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
           <span>
-            Rate: 1 {fromCcy} ≈ {rate.to?.rate ? parseFloat(rate.to.rate).toFixed(6) : '—'} {toCcy}
+            Rate: 1 {fromCcy} ≈ {fromAmount && toAmount ? (parseFloat(toAmount) / parseFloat(fromAmount)).toFixed(6) : '—'} {toCcy}
           </span>
           <span className={rateType === 'fixed' ? 'text-accent' : 'text-primary'}>
             {rateType === 'fixed' ? '🔒 Fixed' : '〜 Floating'}
