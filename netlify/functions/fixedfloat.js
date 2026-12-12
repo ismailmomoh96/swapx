@@ -3,16 +3,18 @@ if (!globalThis.WebSocket) globalThis.WebSocket = WebSocket;
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabase = (supabaseUrl && supabaseKey)
+  ? createClient(supabaseUrl, supabaseKey)
+  : null;
 
-const API = 'https://api.fixedfloat.com/v1';
+const API = 'https://ff.io/api/v2';
 const HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
 
 function sign(body) {
-  return crypto.createHmac('sha256', process.env.FIXEDFLOAT_API_SECRET)
+  const secret = process.env.FIXEDFLOAT_API_SECRET || '';
+  return crypto.createHmac('sha256', secret)
     .update(JSON.stringify(body)).digest('hex');
 }
 
@@ -32,37 +34,73 @@ async function ff(path, body) {
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers: HEADERS, body: '' };
   try {
-    const { action, ...p } = JSON.parse(event.body || '{}');
+    const raw = JSON.parse(event.body || '{}');
+    const action = raw.action;
+    // Accept BOTH shapes:
+    // 1) flat: { action, fromCcy, toCcy, amount }
+    // 2) nested: { action, params: { fromCcy, toCcy, amount } }
+    const p = { ...raw, ...(raw.params && typeof raw.params === 'object' ? raw.params : {}) };
 
-    if (action === 'currencies') {
-      const res = await fetch(`${API}/getCurrencies`, { method: 'POST', headers: { 'X-API-KEY': process.env.FIXEDFLOAT_API_KEY, 'X-API-SIGN': sign({}), 'Content-Type': 'application/json' }, body: '{}' });
-      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(await res.json()) };
-    }
+    // Accept BOTH namings: fromCcy/from, toCcy/to, amount/fromQty
+    const from = p.fromCcy || p.from || p.fromCode;
+    const to = p.toCcy || p.to || p.toCode;
+    const amount = p.amount ?? p.fromQty ?? p.fromAmount;
+    const type = p.type || 'float';
 
-    if (action === 'price') {
-      const data = await ff('/getPrice', { fromCcy: p.from, toCcy: p.to, fromQty: String(p.amount), type: p.type || 'fixed' });
+    // --- Currencies: 'currencies' / 'ccies' / 'getCurrencies' ---
+    if (action === 'currencies' || action === 'ccies' || action === 'getCurrencies') {
+      const data = await ff('/ccies', {});
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
     }
 
-    if (action === 'create') {
-      const data = await ff('/createOrder', {
-        fromCcy: p.from, toCcy: p.to, fromQty: String(p.amount),
-        toAddress: p.address, type: p.type || 'fixed', extraId: p.extraId || '',
+    // --- Price / Rate: 'price' / 'getRate' / 'getPrice' ---
+    if (action === 'price' || action === 'getRate' || action === 'getPrice') {
+      if (!from || !to || amount === undefined || amount === null || amount === '') {
+        return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ code: -1, msg: 'Missing from / to / amount' }) };
+      }
+      const data = await ff('/price', {
+        fromCcy: from,
+        toCcy: to,
+        amount: String(amount),
+        direction: 'from',
+        type: type,
       });
-      if (data?.data?.id) {
-        await supabase.from('SwapOrder').insert([{
-          reference: `SWX-${data.data.id.slice(0, 8).toUpperCase()}`,
-          provider: 'fixedfloat', provider_order_id: data.data.id,
-          from_asset: p.from, to_asset: p.to, from_amount: p.amount,
-          to_amount: data.data.toQty, payout_address: p.address,
-          email: p.email || null, status: 'pending',
-        }]);
+      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
+    }
+
+    // --- Create order: 'create' / 'createOrder' ---
+    if (action === 'create' || action === 'createOrder') {
+      const address = p.toAddress || p.address || p.recipient_address || p.payout_address || p.to_address;
+      const data = await ff('/create', {
+        fromCcy: from,
+        toCcy: to,
+        amount: String(amount),
+        direction: 'from',
+        type: type,
+        toAddress: address,
+        ...(p.tag || p.extraId ? { tag: String(p.tag || p.extraId) } : {}),
+      });
+      if (data?.data?.id && supabase) {
+        try {
+          await supabase.from('SwapOrder').insert([{
+            reference: `SWX-${String(data.data.id).slice(0, 8).toUpperCase()}`,
+            provider: 'fixedfloat', provider_order_id: data.data.id,
+            from_asset: from, to_asset: to, from_amount: amount,
+            to_amount: data.data.to?.amount || null, payout_address: address,
+            email: p.email || null, status: 'pending',
+          }]);
+        } catch (_dbErr) {
+          // Don't fail the order if the DB log fails
+        }
       }
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
     }
 
-    if (action === 'status') {
-      const data = await ff('/getOrder', { id: p.id, token: p.token });
+    // --- Order status: 'status' / 'getOrder' / 'order' ---
+    if (action === 'status' || action === 'getOrder' || action === 'order') {
+      const id = p.id || p.orderId || p.order_id;
+      const token = p.token;
+      const data = await ff('/order', { id, token });
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
     }
 
