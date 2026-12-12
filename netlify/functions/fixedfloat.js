@@ -1,3 +1,5 @@
+import WebSocket from 'ws';
+if (!globalThis.WebSocket) globalThis.WebSocket = WebSocket;
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
