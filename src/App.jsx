@@ -24,6 +24,8 @@ import Dashboard from '@/pages/Dashboard';
 import QuidaxRamp from '@/pages/QuidaxRamp';
 import TransFiRamp from '@/pages/TransFiRamp';
 import Verify from '@/pages/Verify';
+import Login from '@/pages/Login';
+import Signup from '@/pages/Signup';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 // Fires a Reddit PageVisit event on every client-side route change (SPA navigation).
@@ -105,6 +107,11 @@ const AuthenticatedApp = () => {
         <Route path="/aml" element={<AMLPolicy />} />
         <Route path="/referrals" element={<Referrals />} />
         <Route path="/us" element={<US />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/register" element={<Navigate to="/signup" replace />} />
+        <Route path="/sign-up" element={<Navigate to="/signup" replace />} />
+        <Route path="/signin" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </>
