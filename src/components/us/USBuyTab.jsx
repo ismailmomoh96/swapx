@@ -10,12 +10,13 @@ import TransfiCountryPicker from '@/components/transfi/TransfiCountryPicker';
 import { useRampQuote, formatCrypto, formatFiat } from '@/hooks/useRampQuote';
 import { useTransFiCalculator } from '@/hooks/useTransFiCalculator';
 import { useTransfiQuote } from '@/hooks/useTransfiQuote';
+import PoweredBySwapX from '@/components/swap/PoweredBySwapX';
 
 export default function USBuyTab({ onContinue, initialProvider = null }) {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('ngn');
   const [coin, setCoin] = useState('usdtbep20');
-  const [provider, setProvider] = useState(initialProvider);
+  const [provider, setProvider] = useState(initialProvider && initialProvider !== 'transfi' ? initialProvider : 'quidax');
   const [error, setError] = useState('');
 
   const fiatSymbol = currency === 'ngn' ? '₦' : '₵';
@@ -108,11 +109,11 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
                   </p>
                 )}
                 {tfQuote.quote.fee != null && (
-                  <p className="text-[11px] text-muted-foreground/70">
+                  <p className="text-xs text-muted-foreground/70">
                     Estimated Fee: {formatFiat(tfQuote.quote.fee)} {tf.fiatCurrency}
                   </p>
                 )}
-                <p className="text-[11px] text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground/70">
                   Total: {formatFiat(parseFloat(amount) || 0)} {tf.fiatCurrency}
                 </p>
               </div>
@@ -132,7 +133,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
                 </p>
               )}
               {fee != null && receiveAmount && (
-                <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+                <p className="text-xs text-muted-foreground/70 mt-0.5">
                   Fee: {formatCrypto(fee)} {token.toUpperCase()}
                 </p>
               )}
@@ -142,7 +143,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
               {lowLiquidity && (
                 <p className="text-xs text-amber-400 mt-1 flex items-start gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                  <span>Low liquidity — Quidax can't quote this network/amount. Try another network or amount.</span>
+                  <span>Low liquidity — SwapX v1.08 can't quote this network/amount. Try another network or amount.</span>
                 </p>
               )}
             </>
@@ -170,9 +171,7 @@ export default function USBuyTab({ onContinue, initialProvider = null }) {
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 
-      <p className="text-center text-[10px] text-muted-foreground">Trusted Liquidity Network</p>
-
-
+      <PoweredBySwapX />
     </div>
   );
 }

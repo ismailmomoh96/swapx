@@ -1,11 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck } from 'lucide-react';
+import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, Zap } from 'lucide-react';
 import ProviderSelector from '@/components/swap/ProviderSelector';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { formatAmount } from '@/utils/format';
 import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker, { DEFAULT_COINS as DEFAULTS } from '@/components/swap/CoinPicker';
+import { useSearchParams } from 'react-router-dom';
 
 const REFRESH_MS = 15000;
 
@@ -36,9 +37,7 @@ function CopyButton({ value, label = '' }) {
 
 function PoweredBy() {
   return (
-    <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-      <span className="text-primary font-semibold">Trusted Liquidity Network</span>
-    </div>
+    <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
   );
 }
 
@@ -56,6 +55,16 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
   const [order, setOrder] = useState(null);
+  const [searchParams] = useSearchParams();
+  // Popular footer links pre-fill coins, e.g. from=usdttrc20&to=usdterc20
+  useEffect(() => {
+    const from = searchParams.get('from')?.toLowerCase();
+    const to = searchParams.get('to')?.toLowerCase();
+    if (from) setFromCcy(from);
+    if (to) setToCcy(to);
+    if (from || to) { setStep(1); setToAmount(''); }
+  }, [searchParams]);
+
   const lastKey = useRef('');
 
   // Resolve coin object from legacyTicker for API calls (need ticker + network)
@@ -318,14 +327,13 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       {/* Middle row: Provider selector (left) + Swap button (center) */}
       <div className="relative h-10" style={{ overflow: 'visible', zIndex: 10 }}>
         {setProvider && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2" style={{ zIndex: 11 }}>
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[42%] pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: 1 }}>
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>
         )}
         <button
-          onClick={handleSwap}
-          disabled={noProvider}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group disabled:opacity-50 disabled:pointer-events-none"
+          type="button" onClick={handleSwap} style={{ zIndex: 999 }}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group cursor-pointer pointer-events-auto"
         >
           <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </button>

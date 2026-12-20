@@ -10,6 +10,7 @@ export const RAMP_COUNTRIES = [
 ];
 
 export const RAMP_STABLECOINS = [
+  { code: 'xaut', name: 'Tether Gold', symbol: 'XAUT', networks: ['erc20'] },
   { code: 'usdt', name: 'Tether', symbol: 'USDT', networks: ['bep20', 'erc20', 'solana', 'trc20', 'celo'] },
   { code: 'usdc', name: 'USD Coin', symbol: 'USDC', networks: ['bep20', 'erc20', 'solana', 'trc20'] },
 ];

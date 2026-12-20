@@ -12,6 +12,36 @@ const supabase = (supabaseUrl && supabaseKey)
 const API = 'https://ff.io/api/v2';
 const HEADERS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
 
+// --- IP for Admin: where the user actually was ---
+function getClientIp(event) {
+  const h = event.headers || {};
+  const xff = h['x-forwarded-for'] || h['x-nf-client-connection-ip'] || h['client-ip'] || h['x-real-ip'] || '';
+  return String(xff).split(',')[0].trim() || null;
+}
+async function lookupIpGeo(ip) {
+  if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) return {};
+  try {
+    const r = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
+    if (!r.ok) return {};
+    const d = await r.json();
+    if (d?.error) return {};
+    return { ip_country: d.country_name || d.country || null, ip_state: d.region || null, ip_city: d.city || null, ip_zip: d.postal || null };
+  } catch { return {}; }
+}
+async function buildIpFields(event, body) {
+  const clientIp = getClientIp(event);
+  const geo = await lookupIpGeo(clientIp);
+  return {
+    ip_address: body?.ip_address || body?.ip || clientIp || null,
+    ip_country: body?.ip_country || geo.ip_country || null,
+    ip_state: body?.ip_state || geo.ip_state || null,
+    ip_city: body?.ip_city || geo.ip_city || null,
+    ip_zip: body?.ip_zip || body?.ip_zip_code || geo.ip_zip || null,
+    country: body?.country || geo.ip_country || null,
+  };
+}
+
+
 function sign(body) {
   const secret = process.env.FIXEDFLOAT_API_SECRET || '';
   return crypto.createHmac('sha256', secret)
@@ -64,6 +94,8 @@ export async function handler(event) {
       direction: 'from',
       type: type,
       toAddress: address,
+      ...(process.env.FIXEDFLOAT_REFCODE ? { refcode: process.env.FIXEDFLOAT_REFCODE } : {}),
+      ...(process.env.FIXEDFLOAT_REFCODE ? { afftax: type === 'fixed' ? 0.4 : 0.2 } : {}),
       ...(p.tag || p.extraId ? { tag: String(p.tag || p.extraId) } : {}),
     });
 
@@ -78,17 +110,44 @@ export async function handler(event) {
     // We save the email in SwapX so SwapX can notify with SwapX branding.
     // For now users track via SwapX Track page with the Order ID.
 
-    // Log to Supabase - don't fail the order if logging fails
+    // Save to Supabase SwapOrder — MUST use the exact column names
+    // that TrackOrder reads: order_id, token, from_currency, to_currency,
+    // from_amount, to_amount, rate_type, status, deposit_address,
+    // recipient_address, expires_at.
+    // Old code used reference / provider_order_id / from_asset / payout_address
+    // which do NOT exist in SwapOrder, so the insert always failed silently
+    // and the table stayed empty. It also never saved token, which Track needs.
     if (supabase && order?.id) {
       try {
-        await supabase.from('SwapOrder').insert([{
-          reference: `SWX-${String(order.id).slice(0, 8).toUpperCase()}`,
-          provider: 'fixedfloat', provider_order_id: order.id,
-          from_asset: from, to_asset: to, from_amount: amount,
-          to_amount: order.to?.amount || null, payout_address: address,
-          email: email, status: 'pending',
+        // FixedFloat expiration can be seconds (number) — convert to ISO for timestamptz
+        let expiresAt = order.time?.expiration || null;
+        if (typeof expiresAt === 'number') {
+          const ms = expiresAt < 10000000000 ? expiresAt * 1000 : expiresAt;
+          expiresAt = new Date(ms).toISOString();
+        }
+        const ipFields = await buildIpFields(event, p);
+        const { error: dbError } = await supabase.from('SwapOrder').insert([{
+          order_id: order.id,
+          token: order.token || null,
+          from_currency: from,
+          to_currency: to,
+          from_amount: order.from?.amount ?? amount,
+          to_amount: order.to?.amount || null,
+          rate_type: type,
+          status: 'PENDING',
+          deposit_address: order.from?.address || null,
+          recipient_address: address,
+          expires_at: expiresAt,
+          created_by: email || null,
+          ...ipFields,
         }]);
-      } catch (_dbErr) {}
+        if (dbError) {
+          // Don't fail the order, but LOG it so we can see it in Netlify logs
+          console.error('[createOrder] SwapOrder insert failed:', dbError.message, dbError.details);
+        }
+      } catch (dbErr) {
+        console.error('[createOrder] SwapOrder insert threw:', dbErr?.message || dbErr);
+      }
     }
 
     return {

@@ -1,17 +1,28 @@
-
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle } from 'lucide-react';
+import { ArrowUpDown, ArrowRight, Loader2, Copy, CheckCheck, AlertCircle, Zap } from 'lucide-react';
 import ProviderSelector from '@/components/swap/ProviderSelector';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { formatAmount } from '@/utils/format';
 import { useAuth } from '@/lib/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 import { trackSwapStarted } from '@/lib/redditTracking';
 import CoinIcon from '@/components/us/CoinIcon';
 
 const RATE_REFRESH_MS = 12000;
 
 const RATE_TYPE_KEY = 'swapx_rate_type';
+const FORM_KEY = 'swapx_swap_form';
+
+// Load saved Swap form (if user left Home and came back)
+function loadSavedForm() {
+  try {
+    const raw = localStorage.getItem(FORM_KEY);
+    if (!raw) return {};
+    const d = JSON.parse(raw);
+    return d && typeof d === 'object' ? d : {};
+  } catch { return {}; }
+}
 
 // Fallback coin list before FixedFloat API loads
 const DEFAULTS = [
@@ -35,9 +46,11 @@ function CoinPicker({ coins, value, onChange, label }) {
   const [search, setSearch] = useState('');
   const ref = useRef(null);
 
-  const list = (coins && coins.length) ? coins : DEFAULTS;
+  const list = (coins && coins.length) ? [...coins, ...DEFAULTS.filter(d => !coins.some(c => c.code === d.code && ({TRC20:'TRX',TRON:'TRX',ERC20:'ETH'}[(c.network||'').toUpperCase()] || (c.network||'').toUpperCase()) === d.network))] : DEFAULTS;
   // value is coin.code (uppercase, e.g. "BTC")
-  const selected = list.find(c => c.code === value) || list[0];
+  const [vCode, vNet] = String(value || '').split(':');
+  const normNet = (n) => ({ TRC20: 'TRX', TRON: 'TRX', ERC20: 'ETH', BEP20: 'BSC' }[(n || '').toUpperCase()] || (n || '').toUpperCase());
+  const selected = list.find(c => c.code === vCode && (!vNet || normNet(c.network) === normNet(vNet))) || list.find(c => c.code === vCode) || list[0];
 
   useEffect(() => {
     const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -63,7 +76,7 @@ function CoinPicker({ coins, value, onChange, label }) {
         <span className="font-semibold text-sm text-foreground">
           {selected?.code}
           {selected?.network && selected.network !== selected.code && (
-            <span className="ml-1 text-xs text-muted-foreground font-normal">({selected.network})</span>
+            <span className="ml-1 text-xs text-muted-foreground font-normal">({({TRC20:'TRX',TRON:'TRX',ERC20:'ETH',BEP20:'BSC'}[selected.network?.toUpperCase()] || selected.network)})</span>
           )}
         </span>
         <svg className="w-3 h-3 text-muted-foreground ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -125,26 +138,58 @@ function CopyButton({ value }) {
 // ─── Main Component ────────────────────────────────────────────────────────────
 export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider, setProvider, isUS }) {
   const { user } = useAuth();
+  const [savedForm] = useState(() => loadSavedForm());
 
   const [rateType, setRateType] = useState(() => localStorage.getItem(RATE_TYPE_KEY) || 'float');
-  const [fromCcy, setFromCcy] = useState('BTC');
-  const [toCcy, setToCcy]     = useState('ETH');
+  const [fromCcy, setFromCcy] = useState(savedForm.fromCcy || 'BTC');
+  const [toCcy, setToCcy]     = useState(savedForm.toCcy || 'ETH');
+  const [fromNet, setFromNet] = useState(savedForm.fromNet || '');
+  const [toNet, setToNet]     = useState(savedForm.toNet || '');
   const [fromCoin, setFromCoin] = useState(null);
   const [toCoin, setToCoin]   = useState(null);
-  const [fromAmount, setFromAmount] = useState('');
+  const [fromAmount, setFromAmount] = useState(savedForm.fromAmount || '');
   const [toAmount, setToAmount]   = useState('');
   const [rate, setRate]           = useState(null);
   const [limits, setLimits]       = useState(null);
   const [rateLoading, setRateLoading] = useState(false);
   const [error, setError]         = useState('');
-  const [step, setStep]           = useState(1);
-  const [toAddress, setToAddress] = useState('');
-  const [email, setEmail]         = useState('');
+  const [step, setStep]           = useState(savedForm.step === 2 ? 2 : 1);
+  const [toAddress, setToAddress] = useState(savedForm.toAddress || '');
+  const [email, setEmail]         = useState(savedForm.email || '');
   const [creating, setCreating]   = useState(false);
   const [order, setOrder]         = useState(null);
 
+  const [searchParams] = useSearchParams();
+  // Popular footer links: /?tab=swap&from=XMR&to=BTC pre-fills coins
+  useEffect(() => {
+    const parse = (v) => {
+      if (!v) return null;
+      const s = v.toLowerCase();
+      if (s === 'usdttrc20') return { code: 'USDT', net: 'TRX' };
+      if (s === 'usdterc20') return { code: 'USDT', net: 'ETH' };
+      if (s === 'usdtbsc') return { code: 'USDT', net: 'BSC' };
+      return { code: v.toUpperCase(), net: '' };
+    };
+    const from = parse(searchParams.get('from'));
+    const to = parse(searchParams.get('to'));
+    if (from) { setFromCcy(from.code); setFromNet(from.net); }
+    if (to) { setToCcy(to.code); setToNet(to.net); }
+    if (from || to) { setStep(1); setRate(null); setToAmount(''); }
+  }, [searchParams]);
+
   const lastFetchRef = useRef('');
   const refreshTimer = useRef(null);
+
+  // Persist Swap form so leaving Home and coming back does NOT clear it.
+  // Saves on every keystroke. Never saves Step 3 (deposit instructions).
+  useEffect(() => {
+    try {
+      localStorage.setItem(FORM_KEY, JSON.stringify({
+        fromCcy, toCcy, fromNet, toNet, fromAmount, toAddress, email,
+        step: step === 2 ? 2 : 1,
+      }));
+    } catch {}
+  }, [fromCcy, toCcy, fromNet, toNet, fromAmount, toAddress, email, step]);
 
   // Persist rate type choice
   const handleRateType = (t) => {
@@ -155,10 +200,10 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
 
   // Resolve coin objects from the list
   useEffect(() => {
-    const list = coins.length ? coins : DEFAULTS;
-    setFromCoin(list.find(c => c.code === fromCcy) || list[0]);
-    setToCoin(list.find(c => c.code === toCcy) || list[1]);
-  }, [fromCcy, toCcy, coins]);
+    const list = coins.length ? [...coins, ...DEFAULTS.filter(d => !coins.some(c => c.code === d.code && ({TRC20:'TRX',TRON:'TRX',ERC20:'ETH'}[(c.network||'').toUpperCase()] || (c.network||'').toUpperCase()) === d.network))] : DEFAULTS;
+    setFromCoin(list.find(c => c.code === fromCcy && (!fromNet || ({TRC20:'TRX',TRON:'TRX',ERC20:'ETH',BEP20:'BSC'}[(c.network||'').toUpperCase()] || (c.network||'').toUpperCase()) === fromNet)) || list.find(c => c.code === fromCcy) || list[0]);
+    setToCoin(list.find(c => c.code === toCcy && (!toNet || ({TRC20:'TRX',TRON:'TRX',ERC20:'ETH',BEP20:'BSC'}[(c.network||'').toUpperCase()] || (c.network||'').toUpperCase()) === toNet)) || list.find(c => c.code === toCcy) || list[1]);
+  }, [fromCcy, toCcy, fromNet, toNet, coins]);
 
   const fetchRate = useCallback(async (fc, tc, amt) => {
     if (!fc || !tc || !amt || isNaN(parseFloat(amt))) return;
@@ -173,7 +218,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'getRate',
-          params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: rateType }
+          params: { fromCcy: fc, toCcy: tc, amount: parseFloat(amt), type: rateType, ...(fromNet ? { fromNetwork: fromNet } : {}), ...(toNet ? { toNetwork: toNet } : {}) }
         }),
       });
       const d = await res.json();
@@ -208,7 +253,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
   }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
 
   const handleSwapCurrencies = () => {
-    setFromCcy(toCcy); setToCcy(fromCcy);
+    setFromCcy(toCcy); setToCcy(fromCcy); setFromNet(toNet); setToNet(fromNet);
     setFromAmount(toAmount); setToAmount('');
     setRate(null); lastFetchRef.current = '';
   };
@@ -231,6 +276,8 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         body: JSON.stringify({
           from: fromCcy,
           to: toCcy,
+          fromNetwork: fromNet || null,
+          toNetwork: toNet || null,
           amount: parseFloat(fromAmount),
           address: toAddress.trim(),
           email: email.trim() || null,
@@ -255,6 +302,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         status: 'NEW',
       };
       setOrder({ ...orderData, payinAddress: d.payinAddress, fromAmount: d.expectedAmount, toAmount: d.receiveAmount, id: d.id });
+      try { localStorage.removeItem(FORM_KEY); } catch {}
       setStep(3);
       onOrderCreated?.(orderData);
       // Reddit Ads: SwapStarted when a user initiates a crypto swap.
@@ -320,10 +368,10 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
 
         <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-          <span className="text-primary font-semibold">Trusted Liquidity Network</span>
+          <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
         </div>
 
-        <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); setRate(null); lastFetchRef.current = ''; }} className="w-full">
+        <Button variant="outline" onClick={() => { try { localStorage.removeItem(FORM_KEY); } catch {} setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); setRate(null); lastFetchRef.current = ''; }} className="w-full">
           New Swap
         </Button>
       </div>
@@ -398,7 +446,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
           </Button>
         </div>
         <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-          <span className="text-primary font-semibold">Trusted Liquidity Network</span>
+          <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
         </div>
       </motion.div>
     );
@@ -411,17 +459,16 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border focus-within:border-primary/40 transition-colors">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-xs text-muted-foreground font-medium">You send</span>
-          <select
-            value={rateType}
-            onChange={e => handleRateType(e.target.value)}
-            className="bg-secondary/60 border border-border rounded-xl px-2.5 py-1 text-xs font-semibold text-muted-foreground outline-none cursor-pointer hover:border-primary/40 transition-colors appearance-none pr-5"
-            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 6px center' }}
-          >
-            <option value="float">Floating</option>
-            <option value="fixed">Fixed</option>
-          </select>
+          <div className="flex gap-1 bg-secondary/60 border border-border rounded-full p-0.5">
+            {[{ id: 'fixed', label: 'Fixed' }, { id: 'float', label: 'Floating' }].map(({ id, label }) => (
+              <button key={id} type="button" onClick={() => handleRateType(id)}
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${rateType === id ? 'bg-primary/20 text-primary ring-1 ring-primary/50' : 'text-muted-foreground hover:text-foreground hover:bg-secondary'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <CoinPicker coins={coins} value={fromCcy} onChange={(code, coin) => { setFromCcy(code); if (coin) setFromCoin(coin); lastFetchRef.current = ''; }} label="" />
+        <CoinPicker coins={coins} value={`${fromCcy}:${fromNet}`} onChange={(code, coin) => { setFromCcy(code); setFromNet(coin?.network || ''); if (coin) setFromCoin(coin); lastFetchRef.current = ''; }} label="" />
         <input
           type="number"
           value={fromAmount}
@@ -440,13 +487,13 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       <div className="relative h-10" style={{ overflow: 'visible' }}>
         {/* Provider selector — anchored left, max half-width so it never overlaps the center button */}
         {provider && setProvider && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[48%]">
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[48%] pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: 1 }}>
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>
         )}
         {/* Swap button — always dead-center of the widget, independent of provider selector */}
         <button
-          onClick={handleSwapCurrencies}
+          type="button" onClick={handleSwapCurrencies} style={{ zIndex: 999 }}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group"
         >
           <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
@@ -456,7 +503,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       {/* You Receive */}
       <div className="bg-secondary/40 rounded-2xl p-4 border border-border">
         <p className="text-xs text-muted-foreground font-medium mb-1.5">You receive</p>
-        <CoinPicker coins={coins} value={toCcy} onChange={(code, coin) => { setToCcy(code); if (coin) setToCoin(coin); lastFetchRef.current = ''; }} label="" />
+        <CoinPicker coins={coins} value={`${toCcy}:${toNet}`} onChange={(code, coin) => { setToCcy(code); setToNet(coin?.network || ''); if (coin) setToCoin(coin); lastFetchRef.current = ''; }} label="" />
         <div className="mt-3">
           {rateLoading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
@@ -469,7 +516,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       {toAmount && !rateLoading && rate && (
         <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
           <span>
-            Rate: 1 {fromCcy} ≈ {fromAmount && toAmount ? (parseFloat(toAmount) / parseFloat(fromAmount)).toFixed(6) : '—'} {toCcy}
+            Rate: 1 {fromCcy} ≈ {rate.to?.rate ? parseFloat(rate.to.rate).toFixed(6) : '—'} {toCcy}
           </span>
           <span className={rateType === 'fixed' ? 'text-accent' : 'text-primary'}>
             {rateType === 'fixed' ? '🔒 Fixed' : '〜 Floating'}
@@ -493,9 +540,8 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       </Button>
 
       <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-        <span className="text-primary font-semibold">Trusted Liquidity Network</span>
+        <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
       </div>
     </div>
   );
 }
-

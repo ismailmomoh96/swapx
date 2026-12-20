@@ -6,14 +6,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 const PROVIDERS = [
   {
     id: 'changenow',
-    name: 'ChangeNOW',
-    tagline: 'Best for most swaps',
+    name: 'SwapX v0.88',
+    tagline: 'Fixed Rates',
     color: '#00e5cc',
   },
   {
     id: 'fixedfloat',
-    name: 'FixedFloat',
-    tagline: 'Fixed & floating rates',
+    name: 'SwapX v1.88',
+    tagline: 'Fixed & Floating Rates',
     color: '#a78bfa',
     usRestricted: true,
   },
@@ -71,14 +71,14 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
       <button
         ref={triggerRef}
         onClick={handleToggle}
-        className="flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all font-medium text-foreground whitespace-nowrap"
+        className="flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all font-space font-semibold tracking-tight leading-none text-foreground whitespace-nowrap"
       >
         {current && <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: current.color }} />}
-        <span className="text-[10px] sm:text-xs">{current ? current.name : 'Choose Provider'}</span>
+        <span className="text-xs leading-none">{current ? current.name : 'Choose Provider'}</span>
         <ChevronDown className={`w-2.5 h-2.5 sm:w-3 sm:h-3 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* Portal dropdown — rendered into document.body, fully outside widget DOM */}
+      {/* Portal dropdown: rendered into document.body, fully outside widget DOM */}
       {createPortal(
         <AnimatePresence>
           {open && (
@@ -90,15 +90,15 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
               style={{
                 position: 'fixed',
                 top: dropdownPos.top,
-                left: Math.min(dropdownPos.left, window.innerWidth - 264 - 8),
+                left: Math.min(dropdownPos.left, window.innerWidth - 208 - 8),
                 zIndex: 99999,
-                width: 264,
+                width: 208,
                 maxWidth: 'calc(100vw - 16px)',
               }}
-              className="w-64 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+              className="w-52 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden font-sans tracking-normal"
             >
               <div className="p-2 border-b border-border">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2 py-1">Choose Provider</p>
+                <p className="text-xs font-semibold uppercase tracking-widest leading-none text-muted-foreground px-2 py-1">Choose Provider</p>
               </div>
               <div className="p-2 space-y-1">
                 {PROVIDERS.map((p) => {
@@ -120,11 +120,11 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
-                          <span className="font-semibold text-sm text-foreground">{p.name}</span>
+                          <span className="font-space font-semibold text-sm tracking-tight leading-none text-foreground">{p.name}</span>
                         </div>
                         {active && <Check className="w-3.5 h-3.5 text-primary flex-shrink-0" />}
                       </div>
-                      <p className="text-[11px] text-muted-foreground/80 mt-1 pl-4">
+                      <p className="text-xs font-medium leading-snug text-muted-foreground/80 mt-1 pl-4">
                         {disabled ? 'Not available in US' : p.tagline}
                       </p>
                     </button>

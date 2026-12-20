@@ -1,12 +1,9 @@
-// vite.config.js — SwapX on Netlify + Supabase
-// Base44 SDK / Base44 Vite plugin removed.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
+// FIXED PORTS - stops random ports like 63000 / 63961 and "Could not proxy request"
+// Vite ALWAYS on 5173, Netlify Dev ALWAYS on 8888 and forwards to 5173
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -16,20 +13,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,
     host: true,
-    // In local dev, /api/* will hit Netlify Functions once you run `netlify dev`.
-    // Plain `npm run dev` will just serve the frontend.
-    proxy: {
-      '/api': 'http://localhost:8888',
-    },
   },
   preview: {
-    port: 4173,
-    host: true,
-  },
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    sourcemap: false,
+    port: 5173,
+    strictPort: true,
   },
 });

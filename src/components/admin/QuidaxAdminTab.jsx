@@ -16,6 +16,24 @@ function formatNgn(n) {
   return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
 }
 
+// --- Helpers for Country + Location + Email (Ramp) ---
+// Ramp: country = NG / GH the user picked. ip_* = where the user actually was.
+// Row may come as user_email (from quidax adminListOrders) or customer_email (raw QuidaxRampOrder)
+function getEmail(o) {
+  return o?.user_email || o?.customer_email || o?.email || 'guest';
+}
+function getCountry(o) {
+  return o?.country || o?.ip_country || '—';
+}
+function getLocation(o) {
+  const city = o?.ip_city || '';
+  const state = o?.ip_state || '';
+  const zip = o?.ip_zip || '';
+  const cityState = [city, state].filter(Boolean).join(', ');
+  if (!cityState && !zip) return '—';
+  return zip ? (cityState ? `${cityState} ${zip}` : zip) : cityState;
+}
+
 export default function QuidaxAdminTab() {
   const [orders, setOrders]       = useState([]);
   const [loading, setLoading]     = useState(true);
@@ -49,12 +67,22 @@ export default function QuidaxAdminTab() {
   const filtered = useMemo(() => {
     if (!search) return orders;
     const q = search.toLowerCase();
-    return orders.filter(o =>
-      o.user_email?.toLowerCase().includes(q) ||
-      o.crypto_currency?.toLowerCase().includes(q) ||
-      o.quidax_order_id?.toLowerCase().includes(q) ||
-      o.account_number?.includes(q)
-    );
+    return orders.filter(o => {
+      const hay = [
+        getEmail(o),
+        o.crypto_currency,
+        o.quidax_order_id,
+        o.account_number,
+        o.ip_address,
+        getCountry(o),
+        o.ip_country,
+        o.ip_city,
+        o.ip_state,
+        o.ip_zip,
+        o.bank_name,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
   }, [orders, search]);
 
   const stats = useMemo(() => ({
@@ -90,7 +118,7 @@ export default function QuidaxAdminTab() {
         <div className="relative flex-1 min-w-40">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search email, coin, order ID..."
+            placeholder="Search email, coin, order ID, IP, country, city..."
             className="w-full bg-secondary border border-border rounded-xl pl-9 pr-4 py-2 text-sm outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground" />
         </div>
         <select value={orderType} onChange={e => setOrderType(e.target.value)}
@@ -115,7 +143,7 @@ export default function QuidaxAdminTab() {
         </Button>
       </div>
 
-      <p className="text-xs text-muted-foreground">Showing {filtered.length} of {orders.length} orders</p>
+      <p className="text-xs text-muted-foreground">Showing {filtered.length} of {orders.length} orders • Country = NG/GH picked by user, Location/IP = where user actually was</p>
 
       {/* Table */}
       <div className="glass rounded-2xl border border-border overflow-hidden">
@@ -130,8 +158,8 @@ export default function QuidaxAdminTab() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
-                  {['Type', 'User', 'Crypto', 'Amount', 'NGN', 'Bank', 'Status', 'Date'].map(h => (
-                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground">{h}</th>
+                  {['Type', 'Email', 'Crypto', 'Amount', 'NGN', 'Bank', 'Country', 'Location', 'IP Address', 'Status', 'Date'].map(h => (
+                    <th key={h} className="text-left px-4 py-3 text-xs font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -139,21 +167,21 @@ export default function QuidaxAdminTab() {
                 {filtered.map(order => (
                   <tr key={order.id} className="hover:bg-secondary/30 transition-colors">
                     <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-lg font-medium flex items-center gap-1 w-fit ${
+                      <span className={`text-xs px-2 py-1 rounded-lg font-medium flex items-center gap-1 w-fit whitespace-nowrap ${
                         order.order_type === 'buy' ? 'text-green-400 bg-green-400/10' : 'text-accent bg-accent/10'
                       }`}>
                         {order.order_type === 'buy' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                         {order.order_type?.toUpperCase()}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground max-w-28 truncate">{order.user_email || 'guest'}</td>
-                    <td className="px-4 py-3 text-sm font-semibold text-foreground">{order.crypto_currency}</td>
-                    <td className="px-4 py-3 text-xs text-foreground">
+                    <td className="px-4 py-3 text-xs text-muted-foreground max-w-32 truncate" title={getEmail(order)}>{getEmail(order)}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">{order.crypto_currency}</td>
+                    <td className="px-4 py-3 text-xs text-foreground whitespace-nowrap">
                       {order.order_type === 'sell'
                         ? `${order.crypto_amount || '—'} ${order.crypto_currency}`
                         : `${formatNgn(order.fiat_amount)}`}
                     </td>
-                    <td className="px-4 py-3 text-xs text-foreground">
+                    <td className="px-4 py-3 text-xs text-foreground whitespace-nowrap">
                       {order.order_type === 'buy'
                         ? `${order.estimated_crypto || '—'} ${order.crypto_currency}`
                         : formatNgn(order.estimated_fiat)}
@@ -161,12 +189,21 @@ export default function QuidaxAdminTab() {
                     <td className="px-4 py-3 text-xs text-muted-foreground max-w-24 truncate">
                       {order.bank_name || '—'}
                     </td>
+                    <td className="px-4 py-3 text-xs text-foreground font-medium whitespace-nowrap">
+                      {getCountry(order)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                      {getLocation(order)}
+                    </td>
+                    <td className="px-4 py-3 text-xs font-mono text-muted-foreground whitespace-nowrap">
+                      {order.ip_address || '—'}
+                    </td>
                     <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-lg font-medium ${STATUS_COLORS[order.status] || 'text-muted-foreground bg-secondary'}`}>
+                      <span className={`text-xs px-2 py-1 rounded-lg font-medium whitespace-nowrap ${STATUS_COLORS[order.status] || 'text-muted-foreground bg-secondary'}`}>
                         {order.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                    <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                       {order.created_date ? new Date(order.created_date).toLocaleDateString() : '—'}
                     </td>
                   </tr>

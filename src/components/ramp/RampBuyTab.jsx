@@ -12,6 +12,10 @@ import VerificationTypeModal from '@/components/kyc/VerificationTypeModal';
 import { useKycStatus } from '@/hooks/useKycStatus';
 import { formatTransactionError } from '@/lib/quoteErrors';
 import { useRampQuote, formatFiat } from '@/hooks/useRampQuote';
+import { sendOrderEmail } from '@/lib/orderEmail';
+import { useAuth } from '@/lib/AuthContext';
+import TermsGateModal from '@/components/TermsGateModal';
+import PoweredBySwapX from '@/components/swap/PoweredBySwapX';
 
 function formatCrypto(n) {
   if (!n) return null;
@@ -33,18 +37,16 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const [kycGate, setKycGate] = useState(false);
   const [kycSelectOpen, setKycSelectOpen] = useState(false);
   const [kycType, setKycType] = useState('personal');
+  const [showTerms, setShowTerms] = useState(false);
 
   const { verified: kycVerified, refresh: refreshKyc } = useKycStatus();
+  const { user } = useAuth();
 
   const fiatCurrency = countryByCode(country).currency;
   const { token, network } = parseRampAsset(coin);
   const coinObj = coinByCode(token);
   const fiatSymbol = fiatCurrency === 'ngn' ? '₦' : '₵';
 
-  // Single shared live-quote service (Buy & Sell use the same hook). Every
-  // quote comes straight from the Quidax Quote API — no caching, estimating,
-  // or deriving from liquidity. Re-fetches on amount/currency/asset/network
-  // change and auto-refreshes before a quote can expire.
   const { quote, loading: quoteLoading, error: quoteError, lowLiquidity, rate } = useRampQuote({
     amount: fiatAmount, currency: fiatCurrency, coin, side: 'buy', initialQuote,
   });
@@ -54,8 +56,6 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     setError(''); setStep(2);
   };
 
-  // Creates the Quidax buy order. Only ever called AFTER successful KYC
-  // (or once the user is already verified). Never reached without it.
   const runCreate = async () => {
     setError(''); setCreating(true);
     const payload = {
@@ -77,11 +77,24 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
       console.log('[Quidax Buy] ← initiate-buy response:', res?.data || res);
       const d = res.data || res;
       if (!d?.ok) {
-        const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'Quidax request failed');
+        const realError = d?.error || (d?.detail ? JSON.stringify(d.detail) : 'SwapX v1.08 request failed');
         console.error('[Quidax Buy] initiate-buy failed:', realError, d?.detail);
         return setError(realError);
       }
       setTxn(d); setStep(3);
+      if (email.trim()) {
+        sendOrderEmail({
+          to: email.trim(),
+          orderId: d.reference || d.id || 'BUY',
+          type: 'Buy',
+          fromAmount: fiatAmount,
+          fromCurrency: fiatCurrency.toUpperCase(),
+          toAmount: quote?.to_amount,
+          toCurrency: token.toUpperCase(),
+          status: 'PENDING',
+          payAddress: '',
+        });
+      }
     } catch (e) {
       console.error('[Quidax Buy] initiate-buy error:', e);
       setError(formatTransactionError(e));
@@ -89,19 +102,26 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     finally { setCreating(false); }
   };
 
-  // Buy Now → validate form, ensure KYC, then create the Quidax order.
-  const handleBuyNow = async () => {
-    if (!wallet.trim()) return setError('Wallet address required');
-    if (!email.trim()) return setError('Email required');
+  // After Terms (or if logged in / already agreed) → Verify check.
+  const proceedToVerify = async () => {
     setError('');
     let verified = kycVerified;
     if (!verified) verified = await refreshKyc();
     if (verified) { runCreate(); return; }
-    // Not verified → open the verification selection modal. No Quidax order is created yet.
     setKycSelectOpen(true);
   };
 
-  // User chose a verification type → launch the matching Dojah widget.
+  const handleBuyNow = async () => {
+    if (!wallet.trim()) return setError('Wallet address required');
+    if (!email.trim()) return setError('Email required');
+    // Guest: Terms popup first, then Verify. Logged-in ticked at Sign Up.
+    if (!user && sessionStorage.getItem('swapx_terms_guest') !== '1') {
+      setShowTerms(true);
+      return;
+    }
+    proceedToVerify();
+  };
+
   const handleSelectContinue = (type) => {
     setKycType(type);
     setKycSelectOpen(false);
@@ -113,14 +133,12 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     setError('Identity verification is required to continue. No payment details were created.');
   };
 
-  // KYC succeeded inside the gate → resume the buy flow with saved form data.
   const handleKycVerified = () => {
     setKycGate(false);
     refreshKyc();
     runCreate();
   };
 
-  // KYC cancelled/failed → stop. No Quidax order is created.
   const handleKycCancel = () => {
     setKycGate(false);
     setError('Identity verification is required to continue. No payment details were created.');
@@ -148,11 +166,22 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
             />
           </div>
           <Button variant="outline" onClick={() => { setKycGate(false); setStep(1); }} className="w-full h-11">Back</Button>
+          <PoweredBySwapX />
         </motion.div>
       );
     }
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+        {showTerms && (
+          <TermsGateModal
+            onClose={() => setShowTerms(false)}
+            onAccept={() => {
+              sessionStorage.setItem('swapx_terms_guest', '1');
+              setShowTerms(false);
+              proceedToVerify();
+            }}
+          />
+        )}
         <VerificationTypeModal
           open={kycSelectOpen}
           onContinue={handleSelectContinue}
@@ -172,10 +201,10 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
           </div>
         </div>
         {quote && rate != null && (
-          <p className="text- text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
+          <p className="text-xs text-muted-foreground/70 text-center">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from SwapX v1.08</p>
         )}
         {quote && quote.fee != null && (
-          <p className="text- text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Network: {networkLabel(network)}</p>
+          <p className="text-xs text-muted-foreground/70 text-center">Network fee: {formatCrypto(quote.fee)} {coinObj.symbol} · Network: {networkLabel(network)}</p>
         )}
 
         <CountrySelect value={country} onChange={setCountry} />
@@ -212,6 +241,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
             {creating ? 'Creating…' : 'Buy Now'}
           </Button>
         </div>
+        <PoweredBySwapX />
       </motion.div>
     );
   }
@@ -237,7 +267,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
           <p className="text-sm text-muted-foreground flex-shrink-0">{coinObj.symbol} · {networkLabel(network)}</p>
         </div>
         {quote && rate != null && (
-          <p className="text-xs text-muted-foreground/70 mt-2">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from Quidax</p>
+          <p className="text-xs text-muted-foreground/70 mt-2">1 {coinObj.symbol} = {fiatSymbol}{formatFiat(rate)} {fiatCurrency.toUpperCase()} · Rate from SwapX v1.08</p>
         )}
       </div>
 
@@ -262,6 +292,8 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
         Continue
         <ArrowRight className="w-4 h-4 ml-2" />
       </Button>
+
+      <PoweredBySwapX />
     </div>
   );
 }

@@ -5,6 +5,16 @@ import { formatQuoteError } from '@/lib/quoteErrors';
 const DEBOUNCE_MS = 500;
 const REFRESH_MS = 30_000; // re-fetch the live quote before it can expire
 
+// SwapX minimum for Quidax Buy & Sell: $5.
+// Buy checks the fiat amount directly. Sell checks the fiat value of the
+// quote, because the user enters a crypto amount.
+const MIN_FIAT = { ngn: 8000, ghs: 65 };
+const MIN_LABEL = { ngn: 'Minimum is $5 (₦8,000)', ghs: 'Minimum is $5 (₵65)' };
+function minFiatFor(cur) { return MIN_FIAT[(cur || '').toLowerCase()] || 0; }
+function minLabelFor(cur) { return MIN_LABEL[(cur || '').toLowerCase()] || 'Minimum is $5'; }
+const USD_STABLES = ['usdt', 'usdc', 'usat', 'dai'];
+function sellBelowMinimum(amt, tok, sd) { return sd === 'sell' && USD_STABLES.includes((tok || '').toLowerCase()) && parseFloat(amt) > 0 && parseFloat(amt) < 5; }
+
 export function formatCrypto(n) {
   if (n == null || isNaN(n)) return '0.00';
   return parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
@@ -48,6 +58,7 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
   const [rate, setRate] = useState(initRate);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [belowMinimum, setBelowMinimum] = useState(false);
   const reqIdRef = useRef(0);
 
   const applyQuote = useCallback((d, amt, sd) => {
@@ -64,7 +75,7 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
     if (r == null && recv > 0 && amt > 0) {
       r = sd === 'buy' ? amt / recv : recv / amt;
     }
-    setQuote(d); setReceiveAmount(recv); setFee(f); setRate(r); setError('');
+    setQuote(d); setReceiveAmount(recv); setFee(f); setRate(r); setError(''); setBelowMinimum(false);
   }, []);
 
   const clearQuote = useCallback(() => {
@@ -72,8 +83,16 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
   }, []);
 
   const fetchQuote = useCallback(async (amt, cur, tok, netw, sd) => {
+    // Buy minimum: check fiat before calling Quidax, so users never see a
+    // liquidity/rate error for an amount below $5.
+    if (sd === 'buy' && parseFloat(amt) < minFiatFor(cur)) {
+      ++reqIdRef.current;
+      clearQuote(); setLoading(false);
+      setBelowMinimum(true); setError(minLabelFor(cur));
+      return;
+    }
     const reqId = ++reqIdRef.current;
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setBelowMinimum(false);
     try {
       const action = sd === 'buy' ? 'buy-quote' : 'sell-quote';
       const params = sd === 'buy'
@@ -94,7 +113,14 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
       if (import.meta.env.MODE !== 'production') {
         console.log('[useRampQuote] raw Quidax quote', { side: sd, params, raw: payload });
       }
-      if (d?.to_amount) applyQuote(d, parseFloat(amt), sd);
+      if (d?.to_amount) {
+        // Sell minimum: user entered crypto, so check the fiat value.
+        if (sd === 'sell' && parseFloat(d.to_amount) < minFiatFor(cur)) {
+          clearQuote(); setBelowMinimum(true); setError(minLabelFor(cur));
+        } else {
+          applyQuote(d, parseFloat(amt), sd);
+        }
+      }
       else { clearQuote(); setError(formatQuoteError({ response: { data: payload } })); }
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
@@ -108,7 +134,14 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
 
   // Re-fetch on every relevant input change (amount, currency, asset, network, side).
   useEffect(() => {
-    if (!amount || parseFloat(amount) <= 0) { clearQuote(); setLoading(false); setError(''); return; }
+    if (!amount || parseFloat(amount) <= 0) { clearQuote(); setLoading(false); setError(''); setBelowMinimum(false); return; }
+    // Instant Buy minimum, before debounce, so low-liquidity never flashes.
+    if (sellBelowMinimum(amount, token, side)) {
+      clearQuote(); setLoading(false); setBelowMinimum(true); setError(minLabelFor(currency)); return;
+    }
+    if (side === 'buy' && parseFloat(amount) < minFiatFor(currency)) {
+      clearQuote(); setLoading(false); setBelowMinimum(true); setError(minLabelFor(currency)); return;
+    }
     const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [amount, currency, token, net, side, fetchQuote, clearQuote]);
@@ -122,8 +155,10 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
   }, [amount, currency, token, net, side, fetchQuote]);
 
   // No valid live quote for the current amount/network — never let the user
-  // proceed on a stale or estimated price.
-  const lowLiquidity = !loading && !!amount && parseFloat(amount) > 0 && (!receiveAmount || !!error);
+  // proceed on a stale or estimated price. Below-minimum is not low liquidity.
+  const sellBelowMin = sellBelowMinimum(amount, token, side);
+  const buyBelowMinimum = side === 'buy' && !!amount && parseFloat(amount) > 0 && parseFloat(amount) < minFiatFor(currency);
+  const lowLiquidity = !belowMinimum && !buyBelowMinimum && !sellBelowMin && !loading && !!amount && parseFloat(amount) > 0 && (!receiveAmount || !!error);
 
-  return { quote, receiveAmount, fee, rate, loading, error, lowLiquidity, token, network: net };
+  return { quote, receiveAmount, fee, rate, loading, error, lowLiquidity, belowMinimum, token, network: net };
 }

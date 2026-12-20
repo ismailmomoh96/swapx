@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck, CheckCircle2, RefreshCw, Calendar, User, Building2, Loader2 } from 'lucide-react';
 import DojahKycWidget from '@/components/kyc/DojahKycWidget';
 import VerificationTypeModal from '@/components/kyc/VerificationTypeModal';
 import { useKycStatus } from '@/hooks/useKycStatus';
+import { supabase } from '@/lib/supabase';
 
 function formatDate(d) {
   if (!d) return '—';
@@ -20,6 +21,16 @@ export default function Verify() {
   const [pendingType, setPendingType] = useState(null);
   const [selectOpen, setSelectOpen] = useState(false);
 
+  // Tell Profile + Dropdown + Sidebar that user is verified.
+  // They all check these 3 places: user_metadata.kyc_verified, user_metadata.verified, localStorage swapx_verified
+  useEffect(() => {
+    if (verified) {
+      localStorage.setItem('swapx_verified', 'true');
+      // Save to account too, so it stays Verified on another browser/device
+      supabase.auth.updateUser({ data: { kyc_verified: true, verified: true } }).catch(() => {});
+    }
+  }, [verified]);
+
   const isBusiness = record?.verification_type === 'business';
   const typeLabel = isBusiness ? 'Business' : 'Personal';
   const TypeIcon = isBusiness ? Building2 : User;
@@ -27,7 +38,12 @@ export default function Verify() {
   const openSelection = () => setSelectOpen(true);
   const handleSelectContinue = (type) => { setSelectOpen(false); setPendingType(type); };
   const handleSelectCancel = () => { setSelectOpen(false); setReverify(false); };
-  const handleVerified = () => { refresh(); setReverify(false); setPendingType(null); };
+  const handleVerified = () => {
+    // Set flag immediately when Dojah says verified, don't wait for refresh
+    localStorage.setItem('swapx_verified', 'true');
+    supabase.auth.updateUser({ data: { kyc_verified: true, verified: true } }).catch(() => {});
+    refresh(); setReverify(false); setPendingType(null);
+  };
 
   const showWidget = pendingType !== null;
   const showStatusCard = !loading && verified && !reverify && !showWidget;

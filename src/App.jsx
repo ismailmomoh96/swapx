@@ -1,3 +1,4 @@
+import Profile from '@/pages/Profile';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -10,9 +11,13 @@ import { trackPageVisit } from '@/lib/redditTracking';
 import Navbar from '@/components/layout/Navbar';
 import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import MobileNav from '@/components/layout/MobileNav';
+import HomeFooter from '@/components/home/HomeFooter';
 import Home from '@/pages/Home';
 import TrackOrder from '@/pages/TrackOrder';
 import FAQ from '@/pages/FAQ';
+import Blog from '@/pages/Blog';
+import BlogPost from '@/pages/BlogPost';
+import About from '@/pages/About';
 import Admin from '@/pages/Admin';
 import MyOrders from '@/pages/MyOrders';
 import TermsOfService from '@/pages/TermsOfService';
@@ -28,9 +33,6 @@ import Login from '@/pages/Login';
 import Signup from '@/pages/Signup';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
-// Fires a Reddit PageVisit event on every client-side route change (SPA navigation).
-// The initial page-load PageVisit is fired by the pixel snippet in index.html,
-// so the first render is skipped to avoid a duplicate event.
 function RedditPageVisitTracker() {
   const location = useLocation();
   const first = useRef(true);
@@ -44,6 +46,7 @@ function RedditPageVisitTracker() {
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const [theme, setTheme] = useState('dark');
+  const location = useLocation();
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -86,6 +89,8 @@ const AuthenticatedApp = () => {
     }
   }
 
+  const hideFooter = ['/', '/home', '/us', '/admin'].includes(location.pathname);
+
   return (
     <>
       <Navbar theme={theme} toggleTheme={toggleTheme} />
@@ -96,8 +101,12 @@ const AuthenticatedApp = () => {
         <Route path="/Home" element={<Navigate to="/home" replace />} />
         <Route path="/track" element={<TrackOrder />} />
         <Route path="/faq" element={<FAQ />} />
+        <Route path="/blog" element={<Blog />} />
+<Route path="/blog/:slug" element={<BlogPost />} />
+        <Route path="/about" element={<About />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/my-orders" element={<MyOrders />} />
+        <Route path="/profile" element={<Profile />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/quidax-ramp" element={<QuidaxRamp />} />
         <Route path="/transfi-ramp" element={<TransFiRamp />} />
@@ -114,6 +123,7 @@ const AuthenticatedApp = () => {
         <Route path="/signin" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
+      {!hideFooter && <HomeFooter />}
     </>
   );
 };

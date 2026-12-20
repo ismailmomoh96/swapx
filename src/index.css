@@ -187,3 +187,50 @@
 ::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground));
 }
+
+/* Highlight every button when touched / clicked */
+button:not(:disabled),
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  transition: filter 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+button:not(:disabled):active,
+a:active,
+[role="button"]:active {
+  filter: brightness(1.35);
+  transform: scale(0.97);
+  box-shadow: 0 0 0 2px hsl(186 100% 50% / 0.7), 0 0 18px hsl(186 100% 50% / 0.55);
+}
+
+/* Cyan highlight on touch / hover for ALL buttons */
+button:not(:disabled):hover,
+button:not(:disabled):active,
+a:hover,
+a:active,
+[role="button"]:hover,
+[role="button"]:active {
+  background-color: hsl(186 100% 50%) !important;
+  color: #04121a !important;
+  filter: none;
+}
+button:not(:disabled):hover *,
+button:not(:disabled):active *,
+a:hover *,
+a:active * {
+  color: #04121a !important;
+}
+
+/* Cyan buttons start dark like the others */
+button.bg-primary,
+a.bg-primary {
+  background-color: hsl(var(--secondary)) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  border: 1px solid hsl(var(--border));
+}
+button.bg-primary *,
+a.bg-primary * {
+  color: #ffffff !important;
+}

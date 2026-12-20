@@ -1,155 +1,95 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
-import { applyRedditAdvancedMatching, trackSignUp } from '@/lib/redditTracking';
+import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { supabase } from './supabase';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
+export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
-  const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
   const [authError, setAuthError] = useState(null);
-  const [appPublicSettings, setAppPublicSettings] = useState(null);
 
-  useEffect(() => {
-    checkAppState();
-
-    // Listen for login / logout while app is open
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        checkUserAuth();
-      } else {
-        setUser(null);
-        setIsAuthenticated(false);
-        setIsLoadingAuth(false);
-      }
-    });
-    return () => listener?.subscription?.unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const navigateToLogin = useCallback(() => {
+    window.location.href = '/login';
   }, []);
 
-  const checkAppState = async () => {
-    try {
-      setIsLoadingPublicSettings(true);
-      setAuthError(null);
+  const navigateToSignup = useCallback(() => {
+    window.location.href = '/signup';
+  }, []);
 
-      // Supabase has no Base44 "/api/apps/public" office.
-      // App is public, settings are empty.
-      setAppPublicSettings({ id: 'swapx', public_settings: {} });
-      setIsLoadingPublicSettings(false);
-
-      await checkUserAuth();
-    } catch (error) {
-      console.error('Unexpected error:', error);
-      setAuthError({
-        type: 'unknown',
-        message: error.message || 'An unexpected error occurred',
-      });
-      setIsLoadingPublicSettings(false);
-      setIsLoadingAuth(false);
-    }
+  const makeUser = (sessionUser) => {
+    if (!sessionUser) return null;
+    return {
+      ...sessionUser,
+      email: sessionUser.email,
+      role: sessionUser.user_metadata?.role || sessionUser.app_metadata?.role || 'user',
+    };
   };
 
-  const checkUserAuth = async () => {
-    try {
-      setIsLoadingAuth(true);
-      const { data } = await supabase.auth.getUser();
-      if (!data?.user) {
+  useEffect(() => {
+    let mounted = true;
+
+    const init = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!mounted) return;
+      setUser(makeUser(session?.user));
+      setIsLoadingAuth(false);
+    };
+    init();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT') {
         setUser(null);
-        setIsAuthenticated(false);
         setIsLoadingAuth(false);
         return;
       }
-
-      // Try to load extra profile from our "User" table (full_name etc.)
-      let profile = null;
-      try {
-        const { data: row } = await supabase
-          .from('User')
-          .select('*')
-          .eq('id', data.user.id)
-          .single();
-        profile = row;
-      } catch {
-        // No profile row yet - that's okay, use auth user only
+      if (session?.user) {
+        setUser(makeUser(session.user));
+      } else if (event !== 'INITIAL_SESSION') {
+        setUser(null);
       }
-
-      const currentUser = {
-        id: data.user.id,
-        email: data.user.email,
-        full_name: profile?.full_name || data.user.user_metadata?.full_name || '',
-        ...profile,
-        id: data.user.id,
-        email: data.user.email,
-        created_date: profile?.created_date || profile?.created_at || data.user.created_at,
-      };
-
-      setUser(currentUser);
-      setIsAuthenticated(true);
       setIsLoadingAuth(false);
+    });
 
-      // Reddit Ads: enable advanced matching + fire SignUp for newly registered users.
-      applyRedditAdvancedMatching(currentUser);
-      try {
-        if (currentUser?.created_date) {
-          const createdMs = new Date(currentUser.created_date).getTime();
-          if (Date.now() - createdMs < 5 * 60 * 1000 && !sessionStorage.getItem('rdt_signup_fired')) {
-            sessionStorage.setItem('rdt_signup_fired', '1');
-            trackSignUp();
-          }
-        }
-      } catch { /* tracking is best-effort */ }
-    } catch (error) {
-      console.error('User auth check failed:', error);
-      setIsLoadingAuth(false);
-      setIsAuthenticated(false);
-      if (error.status === 401 || error.status === 403) {
-        setAuthError({
-          type: 'auth_required',
-          message: 'Authentication required',
-        });
-      }
-    }
-  };
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
-  const logout = async (shouldRedirect = true) => {
+  const signOut = async () => {
     await supabase.auth.signOut();
     setUser(null);
-    setIsAuthenticated(false);
-    if (shouldRedirect) {
-      window.location.href = '/';
-    }
   };
 
-  const navigateToLogin = () => {
-    // Supabase has no Base44 login page - go to our own login page
-    window.location.href = '/login';
+  const signIn = async (email, password) => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { error };
+    setUser(makeUser(data.user));
+    return { data };
   };
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated,
-        isLoadingAuth,
-        isLoadingPublicSettings,
-        authError,
-        appPublicSettings,
-        logout,
-        navigateToLogin,
-        checkAppState,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  // Provide BOTH names - old App.jsx/Navbar names + new names
+  // So App.jsx, Navbar, Login, Dashboard all see the same user
+  const value = {
+    // What App.jsx asks for:
+    isLoadingAuth,
+    isLoadingPublicSettings: false,
+    authError,
+    navigateToLogin,
+    navigateToSignup,
+    // What Navbar / other pages ask for:
+    user,
+    profile: user,
+    loading: isLoadingAuth,
+    isAuthenticated: !!user,
+    isLoggedIn: !!user,
+    signOut,
+    logout: signOut,
+    signIn,
+    login: signIn,
+  };
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

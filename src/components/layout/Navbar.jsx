@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Zap, Menu, X, Sun, Moon, BarChart3, LogIn, LogOut, UserPlus } from 'lucide-react';
+import { Zap, Menu, X, Sun, Moon, BarChart3, LogIn, LogOut, UserPlus, User, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
@@ -9,17 +9,32 @@ import VerifiedBadge from '@/components/kyc/VerifiedBadge';
 
 export default function Navbar({ theme, toggleTheme }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef(null);
   const location = useLocation();
   const { user, isAuthenticated, logout, navigateToLogin } = useAuth();
 
+  useEffect(() => {
+    const close = (e) => { if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  // Verify REMOVED from top bar - now only inside profile dropdown
+  // Top bar: Swap | Track | FAQ | Blog | About. My Orders lives ONLY in profile dropdown.
   const links = [
     { label: 'Swap', path: '/' },
     { label: 'Track', path: '/track' },
     { label: 'FAQ', path: '/faq' },
-    ...(isAuthenticated ? [{ label: 'My Orders', path: '/my-orders' }, { label: 'Verify', path: '/verify' }] : []),
+    { label: 'Blog', path: '/blog' },
+    { label: 'About', path: '/about' },
   ];
 
   const isActive = (path) => location.pathname === path;
+  const name = user?.email ? user.email.split('@')[0] : 'Profile';
+  const initial = name.charAt(0).toUpperCase();
+  // KYC ONLY - email confirmed does NOT mean Verified.
+  const verified = user?.user_metadata?.kyc_verified === true || user?.user_metadata?.verified === true || localStorage.getItem('swapx_verified') === 'true';
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass border-b border-border/50">
@@ -53,37 +68,49 @@ export default function Navbar({ theme, toggleTheme }) {
         <div className="flex items-center gap-1 sm:gap-2">
           {isAuthenticated && user?.role === 'admin' && (
             <Link to="/admin" className="hidden md:flex">
-              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
+              <Button variant="ghost" size="icon" className="text-foreground font-medium hover:text-foreground">
                 <BarChart3 className="w-4 h-4" />
               </Button>
             </Link>
           )}
           <LanguageSwitcher />
-          <Button variant="ghost" size="icon" onClick={toggleTheme} className="text-muted-foreground hover:text-foreground">
+          <Button variant="ghost" size="icon" onClick={toggleTheme} className="text-foreground font-medium hover:text-foreground">
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </Button>
-          {isAuthenticated && (
-            <div className="hidden md:flex items-center">
-              <VerifiedBadge />
-            </div>
-          )}
+
+          {/* Profile Dropdown - replaces old Logout button */}
           {isAuthenticated ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => logout()}
-              className="hidden md:flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
-            >
-              <LogOut className="w-4 h-4" />
-              Logout
-            </Button>
+            <div ref={profileRef} className="hidden md:block relative">
+              <button
+                onClick={() => setProfileOpen(!profileOpen)}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-full hover:bg-secondary transition-all"
+              >
+                <span className="w-7 h-7 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center text-sm">{initial}</span>
+                <span className="text-sm font-medium max-w-[100px] truncate">{name}</span>
+                <ChevronDown className="w-3 h-3 text-muted-foreground" />
+              </button>
+              {profileOpen && (
+                <div className="absolute right-0 top-11 w-64 bg-background border border-border rounded-xl shadow-xl overflow-hidden z-50">
+                  <div className="px-4 py-3 border-b border-border">
+                    <p className="text-sm font-medium truncate">{user.email}</p>
+                    <div className="mt-1"><VerifiedBadge /></div>
+                  </div>
+                  <Link to="/profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary"><User className="w-4 h-4" /> Profile</Link>
+                  <Link to="/my-orders" onClick={() => setProfileOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-secondary">📦 My Orders</Link>
+                  <Link to="/verify" onClick={() => setProfileOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-secondary">{verified ? "✅ Verified" : "🔒 Verify"}</Link>
+                  <Link to="/profile?change=password" onClick={() => setProfileOpen(false)} className="block px-4 py-2.5 text-sm hover:bg-secondary">🔑 Change Password</Link>
+                  <button onClick={() => { setProfileOpen(false); logout(); }} className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-secondary border-t border-border flex items-center gap-2"><LogOut className="w-4 h-4" /> Logout</button>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="hidden md:flex items-center gap-2">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => navigateToLogin()}
-                className="text-muted-foreground hover:text-foreground"
+                style={{ color: theme === 'dark' ? '#ffffff' : '#000000', opacity: 1 }}
+                className="font-semibold"
               >
                 <LogIn className="w-4 h-4 mr-1.5" />
                 Login
@@ -132,20 +159,26 @@ export default function Navbar({ theme, toggleTheme }) {
                 </Link>
               ))}
               {isAuthenticated && user?.role === 'admin' && (
-                <Link to="/admin" onClick={() => setMobileOpen(false)} className="px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary">
+                <Link to="/admin" onClick={() => setMobileOpen(false)} className="px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary">
                   Admin
                 </Link>
               )}
               <div className="border-t border-border mt-2 pt-2">
                 {isAuthenticated && (
-                  <div className="px-4 py-2">
-                    <VerifiedBadge />
-                  </div>
+                  <>
+                    <div className="px-4 py-2">
+                      <VerifiedBadge />
+                    </div>
+                    <Link to="/profile" onClick={() => setMobileOpen(false)} className="block px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary">👤 Profile</Link>
+                    <Link to="/my-orders" onClick={() => setMobileOpen(false)} className="block px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary">📦 My Orders</Link>
+                    <Link to="/verify" onClick={() => setMobileOpen(false)} className="block px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary">{verified ? "✅ Verified" : "🔒 Verify"}</Link>
+                    <Link to="/profile?change=password" onClick={() => setMobileOpen(false)} className="block px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary">🔑 Change Password</Link>
+                  </>
                 )}
                 {isAuthenticated ? (
                   <button
                     onClick={() => { setMobileOpen(false); logout(); }}
-                    className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
+                    className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
                   >
                     <LogOut className="w-4 h-4" /> Logout
                   </button>
@@ -153,7 +186,7 @@ export default function Navbar({ theme, toggleTheme }) {
                   <>
                     <button
                       onClick={() => { setMobileOpen(false); navigateToLogin(); }}
-                      className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground/70 hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
+                      className="w-full text-left px-4 py-3 rounded-lg text-sm text-foreground font-medium hover:text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
                       >
                         <LogIn className="w-4 h-4" /> Login
                     </button>

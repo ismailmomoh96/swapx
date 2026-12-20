@@ -1,5 +1,9 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeftRight, Search, ShoppingCart, TrendingDown, Zap } from 'lucide-react';
+import { detectUserCountry } from '@/lib/countryDetection';
+
+const scrollTop = () => setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 50);
 
 const TRUST_SIGNALS = [
   { label: 'Non-Custodial' },
@@ -9,14 +13,8 @@ const TRUST_SIGNALS = [
   { label: 'Exchange Monitoring' },
 ];
 
-const PRODUCTS = [
-  { label: 'Crypto Swaps',  icon: ArrowLeftRight, to: '/',       comingSoon: false },
-  { label: 'Buy Crypto',    icon: ShoppingCart,   to: '/?tab=buy',  comingSoon: true  },
-  { label: 'Sell Crypto',   icon: TrendingDown,   to: '/?tab=sell', comingSoon: true  },
-  { label: 'Track Orders',  icon: Search,         to: '/track',  comingSoon: false },
-];
-
 const RESOURCES = [
+  { label: 'About',            to: '/about' },
   { label: 'FAQ',              to: '/faq' },
   { label: 'Terms of Service', to: '/terms' },
   { label: 'Privacy Policy',   to: '/privacy' },
@@ -24,7 +22,37 @@ const RESOURCES = [
   { label: 'Contact Support',  href: 'mailto:support@swapx.pro' },
 ];
 
+const POPULAR = [
+  { label: 'Blog', to: '/blog' },
+  { label: 'XMR to BTC', to: '/?tab=swap&from=XMR&to=BTC' },
+  { label: 'BTC to XMR', to: '/?tab=swap&from=BTC&to=XMR' },
+  { label: 'ETH to XMR', to: '/?tab=swap&from=ETH&to=XMR' },
+  { label: 'ETH to BTC', to: '/?tab=swap&from=ETH&to=BTC' },
+  { label: 'USDT(TRX) to USDT(ETH)', to: '/?tab=swap&from=usdttrc20&to=usdterc20' },
+  { label: 'USDT(ETH) to USDT(TRX)', to: '/?tab=swap&from=usdterc20&to=usdttrc20' },
+];
+
+
 export default function HomeFooter() {
+  // Only NG + GH can Buy & Sell. Everyone else sees Swap products only,
+  // including while the country is still loading.
+  const [country, setCountry] = useState(null);
+  useEffect(() => {
+    detectUserCountry()
+      .then(code => setCountry((code || '').toUpperCase()))
+      .catch(() => setCountry(''));
+  }, []);
+  const showFiat = country === 'NG' || country === 'GH';
+
+  const products = [
+    { label: 'Crypto Swaps', icon: ArrowLeftRight, to: '/?tab=swap#swap-widget' },
+    ...(showFiat ? [
+      { label: 'Buy Crypto',  icon: ShoppingCart, to: '/?tab=buy#swap-widget' },
+      { label: 'Sell Crypto', icon: TrendingDown, to: '/?tab=sell#swap-widget' },
+    ] : []),
+    { label: 'Track Orders', icon: Search, to: '/track' },
+  ];
+
   return (
     <footer className="relative border-t border-border overflow-hidden">
       {/* Top accent line */}
@@ -32,7 +60,7 @@ export default function HomeFooter() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative max-w-6xl mx-auto px-6 pt-16 pb-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 lg:gap-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12">
 
           {/* Column 1 — Brand */}
           <div className="space-y-5">
@@ -44,7 +72,9 @@ export default function HomeFooter() {
             </div>
 
             <p className="text-sm text-muted-foreground leading-relaxed">
-              SwapX provides instant, non-custodial crypto swaps powered by trusted liquidity and monitoring partners.
+              {showFiat
+                ? 'SwapX lets you swap crypto in minutes, buy crypto with Naira or Cedis, and sell crypto for fast bank or mobile money payout, all sent directly to your own wallet or account.'
+                : 'SwapX provides instant, non-custodial crypto swaps with live rates, live order tracking, and your crypto sent directly to your own wallet.'}
             </p>
 
             <ul className="space-y-2 pt-1">
@@ -57,29 +87,27 @@ export default function HomeFooter() {
             </ul>
           </div>
 
-          {/* Column 2 — Products + Monitoring Partners */}
+          {/* Column 2 — Products + Listed On */}
           <div className="space-y-5">
             <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Products</h4>
             <ul className="space-y-3">
-              {PRODUCTS.map(({ label, icon: Icon, to, comingSoon }) => (
+              {products.map(({ label, icon: Icon, to }) => (
                 <li key={label}>
                   <Link
                     to={to}
+                    onClick={() => { if (!to.includes('tab=')) scrollTop(); }}
                     className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors group"
                   >
                     <Icon className="w-3.5 h-3.5 text-primary/50 group-hover:text-primary transition-colors flex-shrink-0" />
                     <span>{label}</span>
-                    {comingSoon && (
-                      <span className="text-[10px] font-medium text-muted-foreground/70 ml-0.5">(Coming Soon)</span>
-                    )}
                   </Link>
                 </li>
               ))}
             </ul>
 
-            {/* Monitoring Partners */}
+            {/* Listed On */}
             <div className="pt-4 border-t border-border space-y-3">
-              <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Monitoring Partners</h4>
+              <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Listed On</h4>
               <div className="flex flex-col gap-2.5">
                 <a
                   href="https://kursoff.biz/exchangers/swapx"
@@ -116,10 +144,24 @@ export default function HomeFooter() {
                       {label}
                     </a>
                   ) : (
-                    <Link to={to} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    <Link to={to} onClick={() => { if (!to.includes('tab=')) scrollTop(); }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                       {label}
                     </Link>
                   )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Column 4 — Popular */}
+          <div className="space-y-5">
+            <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Popular</h4>
+            <ul className="space-y-3">
+              {POPULAR.map(({ label, to }) => (
+                <li key={label}>
+                  <Link to={to} onClick={() => { if (!to.includes('tab=')) scrollTop(); }} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    {label}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -137,7 +179,7 @@ export default function HomeFooter() {
             <span className="text-xs text-muted-foreground">© 2026 SwapX. All rights reserved.</span>
             <span className="text-xs text-muted-foreground/70">Qman Intercontinental Trading Company LLC</span>
           </div>
-          <span className="text-xs text-muted-foreground/70">Powered by trusted liquidity and monitoring partners.</span>
+          <span className="text-xs text-muted-foreground/70">Non-custodial • Live rates • 24/7</span>
         </div>
       </div>
     </footer>

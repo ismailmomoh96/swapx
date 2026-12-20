@@ -31,6 +31,14 @@ async function ff(path, body) {
   return res.json();
 }
 
+// SwapX earnings: fixed afftax 0.4, float afftax 0.2
+// Total user fee stays fixed 1.0% / float 0.5% when refcode is approved.
+function affiliateFields(type) {
+  const refcode = process.env.FIXEDFLOAT_REFCODE;
+  if (!refcode) return {};
+  return { refcode, afftax: type === 'fixed' ? 0.4 : 0.2 };
+}
+
 export async function handler(event) {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers: HEADERS, body: '' };
   try {
@@ -64,6 +72,7 @@ export async function handler(event) {
         amount: String(amount),
         direction: 'from',
         type: type,
+        ...affiliateFields(type),
       });
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
     }
@@ -78,6 +87,7 @@ export async function handler(event) {
         direction: 'from',
         type: type,
         toAddress: address,
+        ...affiliateFields(type),
         ...(p.tag || p.extraId ? { tag: String(p.tag || p.extraId) } : {}),
       });
       if (data?.data?.id && supabase) {

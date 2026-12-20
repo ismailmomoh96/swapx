@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle2, ExternalLink, ShieldCheck, Zap, Globe, Clock, Lock } from 'lucide-react';
-import WaitlistModal from '@/components/us/WaitlistModal';
+import { CheckCircle2, ShieldCheck, Zap, Globe, Clock, Lock } from 'lucide-react';
+import { detectUserCountry } from '@/lib/countryDetection';
 
 const TRUST_INDICATORS = [
   { icon: Lock,         label: 'SSL Secured' },
@@ -11,8 +12,8 @@ const TRUST_INDICATORS = [
   { icon: Clock,        label: '24/7 Availability' },
 ];
 
-// ChangeNOW logo — official brand green
-function ChangeNOWLogo({ size = 40 }) {
+// Swap card icon
+function SwapLogo({ size = 40 }) {
   return (
     <div style={{ width: size, height: size }} className="rounded-2xl bg-[#01C26E]/15 border border-[#01C26E]/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
       <svg viewBox="0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
@@ -25,8 +26,8 @@ function ChangeNOWLogo({ size = 40 }) {
   );
 }
 
-// TransFi logo — brand violet/indigo
-function TransFiLogo({ size = 40 }) {
+// Fiat card icon
+function FiatLogo({ size = 40 }) {
   return (
     <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
       <svg viewBox="0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
@@ -38,47 +39,84 @@ function TransFiLogo({ size = 40 }) {
   );
 }
 
+// Tracking card icon
+function TrackingLogo({ size = 40 }) {
+  return (
+    <div style={{ width: size, height: size }} className="rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
+      <svg viewBox="0 0 40 40" width={size * 0.65} height={size * 0.65} fill="none">
+        <circle cx="17" cy="17" r="8" stroke="hsl(262 80% 65%)" strokeWidth="2.5" />
+        <path d="M23 23 L30 30" stroke="hsl(262 80% 65%)" strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="17" cy="17" r="2.5" fill="hsl(262 80% 65%)" />
+      </svg>
+    </div>
+  );
+}
+
 const PROVIDERS = [
   {
-    id: 'changenow',
-    name: 'ChangeNOW / FixedFloat',
+    id: 'swap',
+    name: 'Instant Crypto Swaps',
     badge: 'Crypto-to-Crypto',
     badgeColor: 'text-[#01C26E] bg-[#01C26E]/10 border-[#01C26E]/25',
-    tagline: 'Instant Crypto Swaps',
-    desc: 'Swap between 488+ cryptocurrencies instantly with deep liquidity and competitive rates aggregated from top exchanges.',
-    features: ['488+ supported assets', 'Instant crypto swaps', 'Best market rates', 'Deep liquidity access'],
+    desc: 'Exchange one cryptocurrency for another in minutes, sent directly to your own wallet. No account needed and no deposits held, just a clear rate before you confirm.',
+    features: ['488+ Supported Assets', 'Floating & Fixed Rates', 'Direct to Your Wallet', 'No Account Needed'],
     accentColor: '#01C26E',
     glowColor: 'rgba(1,194,110,0.12)',
     borderColor: 'border-[#01C26E]/20',
     hoverBorderColor: 'hover:border-[#01C26E]/50',
     ctaLabel: 'Start Swapping',
     ctaTab: 'swap',
-    Logo: ChangeNOWLogo,
+    Logo: SwapLogo,
   },
   {
-    id: 'transfi',
-    name: 'Liquidity Network',
-    badge: 'Fiat Infrastructure',
+    id: 'fiat',
+    name: 'Buy & Sell with Fiat',
+    badge: 'NGN & GHS',
     badgeColor: 'text-accent bg-accent/10 border-accent/25',
-    tagline: 'Buy & Sell with Fiat',
-    desc: 'Buy and sell crypto through our global network of regulated payment, banking, and settlement partners. SwapX intelligently routes transactions to the most suitable provider based on availability and region.',
-    features: ['Card & Bank Transfer', 'Buy & Sell Crypto', 'Global Fiat Coverage', 'Regulated Infrastructure'],
+    desc: 'Buy crypto with Naira or Cedis, or sell crypto and receive payment straight to your bank or mobile money. Clear rates and secure, verified payments every time.',
+    features: ['Bank Transfer & Mobile Money', 'Fast Local Payouts', 'Clear Rates, No Hidden Fees', 'Secure Verified Payments'],
     accentColor: 'hsl(262 80% 65%)',
     glowColor: 'rgba(139,92,246,0.12)',
     borderColor: 'border-accent/20',
     hoverBorderColor: 'hover:border-accent/50',
     ctaLabel: 'Buy Crypto',
+    ctaTab: 'buy',
     secondaryCtaLabel: 'Sell Crypto',
-    comingSoon: true,
-    comingSoonNote: 'Fiat Buy & Sell coming soon. Join the waitlist to be notified when available.',
-    Logo: TransFiLogo,
+    secondaryCtaTab: 'sell',
+    Logo: FiatLogo,
+  },
+  {
+    id: 'tracking',
+    name: 'Track Every Swap Live',
+    badge: 'Live Status',
+    badgeColor: 'text-accent bg-accent/10 border-accent/25',
+    desc: 'Follow your order from deposit to completion in real time, with every stage updated live on your order page.',
+    features: ['Real-Time Order Status', 'Track with Order ID Only', 'Email Status Updates', 'Order History with Account'],
+    accentColor: 'hsl(262 80% 65%)',
+    glowColor: 'rgba(139,92,246,0.12)',
+    borderColor: 'border-accent/20',
+    hoverBorderColor: 'hover:border-accent/50',
+    ctaLabel: 'Track Order',
+    href: '/track',
+    Logo: TrackingLogo,
   },
 ];
 
 export default function USProviders({ onSelectTab }) {
-  const [waitlistOpen, setWaitlistOpen] = useState(false);
-  const [waitlistType, setWaitlistType] = useState('buy');
-  const openWaitlist = (type) => { setWaitlistType(type); setWaitlistOpen(true); };
+  const navigate = useNavigate();
+  // Only NG + GH can Buy & Sell. Every other country is Swap only,
+  // so they must not see the Buy & Sell card at all.
+  // country = null while detecting: hide Buy & Sell until we know.
+  const [country, setCountry] = useState(null);
+  useEffect(() => {
+    detectUserCountry()
+      .then(code => setCountry((code || '').toUpperCase()))
+      .catch(() => setCountry(''));
+  }, []);
+  const showFiat = country === 'NG' || country === 'GH';
+  const visibleProviders = showFiat
+    ? PROVIDERS.filter(p => p.id !== 'tracking')
+    : PROVIDERS.filter(p => p.id !== 'fiat');
 
   return (
     <>
@@ -99,19 +137,21 @@ export default function USProviders({ onSelectTab }) {
         >
           <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-1.5 mb-4">
             <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-            <span className="text-xs font-semibold text-primary tracking-wide uppercase">Infrastructure Partners</span>
+            <span className="text-xs font-semibold text-primary tracking-wide uppercase">Why SwapX</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-space font-bold text-foreground mb-4">
-            Powered by Industry Leaders
+            {showFiat ? 'Swap, Buy and Sell in One Place' : 'Fast, Secure Crypto Swaps'}
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            SwapX intelligently routes transactions through trusted liquidity and payment partners to provide the best rates, fast execution, secure crypto swaps, and compliant fiat access.
+            {showFiat
+              ? 'Real-time rates, direct wallet delivery, and fast local payments, all in one simple SwapX experience built around you.'
+              : 'Real-time rates and direct wallet delivery in one simple SwapX experience, with no account needed to get started.'}
           </p>
         </motion.div>
 
         {/* Provider Cards */}
-        <div className="grid md:grid-cols-2 gap-6 mb-10">
-          {PROVIDERS.map(({ id, name, badge, badgeColor, tagline, desc, features, accentColor, glowColor, borderColor, hoverBorderColor, ctaLabel, ctaTab, secondaryCtaLabel, comingSoon, comingSoonNote, Logo }, i) => (
+        <div className="grid md:grid-cols-2 gap-6 mb-10 items-stretch">
+          {visibleProviders.map(({ id, name, badge, badgeColor, desc, features, accentColor, glowColor, borderColor, hoverBorderColor, ctaLabel, ctaTab, href, secondaryCtaLabel, secondaryCtaTab, Logo }, i) => (
             <motion.div
               key={id}
               initial={{ opacity: 0, y: 24 }}
@@ -119,9 +159,9 @@ export default function USProviders({ onSelectTab }) {
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
               whileHover={{ y: -4, transition: { duration: 0.2 } }}
-              className={`glass rounded-3xl p-6 border ${borderColor} ${hoverBorderColor} transition-all duration-300 cursor-pointer group relative overflow-hidden`}
+              className={`glass rounded-3xl p-6 border ${borderColor} ${hoverBorderColor} transition-all duration-300 cursor-pointer group relative overflow-hidden flex flex-col h-full`}
               style={{ '--glow': glowColor }}
-              onClick={() => onSelectTab?.(ctaTab)}
+              onClick={() => href ? navigate(href) : onSelectTab?.(ctaTab)}
             >
               {/* Glow on hover */}
               <div
@@ -129,21 +169,33 @@ export default function USProviders({ onSelectTab }) {
                 style={{ boxShadow: `inset 0 0 40px ${glowColor}, 0 0 30px ${glowColor}` }}
               />
 
-              {/* Header row */}
+              {/* Header row — same structure on both cards so titles and badges align */}
               <div className="flex items-start gap-4 mb-5 relative z-10">
                 <Logo size={48} />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <h3 className="font-space font-bold text-xl text-foreground">{name}</h3>
-                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${badgeColor}`}>{badge}</span>
-                  </div>
-                  <p className="text-sm font-medium text-muted-foreground">{tagline}</p>
+                  <h3 className="font-space font-bold text-xl leading-tight text-foreground min-h-[28px] flex items-center">{name}</h3>
+                  <span className={`inline-flex mt-2 text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${badgeColor}`}>{badge}</span>
                 </div>
-                <ExternalLink className="w-4 h-4 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors flex-shrink-0 mt-1" />
               </div>
 
-              {/* Description */}
-              <p className="text-sm text-muted-foreground mb-5 leading-relaxed relative z-10">{desc}</p>
+              {/* Description — flex-1 pushes features to the same level on both cards */}
+              <p className="text-sm text-muted-foreground mb-5 leading-relaxed relative z-10 flex-1">{desc}</p>
+
+              {id === 'tracking' && (
+                <div className="relative z-10 bg-secondary/40 border border-border rounded-2xl px-4 py-3 mb-5">
+                  <div className="flex items-start">
+                    {['Deposit received', 'Exchange complete', 'Crypto sent'].map((stage, idx) => (
+                      <div key={stage} className={`flex items-start ${idx < 2 ? 'flex-1' : ''}`}>
+                        <div className="flex flex-col items-center gap-1.5 flex-shrink-0 w-16">
+                          <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: accentColor }} />
+                          <span className="text-[10px] leading-tight text-muted-foreground text-center">{stage}</span>
+                        </div>
+                        {idx < 2 && <div className="flex-1 h-px mt-[5px] mx-1" style={{ background: `${accentColor}55` }} />}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Features */}
               <ul className="space-y-2 mb-6 relative z-10">
@@ -155,31 +207,28 @@ export default function USProviders({ onSelectTab }) {
                 ))}
               </ul>
 
-              {/* CTAs */}
+              {/* CTAs — Buy & Sell are active, buttons go straight to those tabs */}
               <div className="relative z-10">
-                {comingSoon ? (
-                  <>
-                    <div className="flex flex-col xs:flex-row gap-2 mb-3">
-                      <button
-                        onClick={e => { e.stopPropagation(); openWaitlist('buy'); }}
-                        className="flex-1 h-10 rounded-xl text-sm font-semibold border transition-all duration-200 hover:opacity-90 px-2"
-                        style={{ background: `${accentColor}18`, borderColor: `${accentColor}40`, color: accentColor }}
-                      >
-                        {ctaLabel} → Waitlist
-                      </button>
-                      <button
-                        onClick={e => { e.stopPropagation(); openWaitlist('sell'); }}
-                        className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-border/80 transition-all duration-200 px-2"
-                      >
-                        {secondaryCtaLabel} → Waitlist
-                      </button>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground/70 leading-relaxed text-center">{comingSoonNote}</p>
-                  </>
-                ) : (
+                {secondaryCtaLabel ? (
                   <div className="flex gap-2">
                     <button
                       onClick={e => { e.stopPropagation(); onSelectTab?.(ctaTab); }}
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold border transition-all duration-200 hover:opacity-90 px-2"
+                      style={{ background: `${accentColor}18`, borderColor: `${accentColor}40`, color: accentColor }}
+                    >
+                      {ctaLabel}
+                    </button>
+                    <button
+                      onClick={e => { e.stopPropagation(); onSelectTab?.(secondaryCtaTab); }}
+                      className="flex-1 h-10 rounded-xl text-sm font-semibold bg-secondary border border-border text-foreground hover:border-border/80 transition-all duration-200 px-2"
+                    >
+                      {secondaryCtaLabel}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={e => { e.stopPropagation(); href ? navigate(href) : onSelectTab?.(ctaTab); }}
                       className="flex-1 h-10 rounded-xl text-sm font-semibold transition-all duration-200 border"
                       style={{ background: `${accentColor}18`, borderColor: `${accentColor}40`, color: accentColor }}
                       onMouseEnter={e => { e.currentTarget.style.background = `${accentColor}28`; }}
@@ -220,11 +269,12 @@ export default function USProviders({ onSelectTab }) {
           transition={{ delay: 0.3 }}
           className="text-center text-xs text-muted-foreground/70 max-w-2xl mx-auto leading-relaxed"
         >
-          SwapX provides a unified experience while leveraging industry-leading partners for liquidity, exchange execution, and fiat payment processing.
+          {showFiat
+            ? 'From swap to payout, everything happens inside SwapX, with live order tracking from start to finish.'
+            : 'Every swap happens inside SwapX, with live order tracking from start to finish.'}
         </motion.p>
       </div>
     </section>
-    <WaitlistModal open={waitlistOpen} onClose={() => setWaitlistOpen(false)} type={waitlistType} />
     </>
   );
 }

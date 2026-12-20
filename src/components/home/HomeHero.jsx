@@ -1,5 +1,8 @@
+
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Shield, Zap, Globe } from 'lucide-react';
+import { detectUserCountry } from '@/lib/countryDetection';
 
 const badges = [
   { icon: Zap, label: 'Instant Swaps' },
@@ -8,6 +11,16 @@ const badges = [
 ];
 
 export default function HomeHero() {
+  // Only NG + GH can Buy & Sell. Everyone else sees Swap only,
+  // including while the country is still loading.
+  const [country, setCountry] = useState(null);
+  useEffect(() => {
+    detectUserCountry()
+      .then(code => setCountry((code || '').toUpperCase()))
+      .catch(() => setCountry(''));
+  }, []);
+  const showFiat = country === 'NG' || country === 'GH';
+
   return (
     <motion.div
       initial={{ opacity: 0, x: -30 }}
@@ -20,12 +33,23 @@ export default function HomeHero() {
       </div>
 
       <h1 className="text-4xl lg:text-5xl font-space font-bold text-foreground leading-tight">
-        Buy, Sell &amp; Swap{' '}
-        <span className="gradient-text">Crypto Instantly</span>
+        {showFiat ? (
+          <>
+            Buy, Sell &amp; Swap{' '}
+            <span className="gradient-text">Crypto Instantly</span>
+          </>
+        ) : (
+          <>
+            Swap Crypto{' '}
+            <span className="gradient-text">Instantly</span>
+          </>
+        )}
       </h1>
 
       <p className="text-lg text-muted-foreground leading-relaxed">
-        Buy, sell, and swap 188+ supported assets with deep liquidity, competitive rates, and a seamless user experience.
+        {showFiat
+          ? 'Buy crypto with Naira or Cedis, sell crypto for fast bank or mobile money payout, and swap 488+ supported assets at competitive rates, sent directly to your wallet.'
+          : 'Swap 488+ supported assets at competitive rates, with live order tracking and your crypto sent directly to your wallet.'}
       </p>
 
       <div className="grid grid-cols-3 gap-3">
@@ -36,9 +60,9 @@ export default function HomeHero() {
           </div>
         ))}
         {[
-          { value: '188+', label: 'Supported Assets' },
+          { value: '488+', label: 'Supported Assets' },
           { value: '~5 min', label: 'Avg. Swap Time' },
-          { value: '0 Fees', label: 'Hidden Charges' },
+          { value: '0', label: 'Hidden Charges' },
         ].map(({ value, label }) => (
           <div key={label} className="text-center pt-1">
             <p className="text-2xl font-space font-bold text-primary">{value}</p>
@@ -49,3 +73,4 @@ export default function HomeHero() {
     </motion.div>
   );
 }
+

@@ -15,7 +15,7 @@ export default function HomeSwapPanel({ coins, isRestricted }) {
           </div>
           <p className="font-space font-bold text-foreground">Service Unavailable in Your Region</p>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Due to liquidity provider restrictions, SwapX cannot process swaps from your location.
+            Due to legal and compliance restrictions, SwapX cannot process swaps from your location.
           </p>
           <p className="text-xs text-muted-foreground/60">You can still track existing orders and contact support.</p>
         </div>

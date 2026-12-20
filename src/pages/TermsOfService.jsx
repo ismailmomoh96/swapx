@@ -1,216 +1,260 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import LegalLayout from '@/components/legal/LegalLayout';
+import { detectUserCountry } from '@/lib/countryDetection';
 
+// Fiat wording is only shown to NG + GH users.
+// Every other country is Swap only, so their Terms never mention buy / sell.
 const sections = [
   {
     id: '1',
     title: '1. Introduction',
-    content: `Welcome to SwapX ("Platform", "we", "us", or "our"). By accessing or using this Platform, you ("User") agree to be bound by these Terms of Service ("Terms"). Please read them carefully before proceeding.
+    content: `Welcome to SwapX ("SwapX", "we", "us", or "our"). By accessing or using SwapX, you ("User") agree to be bound by these Terms of Service ("Terms"). Please read them carefully before proceeding.
 
-SwapX is a non-custodial technology aggregation platform that connects users with independent third-party providers for cryptocurrency swaps, fiat-to-crypto purchases, and crypto-to-fiat sales. The Platform does not constitute a financial institution, money services business, broker-dealer, investment advisor, or custodian of any kind. We do not provide financial advice, and nothing on this Platform should be construed as such.
+SwapX is a non-custodial crypto exchange service. Through SwapX you can swap one cryptocurrency for another, sent directly to your own wallet. SwapX does not hold your funds, does not provide financial advice, and nothing on SwapX should be taken as financial, investment, tax, or legal advice.
 
-If you do not agree to these Terms, you must immediately cease using the Platform.`,
+If you do not agree to these Terms, you must immediately stop using SwapX.`,
+    contentFiat: `Welcome to SwapX ("SwapX", "we", "us", or "our"). By accessing or using SwapX, you ("User") agree to be bound by these Terms of Service ("Terms"). Please read them carefully before proceeding.
+
+SwapX is a non-custodial crypto exchange service. Through SwapX you can swap one cryptocurrency for another, buy crypto with Naira or Cedis, or sell crypto for payout to your bank or mobile money. Your crypto is sent directly to your own wallet, and SwapX does not hold your funds. SwapX does not provide financial advice, and nothing on SwapX should be taken as financial, investment, tax, or legal advice.
+
+If you do not agree to these Terms, you must immediately stop using SwapX.`,
   },
   {
     id: '2',
     title: '2. Definitions',
-    content: `For the purposes of these Terms, the following definitions apply:
+    content: `For the purposes of these Terms:
 
-"Platform" refers to the SwapX website, interface, and all associated services operated by us.
+"SwapX" means the SwapX website, interface, and all associated services operated by us.
 
-"User" refers to any individual or entity who accesses or uses the Platform.
+"User" means any individual or entity who accesses or uses SwapX.
 
-"Transaction" refers to any cryptocurrency swap, fiat purchase, or fiat sale request initiated through the Platform, including the submission of wallet addresses, payment details, and amounts.
+"Order" means any cryptocurrency swap request you start on SwapX, including the wallet addresses and amounts you enter.
 
-"Third-Party Provider" refers to independent external services — including but not limited to ChangeNOW (crypto swap liquidity) and TransFi (fiat on-ramp and off-ramp) — that execute transactions on behalf of users.
+"Digital Assets" means cryptocurrencies, tokens, and other blockchain-based assets supported on SwapX.`,
+    contentFiat: `For the purposes of these Terms:
 
-"Digital Assets" refers to cryptocurrencies, tokens, and other blockchain-based assets supported by the Platform.
+"SwapX" means the SwapX website, interface, and all associated services operated by us.
 
-"Fiat Currency" refers to government-issued currencies (e.g., USD, EUR, GBP) used in buy or sell transactions facilitated via Third-Party Providers.`,
+"User" means any individual or entity who accesses or uses SwapX.
+
+"Order" means any cryptocurrency swap, buy, or sell request you start on SwapX, including the wallet addresses, payment details, and amounts you enter.
+
+"Digital Assets" means cryptocurrencies, tokens, and other blockchain-based assets supported on SwapX.
+
+"Local Currency" means Nigerian Naira (NGN) in Nigeria and Ghanaian Cedi (GHS) in Ghana, used when you buy or sell crypto on SwapX.`,
   },
   {
     id: '3',
-    title: '3. Nature of Service',
-    content: `SwapX operates solely as a non-custodial technology interface and aggregator. All transactions — including cryptocurrency swaps, fiat purchases, and fiat sales — are executed entirely by independent Third-Party Providers.
+    title: '3. The SwapX Service',
+    content: `SwapX lets you exchange one cryptocurrency for another in minutes. You choose the crypto you send and the crypto you receive, enter your wallet address, and send your deposit to the address shown. SwapX completes the exchange and sends your new crypto directly to your wallet.
 
-For crypto swaps, transactions are routed through ChangeNOW, which provides access to 1,288+ digital assets with deep liquidity aggregated from multiple exchanges. For fiat on-ramp and off-ramp services, transactions are processed by TransFi, which facilitates card payments, bank transfers, and local payment methods across supported jurisdictions.
+SwapX is non-custodial. We do not hold order books, custody funds, or control your wallet at any stage. Rates, limits, supported coins, and processing times can change with market and network conditions, and SwapX will always show the rate and minimum before you confirm.
 
-The Platform does not execute trades, hold order books, custody funds, or act as a counterparty in any transaction. SwapX acts only as an interface layer and has no control over transaction execution, pricing, compliance decisions, timing, or outcome once a request has been submitted to a Third-Party Provider.
+An order can be paused, delayed, or refused where security, compliance, sanctions, or network conditions require it. SwapX will update your order status so you can follow what is happening.`,
+    contentFiat: `SwapX lets you swap one cryptocurrency for another, buy crypto with Naira or Cedis, and sell crypto for payout to your bank or mobile money, all in one place.
 
-Exchange rates, processing times, minimum and maximum transaction limits, and compliance requirements are controlled entirely by the relevant Third-Party Provider and may vary without notice.
+For a swap, you send your deposit to the address shown and SwapX sends your new crypto directly to your wallet. For a buy, you pay by bank transfer or mobile money and your crypto is sent to your wallet once payment is confirmed. For a sell, you send crypto to the deposit address shown and your payout is sent to your account once your deposit is confirmed on the blockchain.
 
-Users acknowledge that reliance on Third-Party Providers is an inherent part of the service and agree that SwapX cannot be held responsible for any actions, inactions, errors, compliance decisions, or omissions by such providers.`,
+SwapX is non-custodial and does not control your wallet at any stage. Rates, limits, supported coins, and processing times can change with market and network conditions, and SwapX will always show the rate before you confirm. An order can be paused, delayed, or refused where security, compliance, sanctions, or network conditions require it, and SwapX will update your order status so you can follow what is happening.`,
   },
   {
     id: '4',
-    title: '4. Non-Custodial Disclaimer',
-    content: `SwapX is a strictly non-custodial platform. At no point does the Platform receive, store, hold, control, or have access to any User funds or Digital Assets.
+    title: '4. Non-Custodial Service',
+    content: `SwapX is strictly non-custodial. At no point do we receive, store, hold, control, or have access to your funds, private keys, or seed phrase.
 
-For crypto swaps, cryptocurrency is transmitted directly from the User to the Third-Party Provider's deposit address, and output funds are sent directly from the Third-Party Provider to the recipient wallet address specified by the User.
+Your deposit is sent to the deposit address shown for your order, and your exchanged crypto is sent directly to the wallet address you provide. You are solely responsible for the security of your own wallet, private keys, and seed phrase. SwapX will never ask for your private key, seed phrase, or password.`,
+    contentFiat: `SwapX is strictly non-custodial. At no point do we control your wallet, private keys, or seed phrase.
 
-For fiat purchase transactions, payment is processed directly by TransFi and cryptocurrency is delivered to the wallet address provided by the User. For fiat sale transactions, cryptocurrency is sent by the User to a TransFi-controlled deposit address and fiat is disbursed by TransFi to the User's nominated bank account or payment method.
+For swaps and sells, your crypto is sent to the deposit address shown for your order. For buys, your crypto is sent directly to the wallet address you provide once your payment is confirmed. For sells, your payout is sent to the bank or mobile money account you provide once your deposit is confirmed.
 
-SwapX is not a party to the movement of any funds at any stage and assumes no responsibility or liability for any Digital Assets or Fiat Currency in transit.
-
-Users are solely responsible for the security of their own wallets, private keys, and seed phrases. SwapX will never request access to your private keys or passwords.`,
+You are solely responsible for the security of your own wallet, private keys, and seed phrase. SwapX will never ask for your private key, seed phrase, or password.`,
   },
   {
     id: '5',
-    title: '5. User Eligibility and Responsibilities',
-    content: `By using the Platform, you represent, warrant, and agree to the following:
+    title: '5. Eligibility and Your Responsibilities',
+    content: `By using SwapX, you confirm and agree to the following:
 
-Eligibility: You confirm that you are at least 18 years of age, or of the age of majority in your jurisdiction, and have the full legal capacity to enter into these Terms.
+Eligibility: You are at least 18 years of age, or of the age of majority in your jurisdiction, and have full legal capacity to agree to these Terms.
 
-Jurisdiction: You are responsible for determining whether the use of this Platform and any transaction type (swap, buy, or sell) is permitted in your jurisdiction. Service availability is determined by the applicable Third-Party Provider and may depend on local regulations, licensing requirements, sanctions obligations, and compliance screening. SwapX does not represent that all services are available in all locations.
+Jurisdiction: You are responsible for checking that using SwapX and swapping crypto is permitted where you live. Availability can vary by location, coin, and network.
 
-Accuracy of Information: You are solely responsible for ensuring the accuracy of all wallet addresses, payment details, amounts, and other information entered during a transaction. SwapX cannot verify the accuracy of submitted addresses, and any funds sent to an incorrect or incompatible address may be permanently and irretrievably lost.
+Accuracy: You are solely responsible for the accuracy of every wallet address, network, and amount you enter. Funds sent to an incorrect or incompatible address may be permanently lost.
 
-Irreversibility: Blockchain transactions are irreversible. Once a transaction has been submitted to a Third-Party Provider, it cannot be cancelled, reversed, or amended by SwapX. You accept full responsibility for all transactions you initiate.
+Irreversibility: Blockchain transactions are irreversible. Once you send your deposit, the transaction cannot be cancelled, reversed, or amended by SwapX.
 
-Legal Compliance: You represent and warrant that your use of this Platform complies with all applicable laws and regulations in your jurisdiction, including but not limited to laws governing cryptocurrency transactions, capital controls, anti-money laundering (AML), and counter-terrorism financing (CTF). You are solely responsible for determining the legal status of such activities in your jurisdiction and for paying any applicable taxes.`,
+Legal compliance: Your use of SwapX must comply with all applicable laws, including anti-money laundering (AML) and counter-terrorism financing (CTF) laws. You are responsible for your own taxes.`,
+    contentFiat: `By using SwapX, you confirm and agree to the following:
+
+Eligibility: You are at least 18 years of age, or of the age of majority in your jurisdiction, and have full legal capacity to agree to these Terms.
+
+Jurisdiction: You are responsible for checking that using SwapX is permitted where you live. Buying and selling with local currency is available in Nigeria with NGN and in Ghana with GHS. Availability can also vary by coin, network, and payment method.
+
+Accuracy: You are solely responsible for the accuracy of every wallet address, network, amount, and bank or mobile money detail you enter. Always check the account name shown before you confirm a sell. Funds sent to an incorrect or incompatible address or account may be permanently lost.
+
+Irreversibility: Blockchain transactions are irreversible. Once you send your deposit, the transaction cannot be cancelled, reversed, or amended by SwapX.
+
+Legal compliance: Your use of SwapX must comply with all applicable laws, including anti-money laundering (AML) and counter-terrorism financing (CTF) laws. You are responsible for your own taxes.`,
   },
   {
     id: '6',
-    title: '6. Fees, Pricing, and Execution',
-    content: `Exchange rates displayed on the Platform are sourced in real time from Third-Party Providers and are subject to change without notice based on market conditions.
+    title: '6. Rates, Fees and Execution',
+    content: `Rates on SwapX are live and can change at any time with market conditions. The rate shown before you confirm includes our service fee where one applies, so there are no hidden charges added after.
 
-The Platform may incorporate a margin, spread, or service fee within the displayed exchange rate. Such fees are included in the quoted rates shown to users before a transaction is initiated. By proceeding with a transaction, you acknowledge and accept the displayed rate and any included fees.
+The final amount you receive can differ from an early estimate because of market movement between quote and execution, blockchain network fees, or the exact amount you deposit. Minimum and maximum amounts are shown in the swap box, and sending less than the minimum may delay your order or make it impossible to complete.
 
-For crypto swaps, market rates are provided by ChangeNOW and may reflect floating or indicative rates subject to liquidity conditions at the time of execution.
+SwapX does not guarantee that any rate will remain available, or that every order can be completed. If an order cannot be completed, your order status will be updated.`,
+    contentFiat: `Rates on SwapX are live and can change at any time with market conditions. The rate shown before you confirm includes our service fee where one applies, so there are no hidden charges added after.
 
-For fiat transactions, rates, fees, and payment processing terms are set by TransFi and may include payment processing fees, foreign exchange fees, or local transfer charges as disclosed during the transaction flow.
+For swaps and sells, the final amount can differ from an early estimate because of market movement between quote and execution, blockchain network fees, or the exact amount you deposit. For buys and sells, bank or mobile money charges outside SwapX, if any, are set by your own bank or mobile money service.
 
-Neither SwapX nor its Third-Party Providers guarantee the accuracy, completeness, or timeliness of rate information. The final received amount may differ from the initial estimate due to market fluctuations, network fees, or provider execution conditions.`,
+Minimum and maximum amounts are shown before you confirm. Sending less than the minimum may delay your order or make it impossible to complete. SwapX does not guarantee that any rate will remain available, or that every order can be completed. If an order cannot be completed, your order status will be updated.`,
   },
   {
     id: '7',
-    title: '7. Provider Compliance and KYC',
-    content: `Third-Party Providers operate under their own regulatory frameworks and compliance programs. These providers may independently require identity verification (KYC), proof of source of funds, or other documentation before processing or completing a transaction.
+    title: '7. Verification and Compliance',
+    content: `For security and compliance, SwapX may ask you to verify your identity, confirm the source of your funds, or provide other information before an order is completed.
 
-KYC or enhanced due diligence requirements may be triggered based on transaction size, risk scoring, jurisdiction, applicable sanctions rules, fraud detection systems, or the provider's own regulatory obligations.
+Verification may be required based on order size, destination, risk checks, sanctions rules, or legal obligations. An order may be paused, delayed, or refused until verification is complete, or where verification cannot be completed.
 
-SwapX has no visibility into, control over, or responsibility for the compliance decisions made by Third-Party Providers. A transaction may be paused, delayed, refused, or reversed by a Third-Party Provider at any time for compliance-related reasons without prior notice to SwapX or the User.
+You agree to provide accurate information when verification is requested. Providing false information may result in your order being refused and your access to SwapX being suspended.`,
+    contentFiat: `For security and compliance, SwapX may ask you to verify your identity, confirm the source of your funds, or provide other information before an order is completed. This can apply to swaps, buys, and sells.
 
-Users agree to cooperate with any verification or documentation requests made by Third-Party Providers in order to complete a transaction.`,
+Verification may be required based on order size, destination, account details, risk checks, sanctions rules, or legal obligations. An order may be paused, delayed, or refused until verification is complete, or where verification cannot be completed.
+
+You agree to provide accurate information when verification is requested. Providing false information may result in your order being refused and your access to SwapX being suspended.`,
   },
   {
     id: '8',
     title: '8. No Warranty',
-    content: `THE PLATFORM IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY, OR OTHERWISE.
+    content: `SWAPX IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED, STATUTORY, OR OTHERWISE.
 
-To the fullest extent permitted by law, SwapX expressly disclaims all warranties, including but not limited to implied warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted or error-free service.
+To the fullest extent permitted by law, SwapX disclaims all warranties, including implied warranties of merchantability, fitness for a particular purpose, non-infringement, and uninterrupted or error-free service.
 
-We make no representations or warranties regarding:
-— The accuracy, reliability, or completeness of any information on the Platform;
-— The availability or uptime of the Platform or any Third-Party Provider;
-— The speed, accuracy, or success rate of any transaction;
-— The decisions, actions, or compliance determinations of any Third-Party Provider;
-— The suitability of any Digital Asset for any purpose.`,
+We make no promise about:
+• The accuracy or completeness of any information on SwapX
+• Uninterrupted availability of SwapX
+• The speed or success of any order, which can depend on blockchain network conditions
+• The value or suitability of any Digital Asset`,
   },
   {
     id: '9',
     title: '9. Limitation of Liability',
-    content: `TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, SWAPX AND ITS OFFICERS, DIRECTORS, EMPLOYEES, AGENTS, AFFILIATES, SUCCESSORS, AND ASSIGNS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, PUNITIVE, OR EXEMPLARY DAMAGES WHATSOEVER.
+    content: `TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, SWAPX AND ITS OFFICERS, DIRECTORS, EMPLOYEES, AGENTS, AND AFFILIATES SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, PUNITIVE, OR EXEMPLARY DAMAGES.
 
-Without limiting the foregoing, SwapX expressly disclaims liability for:
+Without limiting the above, SwapX is not liable for:
+• Loss of funds from an incorrect, incompatible, or inactive wallet address or network you provided
+• Delays, failures, or errors in blockchain network processing
+• Losses from market volatility or rate movement
+• Orders paused, delayed, or refused for security or compliance reasons
+• Unauthorized access to your account or wallet caused by your own negligence
+• Technical failures or cyberattacks beyond our reasonable control
 
-— Loss of funds resulting from a User providing an incorrect, incompatible, or inactive wallet address or bank account;
-— Delays, failures, or errors in blockchain network processing;
-— Actions, inactions, errors, compliance holds, or insolvency of any Third-Party Provider including ChangeNOW and TransFi;
-— Losses resulting from market volatility or rate fluctuations;
-— Transactions paused, delayed, refused, or reversed by a Third-Party Provider for compliance or regulatory reasons;
-— Unauthorized access to a User's account or wallet resulting from the User's own negligence;
-— Technical failures, service interruptions, or cyberattacks beyond our reasonable control.
+Where limits on liability are not permitted, our liability is limited to the greatest extent permitted by law.`,
+    contentFiat: `TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, SWAPX AND ITS OFFICERS, DIRECTORS, EMPLOYEES, AGENTS, AND AFFILIATES SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, PUNITIVE, OR EXEMPLARY DAMAGES.
 
-In jurisdictions where limitations of liability are not permitted, our liability shall be limited to the greatest extent permitted by law.`,
+Without limiting the above, SwapX is not liable for:
+• Loss of funds from an incorrect, incompatible, or inactive wallet address, network, bank account, or mobile money account you provided
+• Delays, failures, or errors in blockchain network, bank, or mobile money processing
+• Losses from market volatility or rate movement
+• Orders paused, delayed, or refused for security or compliance reasons
+• Unauthorized access to your account or wallet caused by your own negligence
+• Technical failures or cyberattacks beyond our reasonable control
+
+Where limits on liability are not permitted, our liability is limited to the greatest extent permitted by law.`,
   },
   {
     id: '10',
-    title: '10. Third-Party Services',
-    content: `The Platform integrates with third-party APIs, infrastructure, and service providers to deliver its functionality. Current primary providers include:
+    title: '10. Service Infrastructure',
+    content: `SwapX runs on blockchain networks and security and compliance infrastructure that keeps orders fast, tracked, and protected. Network congestion, maintenance, or outages outside SwapX can affect processing times and availability.
 
-ChangeNOW — providing crypto-to-crypto swap execution, liquidity aggregation, and rate discovery across 1,288+ digital assets.
+SwapX works to keep the service available and accurate, but does not guarantee uninterrupted access. Your order ID and live order tracking remain your record of every order from start to finish.`,
+    contentFiat: `SwapX runs on blockchain networks, banking and mobile money rails, and security and compliance infrastructure that keeps orders fast, tracked, and protected. Payments and payouts are processed through regulated banking and payment infrastructure where required.
 
-TransFi — providing fiat on-ramp (buy) and off-ramp (sell) services, including card payments, bank transfers, and local payment method support in supported jurisdictions.
-
-These services are operated independently and are subject to their own terms, conditions, privacy policies, and compliance requirements. SwapX makes no representations regarding the reliability, security, availability, or regulatory standing of any Third-Party Provider and is not responsible for any losses arising from outages, failures, policy changes, compliance actions, or misconduct by such providers.
-
-By using the Platform, you acknowledge and accept the inherent risks associated with reliance on third-party services.`,
+Network congestion, bank or mobile money delays, maintenance, or outages outside SwapX can affect processing times and availability. SwapX works to keep the service available and accurate, but does not guarantee uninterrupted access. Your order ID and live order tracking remain your record of every order from start to finish.`,
   },
   {
     id: '11',
     title: '11. Prohibited Use',
-    content: `You agree not to use the Platform for any of the following prohibited purposes:
+    content: `You agree not to use SwapX for any of the following:
 
-— Engaging in, facilitating, or promoting any illegal activity, including but not limited to fraud, money laundering, terrorist financing, or tax evasion;
-— Circumventing applicable laws or regulations in any jurisdiction;
-— Interfering with or disrupting the integrity or performance of the Platform;
-— Attempting to gain unauthorized access to the Platform's systems or data;
-— Conducting transactions on behalf of sanctioned individuals, entities, or jurisdictions designated by OFAC, the EU, the UN, or any other competent authority;
-— Using automated bots, scrapers, or other non-human tools to interact with the Platform without prior written consent;
-— Engaging in any activity that could harm the reputation, operations, or interests of SwapX or its providers.
+• Any illegal activity, including fraud, money laundering, terrorist financing, or tax evasion
+• Circumventing applicable laws or regulations in any jurisdiction
+• Interfering with or disrupting the integrity or performance of SwapX
+• Attempting to gain unauthorized access to SwapX systems or data
+• Transacting for or with sanctioned individuals, entities, or jurisdictions designated by OFAC, the EU, the UN, or any other competent authority
+• Using automated bots or scrapers to interact with SwapX without prior written consent
+• Any activity that could harm the reputation, operations, or interests of SwapX
 
-Violation of these prohibitions may result in immediate suspension of access and may be reported to relevant authorities.`,
+Breaking these rules may result in immediate suspension of access and may be reported to relevant authorities.`,
   },
   {
     id: '12',
     title: '12. Suspension or Termination',
-    content: `SwapX reserves the right, at its sole discretion, to suspend, restrict, or permanently terminate any User's access to the Platform at any time, with or without notice, for any reason, including but not limited to:
+    content: `SwapX may suspend, restrict, or permanently terminate your access at any time, with or without notice, including where:
 
-— Suspected violation of these Terms;
-— Suspicious or fraudulent activity;
-— Compliance with a legal obligation or order from a competent authority;
-— A request or action by a Third-Party Provider affecting the transaction;
-— Protection of the Platform's integrity or other Users.
+• We suspect a breach of these Terms
+• We detect suspicious or fraudulent activity
+• We must comply with a legal obligation or an order from a competent authority
+• It is needed to protect SwapX or other Users
 
-Such suspension or termination shall not give rise to any liability on the part of SwapX to the User.`,
+Suspension or termination does not create any liability from SwapX to you.`,
   },
   {
     id: '13',
     title: '13. Indemnification',
-    content: `You agree to defend, indemnify, and hold harmless SwapX, its affiliates, officers, directors, employees, contractors, agents, and service providers from and against any and all claims, damages, obligations, losses, liabilities, costs, and expenses (including reasonable legal fees) arising from:
+    content: `You agree to defend, indemnify, and hold harmless SwapX, its affiliates, officers, directors, employees, contractors, and agents from and against any claims, damages, obligations, losses, liabilities, costs, and expenses (including reasonable legal fees) arising from:
 
-— Your use of or access to the Platform;
-— Your violation of these Terms;
-— Your violation of any third-party right, including any intellectual property, privacy, or financial regulation;
-— Any claims by a third party related to your transactions or conduct.
+• Your use of or access to SwapX
+• Your breach of these Terms
+• Your breach of the rights of any other person, including intellectual property or privacy rights
+• Claims related to your orders or conduct
 
-This indemnification obligation shall survive the termination or expiration of these Terms.`,
+This obligation survives the end of these Terms.`,
   },
   {
     id: '14',
     title: '14. Governing Law',
-    content: `These Terms shall be governed by and construed in accordance with applicable international laws and regulations. To the extent that local law applies, the parties agree to submit to the exclusive jurisdiction of the competent courts in the applicable territory.
+    content: `These Terms are governed by and construed in accordance with applicable laws and regulations. Where local law applies, the parties agree to submit to the jurisdiction of the competent courts in the applicable territory.
 
-Nothing in these Terms shall prevent SwapX from seeking injunctive or other equitable relief in any jurisdiction as necessary to protect its interests.`,
+Nothing in these Terms prevents SwapX from seeking injunctive or other equitable relief in any jurisdiction where necessary to protect its interests.`,
   },
   {
     id: '15',
-    title: '15. Service Availability by Jurisdiction',
-    content: `Service availability on the Platform depends on the capabilities and compliance frameworks of the applicable Third-Party Provider. Not all transaction types (swap, buy, or sell) may be available in every jurisdiction.
+    title: '15. Availability by Location',
+    content: `Crypto swaps on SwapX are available in most countries. Availability can vary by location, coin, network, sanctions rules, and compliance checks, and SwapX will tell you before you send any funds if a swap cannot be completed.
 
-Availability is subject to: the provider's supported countries and payment rails; applicable sanctions lists and restricted jurisdiction lists maintained by OFAC, the EU, the UN, and other regulatory authorities; local licensing or regulatory requirements; and provider-level risk and compliance screening.
+You are responsible for checking that using SwapX is lawful where you live. Access to the SwapX website does not guarantee that every coin or network is available in your location.`,
+    contentFiat: `Crypto swaps on SwapX are available in most countries. Buying and selling with local currency is available in Nigeria with NGN and in Ghana with GHS.
 
-Users are solely responsible for determining whether the use of this Platform is lawful in their jurisdiction. SwapX does not represent that services are universally available and makes no warranty of access in any specific location. Access to the Platform's interface does not imply that all transaction services are available in a User's jurisdiction.`,
+Availability can vary by location, coin, network, payment method, sanctions rules, and compliance checks. You are responsible for checking that using SwapX is lawful where you live, and access to the SwapX website does not guarantee that every service is available in every location.`,
   },
   {
     id: '16',
     title: '16. Updates to Terms',
-    content: `SwapX reserves the right to modify, update, or replace these Terms at any time without prior notice. Changes become effective immediately upon posting to the Platform. The "Last Updated" date at the bottom of this page will reflect the most recent revision.
+    content: `SwapX may modify, update, or replace these Terms at any time. Changes take effect immediately when posted on SwapX, and the "Last Updated" date on this page will show the most recent revision.
 
-Your continued use of the Platform after any such changes constitutes your acceptance of the revised Terms. We encourage you to review these Terms periodically. If you do not agree to the updated Terms, you must immediately discontinue use of the Platform.`,
+Your continued use of SwapX after any change means you accept the updated Terms. If you do not agree to the updated Terms, you must stop using SwapX.`,
   },
 ];
 
 export default function TermsOfService() {
+  // Only NG + GH can Buy & Sell. Hide fiat wording until we know the country.
+  const [country, setCountry] = useState(null);
+  useEffect(() => {
+    detectUserCountry()
+      .then(code => setCountry((code || '').toUpperCase()))
+      .catch(() => setCountry(''));
+  }, []);
+  const showFiat = country === 'NG' || country === 'GH';
+
   return (
     <LegalLayout
       icon={<FileText className="w-6 h-6 text-primary" />}
       title="Terms of Service"
       subtitle="Please read these terms carefully before using SwapX."
-      lastUpdated="June 2, 2026"
+      lastUpdated="December 18, 2026"
     >
       {sections.map((section, i) => (
         <motion.div
@@ -224,7 +268,7 @@ export default function TermsOfService() {
             {section.title}
           </h2>
           <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-            {section.content}
+            {showFiat && section.contentFiat ? section.contentFiat : section.content}
           </div>
         </motion.div>
       ))}

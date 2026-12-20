@@ -27,9 +27,7 @@ function CoinPill({ ticker, name }) {
   );
 }
 
-export default function USSupportedCoins({ coins }) {
-  const total = coins.length || 488;
-
+export default function USSupportedCoins() {
   return (
     <section className="py-16 px-4">
       <div className="max-w-6xl mx-auto">
@@ -40,9 +38,9 @@ export default function USSupportedCoins({ coins }) {
           className="text-center mb-10"
         >
           <h2 className="text-2xl font-space font-bold text-foreground mb-2">
-            Trade <span className="gradient-text">488+ Cryptocurrencies</span>
+            Swap <span className="gradient-text">488+ Cryptocurrencies</span>
           </h2>
-          <p className="text-muted-foreground">All major coins and tokens supported across every major blockchain.</p>
+          <p className="text-muted-foreground">All major coins and tokens supported across major blockchains.</p>
         </motion.div>
 
         <motion.div

@@ -1,48 +1,95 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { detectUserCountry } from '@/lib/countryDetection';
 
+// fiatOnly questions are only shown to NG + GH users.
+// Every other country is Swap only, so they never see buy / sell wording.
 const faqs = [
   {
-    q: 'How does SwapX work?',
-    a: 'SwapX lets you instantly exchange one cryptocurrency for another. Select the coins, enter your payout address, and send your deposit. Once your transaction is confirmed, SwapX processes the swap and sends the converted funds directly to your destination wallet.',
+    q: 'What is SwapX?',
+    a: 'SwapX is a fast, non-custodial crypto exchange. Swap one cryptocurrency for another in minutes, sent directly to your own wallet. We never hold your funds, and no account is needed to swap.',
+    aFiat: 'SwapX is a fast, non-custodial crypto exchange. Swap crypto in minutes, buy crypto with Naira or Cedis, or sell crypto for fast payout to your bank or mobile money. Your crypto is sent directly to your own wallet, and we never hold your funds.',
   },
   {
-    q: 'Is there a minimum or maximum swap amount?',
-    a: 'Yes. Each swap has a minimum amount based on network fees, liquidity, and processing costs. Sending below the minimum may cause the swap to fail. Maximum amounts depend on available liquidity and may vary by pair.',
+    q: 'How do crypto swaps work?',
+    a: 'Choose the crypto you want to send and the crypto you want to receive, enter the amount and your wallet address, then send your deposit to the address shown. SwapX completes the exchange and sends your new crypto directly to your wallet. You can follow every stage with your order ID.',
+  },
+  {
+    q: 'How do I buy crypto with Naira or Cedis?',
+    fiatOnly: true,
+    a: 'Choose NGN or GHS and the crypto you want to buy, enter the amount and your wallet address, then pay by bank transfer or mobile money using the details shown. Once your payment is confirmed, your crypto is sent directly to your wallet.',
+  },
+  {
+    q: 'How do I sell crypto for Naira or Cedis?',
+    fiatOnly: true,
+    a: 'Choose the crypto you want to sell, enter the amount and your bank or mobile money details, and check the account name shown before you confirm. Then send the crypto to the deposit address shown. Once your deposit is confirmed on the blockchain, your payout is sent straight to your account.',
   },
   {
     q: "What's the difference between Floating and Fixed rate?",
-    a: 'Floating rate means the final amount may change slightly based on market price movements during the swap.\n\nFixed rate is locked when you create the order. As long as you send the requested amount within the time window, the swap is executed at that rate.',
+    a: 'Floating rate means the final amount can move slightly with the market while your swap completes.\n\nFixed rate, where offered in the swap box, locks your rate when you create the order. Send the exact amount within the time window shown and your swap is completed at that locked rate.',
   },
   {
     q: 'How long does a swap take?',
-    a: 'Most swaps complete within 3-10 minutes, depending on blockchain confirmations, network congestion, and liquidity provider processing time. Some networks may take longer.',
-    },
+    a: 'Most swaps complete within a few minutes. Timing depends on how fast your deposit confirms on its blockchain and how busy the network is. Some networks take longer than others, and your order page shows each stage live.',
+  },
   {
     q: 'Do I need an account or KYC?',
-    a: 'No. SwapX is non-custodial and does not require registration. You only provide the destination wallet address. KYC may be required in rare cases if a transaction is flagged by liquidity providers.',
+    a: 'No account is needed to swap crypto. For security and compliance, identity verification may be requested for some transactions, depending on the amount, destination, or risk checks. If verification is needed, SwapX will show you the steps before you continue.',
+    aFiat: 'No account is needed to swap, buy, or sell. Creating an account is optional and lets you keep your order history in one place. For security and compliance, identity verification may be requested for some transactions, depending on the amount or risk checks. If it is needed, SwapX will show you the steps before you continue.',
+  },
+  {
+    q: 'Where is SwapX available?',
+    a: 'Crypto swaps are available in most countries, including the United States. Availability can vary by location, coin, network, sanctions rules, and compliance checks. SwapX will always tell you before you send any funds if a swap cannot be completed.',
+    aFiat: 'Crypto swaps are available in most countries. Buying and selling with local currency is available in Nigeria with NGN and in Ghana with GHS, and you are in a supported region for all three.',
+  },
+  {
+    q: 'Which cryptocurrencies can I swap?',
+    a: 'SwapX supports hundreds of cryptocurrencies across major networks, including Bitcoin, Ethereum, USDT, USDC, and Solana. Start typing in the swap box to see if your coin is available, and always check the network before sending.',
+  },
+  {
+    q: 'How do I track my order?',
+    a: 'Open the Track page and enter your order ID. You will see your order move through each stage in real time, from deposit received to exchange complete and crypto sent. If you created an account, your orders are also saved under My Orders.',
+    aFiat: 'Open the Track page and enter your order ID. You will see your order move through each stage in real time, from deposit or payment received to exchange complete and crypto or payout sent. If you created an account, your orders are also saved under My Orders.',
   },
   {
     q: 'Is my transaction private?',
-    a: 'SwapX does not require personal information. Only wallet addresses are used to process swaps. Transactions are still publicly visible on their respective blockchains.',
+    a: 'No account or personal profile is needed to swap. SwapX records the order details, wallet addresses, and technical information such as IP address needed to process your order, prevent fraud, and meet compliance duties. Blockchain transactions themselves are publicly visible on their networks.',
   },
   {
-    q: 'What if I send the wrong amount?',
-    a: 'If you send a different amount than expected, the swap will be recalculated based on the received amount. This may change the final payout.',
+    q: 'What if I send the wrong asset or amount?',
+    a: 'Blockchain payments cannot be reversed, so always check the coin, network, and amount before sending. Sending a different coin or using the wrong network may mean your funds cannot be recovered. If you sent a different amount of the correct coin, your order may be recalculated from the amount received, or paused for review. Contact SwapX support with your order ID and transaction hash and we will help you check what can be done.',
   },
   {
-    q: 'Do you support all countries?',
-    a: 'SwapX is available in most regions worldwide. However, due to liquidity provider restrictions and regulatory requirements, the service is not available in certain jurisdictions.\n\nThis currently includes:\n• United States\n• Sanctioned or restricted countries\n\nIf you are located in a restricted region, the swap interface will be disabled. You can still access the website, track existing orders, and contact support.\n\nWe continuously review availability and may expand supported regions in the future.',
+    q: 'Why was my transaction delayed, flagged, or rejected?',
+    a: 'Most orders complete in minutes. An order may take longer if the blockchain network is busy, your deposit needs more confirmations, or extra security and compliance checks are needed. If your order is paused or cannot be completed, SwapX will update your order status. Contact support with your order ID if you need help.',
   },
   {
     q: 'What happens if a swap fails?',
-    a: 'If a swap cannot be completed, SwapX will attempt to return funds to the originating transaction address when possible. In some cases, the transaction may require manual processing.',
+    a: 'If a swap cannot be completed, SwapX will update your order status and, where a refund is possible, arrange for funds to be returned to the sending address. Network fees may apply, and some cases need manual review. Contact support with your order ID if your order shows as failed.',
+  },
+  {
+    q: 'Is SwapX safe to use?',
+    a: 'SwapX is non-custodial, which means your crypto is sent directly to your own wallet and we never hold your funds or your private keys. Every order has live tracking, and rates are shown clearly before you confirm. Always check your wallet address carefully, and never share your private key or seed phrase with anyone, including anyone claiming to be SwapX support.',
+  },
+  {
+    q: 'What is the minimum swap amount?',
+    a: 'Minimum amounts are different for each coin and network, and SwapX shows the minimum in the swap box before you continue. Minimums exist because blockchain network fees must be covered. Sending less than the minimum may delay your order or make it impossible to complete, so always follow the amount shown.',
   },
 ];
 
 export default function FAQSection() {
   const [open, setOpen] = useState(null);
+
+  // Only NG + GH can Buy & Sell. Hide fiat questions until we know the country.
+  const [country, setCountry] = useState(null);
+  useEffect(() => {
+    detectUserCountry()
+      .then(code => setCountry((code || '').toUpperCase()))
+      .catch(() => setCountry(''));
+  }, []);
+  const showFiat = country === 'NG' || country === 'GH';
+  const visibleFaqs = showFiat ? faqs : faqs.filter(f => !f.fiatOnly);
 
   return (
     <section className="py-12 sm:py-16">
@@ -60,9 +107,9 @@ export default function FAQSection() {
         </motion.div>
 
         <div className="space-y-2">
-          {faqs.map((faq, i) => (
+          {visibleFaqs.map((faq, i) => (
             <motion.div
-              key={i}
+              key={faq.q}
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -70,16 +117,16 @@ export default function FAQSection() {
               className="glass rounded-2xl overflow-hidden border border-border hover:border-primary/30 transition-colors"
             >
               <button
-                onClick={() => setOpen(open === i ? null : i)}
+                onClick={() => setOpen(open === faq.q ? null : faq.q)}
                 className="w-full flex items-center justify-between px-5 py-4 text-left"
               >
                 <span className="font-medium text-sm md:text-base text-foreground pr-4">{faq.q}</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open === i ? 'rotate-180' : ''}`}
+                  className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${open === faq.q ? 'rotate-180' : ''}`}
                 />
               </button>
               <AnimatePresence>
-                {open === i && (
+                {open === faq.q && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
@@ -87,7 +134,9 @@ export default function FAQSection() {
                     transition={{ duration: 0.2 }}
                     className="overflow-hidden"
                   >
-                    <p className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed">{faq.a}</p>
+                    <p className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                      {showFiat && faq.aFiat ? faq.aFiat : faq.a}
+                    </p>
                   </motion.div>
                 )}
               </AnimatePresence>

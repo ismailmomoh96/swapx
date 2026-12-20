@@ -5,7 +5,7 @@ const ITEMS = [
   { icon: ShieldCheck, label: 'Non-Custodial', desc: 'You control your keys' },
   { icon: Zap, label: 'Instant Swaps', desc: 'Avg. under 5 minutes' },
   { icon: Globe, label: '488+ Coins', desc: 'All major blockchains' },
-  { icon: Star, label: 'Best Rates', desc: 'Aggregated liquidity' },
+  { icon: Star, label: 'Best Rates', desc: 'Clear before you confirm' },
   { icon: Clock, label: '24/7 Live', desc: 'Always available' },
 ];
 

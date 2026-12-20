@@ -1,170 +1,193 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Shield } from 'lucide-react';
 import LegalLayout from '@/components/legal/LegalLayout';
+import { detectUserCountry } from '@/lib/countryDetection';
 
+// Fiat wording is only shown to NG + GH users.
+// Every other country is Swap only, so their Privacy Policy never mentions buy / sell.
 const sections = [
   {
     id: '1',
     title: '1. Introduction',
-    content: `SwapX ("we", "us", "our") is committed to protecting the privacy of all Users of this Platform. This Privacy Policy describes how we collect, use, store, and share information when you access or use the SwapX Platform.
+    content: `SwapX ("we", "us", "our") is committed to protecting your privacy. This Privacy Policy explains what information we collect, how we use it, and the choices you have when you use SwapX.
 
-SwapX is a non-custodial aggregation platform that connects users with independent third-party providers — including ChangeNOW for crypto swap services and TransFi for fiat on-ramp and off-ramp services. This policy covers data collected and processed by SwapX directly. Third-party providers maintain their own independent privacy policies and data practices.
+SwapX is a non-custodial crypto exchange service. You can swap crypto without an account, and creating an account is optional if you want to keep your order history in one place.
 
-By using the Platform, you acknowledge that you have read and understood this Privacy Policy. If you do not agree with our practices, please discontinue use of the Platform.
+By using SwapX, you acknowledge this Privacy Policy. If you do not agree with it, please stop using SwapX. This policy is intended to comply with applicable data protection laws, including the General Data Protection Regulation (GDPR) where it applies.`,
+    contentFiat: `SwapX ("we", "us", "our") is committed to protecting your privacy. This Privacy Policy explains what information we collect, how we use it, and the choices you have when you use SwapX.
 
-This policy is intended to comply with applicable data protection laws, including the General Data Protection Regulation (GDPR) where applicable.`,
+SwapX is a non-custodial crypto exchange service. You can swap, buy, and sell crypto without an account, and creating an account is optional if you want to keep your order history in one place.
+
+By using SwapX, you acknowledge this Privacy Policy. If you do not agree with it, please stop using SwapX. This policy is intended to comply with applicable data protection laws, including the Nigeria Data Protection Act, the Ghana Data Protection Act, and the General Data Protection Regulation (GDPR) where they apply.`,
   },
   {
     id: '2',
     title: '2. Information We Collect',
-    content: `We collect only the minimum information necessary to provide our services:
+    content: `We collect only the information needed to run SwapX safely:
 
-Email Address (Optional): If you choose to provide your email address during a transaction, we may use it to send transaction-related status updates. This is entirely voluntary.
+Account information (optional): If you create an account, we store your email address and account settings. Your password is stored in encrypted form by our authentication system and is never visible to us.
 
-Transaction Metadata: When you initiate a swap, buy, or sell transaction, we record metadata including currency pairs, transaction amounts, deposit and recipient wallet addresses, order IDs, transaction status, and timestamps. This data is necessary to facilitate, track, and support your transaction.
+Order information: When you start a swap, we record the coin pair, amounts, deposit and recipient wallet addresses, order ID, order status, and timestamps. If you provide an email address, we use it for order updates.
 
-Device and Technical Information: We automatically collect technical information including your device type, browser type and version, operating system, IP address, and referring URL. This data is used for security monitoring, fraud prevention, geographic access analysis, and service improvement.
+Verification information: If identity verification is requested for security or compliance, we process the information needed to complete that check and record your verification status.
 
-Usage Analytics: We collect anonymized data about how users interact with the Platform (e.g., pages visited, features used, session duration) to improve Platform performance and user experience.
+Device and location information: We collect device type, browser, operating system, IP address, and approximate location derived from your IP address, such as country, region, and city. This is used for security, fraud prevention, service availability, and compliance checks.
 
-Geolocation Data: We may derive approximate geographic location (country, region) from your IP address for the purposes of access control, provider routing, and compliance screening.
+Support information: If you contact support, we keep your message and the details needed to help you.
 
-We do not directly collect names, government-issued identification, or payment card numbers. Where such information is required by a transaction (e.g., for fiat payments), it is collected and processed directly by the relevant Third-Party Provider (e.g., TransFi) under their own privacy policy.`,
+We never collect your private key or seed phrase, and SwapX will never ask for them.`,
+    contentFiat: `We collect only the information needed to run SwapX safely:
+
+Account information (optional): If you create an account, we store your email address and account settings. Your password is stored in encrypted form by our authentication system and is never visible to us.
+
+Order information: When you start a swap, buy, or sell, we record the coins and local currency involved, amounts, wallet addresses, order ID, order status, and timestamps. If you provide an email address, we use it for order updates.
+
+Bank and mobile money information: For a sell, we process the bank or mobile money details you enter, including account number and the account name shown for confirmation, so your payout reaches the right account. For a buy, we process your payment reference so we can match your payment to your order. We do not collect card numbers.
+
+Verification information: If identity verification is requested for security or compliance, we process the information needed to complete that check and record your verification status.
+
+Device and location information: We collect device type, browser, operating system, IP address, and approximate location derived from your IP address, such as country, region, and city. This is used for security, fraud prevention, service availability, and compliance checks.
+
+Support information: If you contact support, we keep your message and the details needed to help you.
+
+We never collect your private key or seed phrase, and SwapX will never ask for them.`,
   },
   {
     id: '3',
     title: '3. How We Use Your Information',
-    content: `Information collected is used for the following purposes:
+    content: `We use your information to:
 
-Transaction Processing: To facilitate, route, track, and record transactions and communicate their status to users.
+• Process, track, and complete your orders and show live order status
+• Send order updates and account emails where you have provided an email address
+• Keep your account secure and show your order history and verification status
+• Detect and prevent fraud, abuse, unauthorized access, and breaches of our Terms
+• Meet anti-money laundering (AML), counter-terrorism financing (CTF), sanctions, and other legal obligations
+• Respond to support requests and resolve order issues
+• Understand how SwapX is used so we can fix problems and improve reliability
+• Comply with lawful requests from competent authorities`,
+    contentFiat: `We use your information to:
 
-Security and Fraud Prevention: To detect and prevent unauthorized access, suspicious activity, fraudulent transactions, abuse, and violations of our Terms of Service. This includes behavioral analysis, IP-based risk scoring, and transaction pattern monitoring.
-
-Compliance Monitoring: To support our obligations under applicable AML, CTF, and sanctions laws, including detection of transactions involving sanctioned addresses or restricted jurisdictions.
-
-Platform Improvement: To analyze usage patterns, diagnose technical issues, and enhance the reliability, performance, and functionality of the Platform.
-
-Customer Support: To respond to inquiries, resolve disputes, and provide assistance related to your transactions.
-
-Legal Compliance: To comply with applicable legal obligations, including regulatory requirements, court orders, and lawful requests from competent authorities.`,
+• Process, track, and complete your swaps, buys, and sells and show live order status
+• Confirm bank and mobile money account names and send payouts to the right account
+• Send order updates and account emails where you have provided an email address
+• Keep your account secure and show your order history and verification status
+• Detect and prevent fraud, abuse, unauthorized access, and breaches of our Terms
+• Meet anti-money laundering (AML), counter-terrorism financing (CTF), sanctions, and other legal obligations
+• Respond to support requests and resolve order issues
+• Understand how SwapX is used so we can fix problems and improve reliability
+• Comply with lawful requests from competent authorities`,
   },
   {
     id: '4',
-    title: '4. Legal Basis for Processing (GDPR)',
-    content: `For users in the European Economic Area (EEA) or jurisdictions with similar data protection laws, we process your personal data on the following legal bases:
+    title: '4. Legal Basis for Processing',
+    content: `Where data protection law requires a legal basis, we rely on:
 
-Consent: Where you voluntarily provide your email address, processing is based on your consent. You may withdraw consent at any time by contacting us.
+Contract: Order and account information is processed to provide the service you requested.
 
-Contract Performance: Processing of transaction metadata is necessary to fulfill the services you have requested through the Platform.
+Consent: Where you voluntarily provide an email address for updates, you may withdraw that consent at any time by contacting us.
 
-Legitimate Interests: We process device data, usage analytics, and security monitoring data based on our legitimate interest in maintaining Platform security, preventing fraud, and improving our services — provided such interests are not overridden by your fundamental rights.
+Legitimate interests: Security monitoring, fraud prevention, and service improvement, balanced against your rights.
 
-Legal Obligation: We may process data where required by applicable law, regulation, court order, or governmental authority, including AML and sanctions compliance obligations.`,
+Legal obligation: Processing required by AML, sanctions, tax, or other applicable law, or by a lawful order from a competent authority.`,
   },
   {
     id: '5',
-    title: '5. Data Sharing',
-    content: `SwapX does not sell, rent, or trade your personal data to any third party.
+    title: '5. How Information Is Shared',
+    content: `SwapX does not sell, rent, or trade your personal data.
 
-We share limited transaction-related data with Third-Party Providers solely to the extent necessary to process your requested transaction. This includes:
+Information is shared only where needed to run SwapX, for example with the hosting, database, authentication, and email infrastructure that keeps SwapX online and delivers order updates; identity verification and blockchain compliance tools that help us complete security and sanctions checks; and competent authorities where the law requires it.
 
-— ChangeNOW: receives currency pair information, transaction amounts, and wallet addresses to execute crypto swap transactions.
-— TransFi: receives wallet addresses, fiat amounts, currency preferences, and payment method details to process fiat purchase and sale transactions. TransFi independently collects and processes additional user data (including identity verification where required) under their own privacy policy.
-— Compliance and Blockchain Analytics Partners: we may share wallet addresses and transaction data with blockchain analytics or compliance screening tools to support AML and sanctions screening.
-— Regulatory and Law Enforcement Authorities: when required by law, valid legal process, or to comply with obligations under applicable AML, CTF, or sanctions laws.
-— Technical Infrastructure Partners: service providers and infrastructure operators who process data on our behalf under appropriate data processing agreements.
-— Successor Entities: in the event of a merger, acquisition, or sale of assets, subject to equivalent privacy commitments.
+Only the minimum information needed for each purpose is shared, and it must be protected with appropriate confidentiality and security standards. If SwapX is ever merged, acquired, or sold, your information may transfer to the new operator under equivalent privacy commitments.`,
+    contentFiat: `SwapX does not sell, rent, or trade your personal data.
 
-All third parties with whom we share data are required to maintain appropriate confidentiality and security standards.`,
+Information is shared only where needed to run SwapX, for example with the hosting, database, authentication, and email infrastructure that keeps SwapX online and delivers order updates; banking, mobile money, and payment infrastructure that confirms account names, matches buy payments, and sends sell payouts; identity verification and blockchain compliance tools that help us complete security and sanctions checks; and competent authorities where the law requires it.
+
+Only the minimum information needed for each purpose is shared, and it must be protected with appropriate confidentiality and security standards. If SwapX is ever merged, acquired, or sold, your information may transfer to the new operator under equivalent privacy commitments.`,
   },
   {
     id: '6',
-    title: '6. Cookies & Tracking Technologies',
-    content: `The Platform uses cookies and similar technologies to enhance your experience and support core functionality.
+    title: '6. Cookies and Local Storage',
+    content: `SwapX uses cookies and local storage to keep the site working and remember your choices.
 
-Essential Cookies: Required for the Platform to function correctly, including session management and security.
+Essential storage keeps you signed in, protects your session, and supports security checks. Preference storage remembers settings such as language and theme. We may also use privacy-respecting usage measurement to understand which pages are used and where errors occur.
 
-Preference Cookies: Used to remember your settings, such as your selected language or theme, to provide a consistent experience across sessions.
-
-Analytics Cookies: Used to collect anonymized data about Platform usage to improve performance and features.
-
-You may disable non-essential cookies via your browser settings; however, this may affect the functionality of the Platform. By continuing to use the Platform, you consent to our use of cookies as described in this policy.`,
+You can block or clear cookies and local storage in your browser settings. Doing so may sign you out and reset your preferences, and some parts of SwapX may not work correctly.`,
   },
   {
     id: '7',
     title: '7. Data Retention',
-    content: `We retain personal data only for as long as necessary to fulfill the purposes described in this Privacy Policy, unless a longer retention period is required or permitted by law.
+    content: `We keep personal data only for as long as needed for the purposes in this policy, unless the law requires or permits longer.
 
-Transaction records, including wallet addresses, IP addresses, and transaction metadata, may be retained for up to five (5) years to comply with AML, CTF, and other regulatory requirements, to resolve disputes, and to enforce our agreements.
+Order records, including wallet addresses, IP addresses, and order details, may be kept for up to five (5) years for AML, sanctions, dispute, and legal reasons. Security and fraud-prevention logs may be kept for up to two (2) years. Account information is kept while your account is active.
 
-Security and fraud-monitoring logs may be retained for up to two (2) years.
+Where we are not legally required to keep your data, you may ask us to delete or anonymize it, subject to technical feasibility.`,
+    contentFiat: `We keep personal data only for as long as needed for the purposes in this policy, unless the law requires or permits longer.
 
-Analytics and usage data is typically retained in anonymized or aggregated form for analytical purposes.
+Order records, including wallet addresses, bank and mobile money details, IP addresses, and order details, may be kept for up to five (5) years for AML, sanctions, dispute, and legal reasons. Security and fraud-prevention logs may be kept for up to two (2) years. Account information is kept while your account is active.
 
-Upon request, we will delete or anonymize your personal data where we are not legally required to retain it, subject to technical feasibility and applicable obligations.`,
+Where we are not legally required to keep your data, you may ask us to delete or anonymize it, subject to technical feasibility.`,
   },
   {
     id: '8',
-    title: '8. Security Measures',
-    content: `We implement reasonable and appropriate administrative, technical, and organizational safeguards designed to protect your information from unauthorized access, disclosure, alteration, or destruction.
+    title: '8. Security',
+    content: `We use reasonable administrative, technical, and organizational safeguards to protect your information, including encrypted transmission (HTTPS/TLS), access controls, and secure storage. Access to order and account data is limited to what is needed to operate and support SwapX.
 
-These measures include encrypted data transmission (HTTPS/TLS), role-based access controls, secure storage, and regular review of our security practices.
-
-However, no method of transmission over the Internet or method of electronic storage is 100% secure. We cannot guarantee the absolute security of your data and disclaim liability for breaches that are beyond our reasonable control.
-
-You are responsible for maintaining the security of your own devices, wallets, and credentials.`,
+No internet transmission or storage method is 100% secure, so we cannot guarantee absolute security. You are responsible for protecting your own devices, wallet, password, private key, and seed phrase.`,
   },
   {
     id: '9',
     title: '9. Your Rights',
-    content: `Subject to applicable law, you may have the following rights with respect to your personal data:
+    content: `Subject to applicable law, you may have the right to:
 
-Right of Access: You may request a copy of the personal data we hold about you.
+• Access a copy of the personal data we hold about you
+• Correct inaccurate or incomplete data
+• Ask for deletion of your data, subject to legal retention duties such as AML rules
+• Object to processing based on legitimate interests
+• Ask us to restrict how we use your data in certain circumstances
+• Receive your data in a structured, machine-readable format
 
-Right to Rectification: You may request correction of inaccurate or incomplete data.
-
-Right to Erasure: You may request deletion of your personal data, subject to legal retention obligations, including those arising from AML and regulatory requirements.
-
-Right to Object: You may object to processing based on legitimate interests, including direct marketing.
-
-Right to Restriction: You may request that we limit how we use your data in certain circumstances.
-
-Right to Data Portability: You may request that your data be provided in a structured, machine-readable format.
-
-To exercise any of these rights, please contact us at support@swapx.pro. We will respond to verifiable requests within a reasonable timeframe and in accordance with applicable law.`,
+To exercise any of these rights, contact support@swapx.pro. We will respond to verifiable requests within a reasonable time and in line with applicable law.`,
   },
   {
     id: '10',
-    title: '10. Third-Party Services and Links',
-    content: `The Platform integrates with and may link to independent third-party services, including ChangeNOW and TransFi. These services operate independently and are governed by their own privacy policies and terms of service.
+    title: '10. External Links',
+    content: `SwapX may link to external websites, such as blockchain explorers that show your transaction on-chain. Those websites are operated independently and have their own privacy policies.
 
-SwapX is not responsible for the data collection, storage, or processing practices of any Third-Party Provider. We encourage you to review the privacy policies of ChangeNOW (changenow.io), TransFi (transfi.com), and any other third-party services you interact with in connection with your transactions.`,
+SwapX is not responsible for the privacy practices of external websites. Please review their policies before providing them with personal information.`,
   },
   {
     id: '11',
-    title: '11. International Data Processing',
-    content: `SwapX operates globally and your data may be processed in jurisdictions other than the one in which you reside. This includes jurisdictions in which our Third-Party Providers operate, which may have different data protection standards than your country of residence.
+    title: '11. International Processing',
+    content: `SwapX is available globally, and the infrastructure that runs SwapX may process data in countries other than your own. Those countries may have different data protection standards.
 
-By using the Platform, you acknowledge and consent to the transfer and processing of your information in these jurisdictions. Where required by applicable law, we will implement appropriate transfer mechanisms — such as standard contractual clauses or equivalent safeguards — to ensure your data receives an adequate level of protection during international transfers.`,
+Where the law requires it, appropriate safeguards are used so your data receives an adequate level of protection during international processing.`,
   },
   {
     id: '12',
     title: '12. Changes to This Policy',
-    content: `We reserve the right to update or modify this Privacy Policy at any time. Changes will take effect immediately upon posting to the Platform. The "Last Updated" date at the bottom of this page indicates the most recent revision.
+    content: `We may update this Privacy Policy at any time. Changes take effect when posted on SwapX, and the "Last Updated" date on this page shows the most recent revision.
 
-We encourage you to review this page periodically. Your continued use of the Platform following any changes constitutes your acceptance of the revised Privacy Policy.
-
-If you have any questions about this Privacy Policy or our data practices, please contact us at support@swapx.pro.`,
+Your continued use of SwapX after a change means you accept the updated policy. Questions about this policy or your data can be sent to support@swapx.pro.`,
   },
 ];
 
 export default function PrivacyPolicy() {
+  // Only NG + GH can Buy & Sell. Hide fiat wording until we know the country.
+  const [country, setCountry] = useState(null);
+  useEffect(() => {
+    detectUserCountry()
+      .then(code => setCountry((code || '').toUpperCase()))
+      .catch(() => setCountry(''));
+  }, []);
+  const showFiat = country === 'NG' || country === 'GH';
+
   return (
     <LegalLayout
       icon={<Shield className="w-6 h-6 text-primary" />}
       title="Privacy Policy"
       subtitle="Your privacy is important to us. This policy explains how we handle your data."
-      lastUpdated="June 2, 2026"
+      lastUpdated="December 18, 2026"
     >
       {sections.map((section, i) => (
         <motion.div
@@ -178,7 +201,7 @@ export default function PrivacyPolicy() {
             {section.title}
           </h2>
           <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-            {section.content}
+            {showFiat && section.contentFiat ? section.contentFiat : section.content}
           </div>
         </motion.div>
       ))}
