@@ -2,7 +2,7 @@
 // Sends order email via Resend from orders@swapx.pro
 // Env vars in Netlify: RESEND_API_KEY (secret), EMAIL_FROM = SwapX <orders@swapx.pro>
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
