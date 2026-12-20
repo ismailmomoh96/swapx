@@ -12,7 +12,7 @@ export default function Navbar({ theme, toggleTheme }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
   const location = useLocation();
-  const { user, isAuthenticated, logout, navigateToLogin } = useAuth();
+  const { user, isAuthenticated, logout, navigateToLogin, navigateToSignup } = useAuth();
 
   useEffect(() => {
     const close = (e) => { if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false); };
@@ -117,7 +117,7 @@ export default function Navbar({ theme, toggleTheme }) {
               </Button>
               <Button
                 size="sm"
-                onClick={() => navigateToLogin()}
+                onClick={() => navigateToSignup()}
                 className="font-medium"
               >
                 <UserPlus className="w-4 h-4 mr-1.5" />
@@ -191,7 +191,7 @@ export default function Navbar({ theme, toggleTheme }) {
                         <LogIn className="w-4 h-4" /> Login
                     </button>
                     <button
-                      onClick={() => { setMobileOpen(false); navigateToLogin(); }}
+                      onClick={() => { setMobileOpen(false); navigateToSignup(); }}
                       className="w-full text-left px-4 py-3 rounded-lg text-sm text-primary font-medium flex items-center gap-2"
                     >
                       <UserPlus className="w-4 h-4" /> Sign Up

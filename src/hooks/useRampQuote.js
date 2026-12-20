@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { parseRampAsset } from '@/config/rampConfig';
 import { formatQuoteError } from '@/lib/quoteErrors';
 
-const DEBOUNCE_MS = 500;
+const DEBOUNCE_MS = 800;
 const REFRESH_MS = 30_000; // re-fetch the live quote before it can expire
 
 // SwapX minimum for Quidax Buy & Sell: $5.
@@ -14,6 +14,16 @@ function minFiatFor(cur) { return MIN_FIAT[(cur || '').toLowerCase()] || 0; }
 function minLabelFor(cur) { return MIN_LABEL[(cur || '').toLowerCase()] || 'Minimum is $5'; }
 const USD_STABLES = ['usdt', 'usdc', 'usat', 'dai'];
 function sellBelowMinimum(amt, tok, sd) { return sd === 'sell' && USD_STABLES.includes((tok || '').toLowerCase()) && parseFloat(amt) > 0 && parseFloat(amt) < 5; }
+
+// SwapX maximums: Buy ₦5,000,000 (GHS same value), Sell $7,000.
+// Sell checks fiat value of quote for non-stable coins like BTC/gold.
+const MAX_BUY_FIAT = { ngn: 5000000, ghs: 40625 };
+const MAX_BUY_LABEL = { ngn: 'Maximum buy is ₦5,000,000', ghs: 'Maximum buy is ₵40,625' };
+const MAX_SELL_FIAT = { ngn: 11200000, ghs: 91000 };
+function maxBuyFor(cur) { return MAX_BUY_FIAT[(cur || '').toLowerCase()] || 0; }
+function maxBuyLabelFor(cur) { return MAX_BUY_LABEL[(cur || '').toLowerCase()] || 'Maximum buy exceeded'; }
+function maxSellFiatFor(cur) { return MAX_SELL_FIAT[(cur || '').toLowerCase()] || 0; }
+function sellAboveMaximum(amt, tok, sd) { return sd === 'sell' && USD_STABLES.includes((tok || '').toLowerCase()) && parseFloat(amt) > 7000; }
 
 export function formatCrypto(n) {
   if (n == null || isNaN(n)) return '0.00';
@@ -59,6 +69,7 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [belowMinimum, setBelowMinimum] = useState(false);
+  const [aboveMaximum, setAboveMaximum] = useState(false);
   const reqIdRef = useRef(0);
 
   const applyQuote = useCallback((d, amt, sd) => {
@@ -75,24 +86,37 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
     if (r == null && recv > 0 && amt > 0) {
       r = sd === 'buy' ? amt / recv : recv / amt;
     }
-    setQuote(d); setReceiveAmount(recv); setFee(f); setRate(r); setError(''); setBelowMinimum(false);
+    setQuote(d); setReceiveAmount(recv); setFee(f); setRate(r); setError(''); setBelowMinimum(false); setAboveMaximum(false);
   }, []);
 
   const clearQuote = useCallback(() => {
     setQuote(null); setReceiveAmount(null); setFee(null); setRate(null);
   }, []);
 
-  const fetchQuote = useCallback(async (amt, cur, tok, netw, sd) => {
+  const fetchQuote = useCallback(async (amt, cur, tok, netw, sd, attempt = 0) => {
     // Buy minimum: check fiat before calling Quidax, so users never see a
     // liquidity/rate error for an amount below $5.
     if (sd === 'buy' && parseFloat(amt) < minFiatFor(cur)) {
       ++reqIdRef.current;
       clearQuote(); setLoading(false);
-      setBelowMinimum(true); setError(minLabelFor(cur));
+      setBelowMinimum(true); setAboveMaximum(false); setError(minLabelFor(cur));
+      return;
+    }
+    if (sd === 'buy' && maxBuyFor(cur) && parseFloat(amt) > maxBuyFor(cur)) {
+      ++reqIdRef.current;
+      clearQuote(); setLoading(false);
+      setBelowMinimum(true); setAboveMaximum(true); setError(maxBuyLabelFor(cur));
+      return;
+    }
+    if (sellAboveMaximum(amt, tok, sd)) {
+      ++reqIdRef.current;
+      clearQuote(); setLoading(false);
+      setBelowMinimum(true); setAboveMaximum(true); setError('Maximum sell is $7,000');
       return;
     }
     const reqId = ++reqIdRef.current;
-    setLoading(true); setError(''); setBelowMinimum(false);
+    setLoading(true); setError(''); setBelowMinimum(false); setAboveMaximum(false);
+    let retrying = false;
     try {
       const action = sd === 'buy' ? 'buy-quote' : 'sell-quote';
       const params = sd === 'buy'
@@ -115,8 +139,10 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
       }
       if (d?.to_amount) {
         // Sell minimum: user entered crypto, so check the fiat value.
-        if (sd === 'sell' && parseFloat(d.to_amount) < minFiatFor(cur)) {
-          clearQuote(); setBelowMinimum(true); setError(minLabelFor(cur));
+        if (sd === 'sell' && maxSellFiatFor(cur) && parseFloat(d.to_amount) > maxSellFiatFor(cur)) {
+          clearQuote(); setBelowMinimum(true); setAboveMaximum(true); setError('Maximum sell is $7,000');
+        } else if (sd === 'sell' && parseFloat(d.to_amount) < minFiatFor(cur)) {
+          clearQuote(); setBelowMinimum(true); setAboveMaximum(false); setError(minLabelFor(cur));
         } else {
           applyQuote(d, parseFloat(amt), sd);
         }
@@ -124,23 +150,32 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
       else { clearQuote(); setError(formatQuoteError({ response: { data: payload } })); }
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
+      // One silent retry: a single slow/failed Quidax response should not
+      // flash an error when the next try would succeed.
+      if (attempt < 1) { retrying = true; setTimeout(() => fetchQuote(amt, cur, tok, netw, sd, attempt + 1), 1500); return; }
       // API failed — never fall back to a cached/previous price.
       clearQuote();
       setError(formatQuoteError(e));
     } finally {
-      if (reqId === reqIdRef.current) setLoading(false);
+      if (reqId === reqIdRef.current && !retrying) setLoading(false);
     }
   }, [applyQuote, clearQuote]);
 
   // Re-fetch on every relevant input change (amount, currency, asset, network, side).
   useEffect(() => {
-    if (!amount || parseFloat(amount) <= 0) { clearQuote(); setLoading(false); setError(''); setBelowMinimum(false); return; }
+    if (!amount || parseFloat(amount) <= 0) { clearQuote(); setLoading(false); setError(''); setBelowMinimum(false); setAboveMaximum(false); return; }
     // Instant Buy minimum, before debounce, so low-liquidity never flashes.
     if (sellBelowMinimum(amount, token, side)) {
-      clearQuote(); setLoading(false); setBelowMinimum(true); setError(minLabelFor(currency)); return;
+      clearQuote(); setLoading(false); setBelowMinimum(true); setAboveMaximum(false); setError(minLabelFor(currency)); return;
+    }
+    if (sellAboveMaximum(amount, token, side)) {
+      clearQuote(); setLoading(false); setBelowMinimum(true); setAboveMaximum(true); setError('Maximum sell is $7,000'); return;
     }
     if (side === 'buy' && parseFloat(amount) < minFiatFor(currency)) {
-      clearQuote(); setLoading(false); setBelowMinimum(true); setError(minLabelFor(currency)); return;
+      clearQuote(); setLoading(false); setBelowMinimum(true); setAboveMaximum(false); setError(minLabelFor(currency)); return;
+    }
+    if (side === 'buy' && maxBuyFor(currency) && parseFloat(amount) > maxBuyFor(currency)) {
+      clearQuote(); setLoading(false); setBelowMinimum(true); setAboveMaximum(true); setError(maxBuyLabelFor(currency)); return;
     }
     const t = setTimeout(() => fetchQuote(amount, currency, token, net, side), DEBOUNCE_MS);
     return () => clearTimeout(t);
@@ -158,7 +193,9 @@ export function useRampQuote({ amount, currency, coin, side, initialQuote = null
   // proceed on a stale or estimated price. Below-minimum is not low liquidity.
   const sellBelowMin = sellBelowMinimum(amount, token, side);
   const buyBelowMinimum = side === 'buy' && !!amount && parseFloat(amount) > 0 && parseFloat(amount) < minFiatFor(currency);
-  const lowLiquidity = !belowMinimum && !buyBelowMinimum && !sellBelowMin && !loading && !!amount && parseFloat(amount) > 0 && (!receiveAmount || !!error);
+  const sellAboveMax = sellAboveMaximum(amount, token, side);
+  const buyAboveMaximum = side === 'buy' && !!amount && maxBuyFor(currency) && parseFloat(amount) > maxBuyFor(currency);
+  const lowLiquidity = !belowMinimum && !aboveMaximum && !buyAboveMaximum && !sellAboveMax && !buyBelowMinimum && !sellBelowMin && !loading && !!amount && parseFloat(amount) > 0 && (!receiveAmount || !!error);
 
-  return { quote, receiveAmount, fee, rate, loading, error, lowLiquidity, belowMinimum, token, network: net };
+  return { quote, receiveAmount, fee, rate, loading, error, lowLiquidity, belowMinimum, aboveMaximum, token, network: net };
 }

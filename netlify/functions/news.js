@@ -14,7 +14,7 @@ const pick = (block, tag) => {
   return m ? clean(m[1]) : "";
 };
 
-exports.handler = async () => {
+export const handler = async () => {
   const items = [];
   await Promise.all(FEEDS.map(async ([source, url]) => {
     try {

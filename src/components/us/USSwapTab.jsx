@@ -317,7 +317,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   return (
     <div className="space-y-3">
       {/* You Send */}
-      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity`}>
         <CoinPicker coins={coins} value={fromCcy} onChange={c => { setFromCcy(c); lastKey.current = ''; }} label="You send" />
         <input type="number" value={fromAmount} onChange={e => { setFromAmount(e.target.value); lastKey.current = ''; }}
           placeholder="0.00" className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
@@ -340,7 +340,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       </div>
 
       {/* You Receive */}
-      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity`}>
         <CoinPicker coins={coins} value={toCcy} onChange={c => { setToCcy(c); lastKey.current = ''; }} label="You receive" />
         <div className="mt-3">
           {loading
@@ -349,13 +349,6 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           }
         </div>
       </div>
-
-      {/* Helper text when no provider selected */}
-      {noProvider && (
-        <p className="text-xs text-amber-400 text-center">
-          Select a provider to load available assets and rates.
-        </p>
-      )}
 
       {toAmount && !loading && !noProvider && (
         <p className="text-xs text-muted-foreground/80 text-center">

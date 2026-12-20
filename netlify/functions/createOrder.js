@@ -41,7 +41,6 @@ async function buildIpFields(event, body) {
   };
 }
 
-
 function sign(body) {
   const secret = process.env.FIXEDFLOAT_API_SECRET || '';
   return crypto.createHmac('sha256', secret)
@@ -95,7 +94,7 @@ export async function handler(event) {
       type: type,
       toAddress: address,
       ...(process.env.FIXEDFLOAT_REFCODE ? { refcode: process.env.FIXEDFLOAT_REFCODE } : {}),
-      ...(process.env.FIXEDFLOAT_REFCODE ? { afftax: type === 'fixed' ? 0.4 : 0.2 } : {}),
+      ...(process.env.FIXEDFLOAT_REFCODE ? { afftax: type === 'fixed' ? 0.4 : 0.25 } : {}),
       ...(p.tag || p.extraId ? { tag: String(p.tag || p.extraId) } : {}),
     });
 

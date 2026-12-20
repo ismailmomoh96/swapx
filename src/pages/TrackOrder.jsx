@@ -23,7 +23,7 @@ const STATUS_MAP = {
   'DONE': 'COMPLETED',
   'COMPLETED': 'COMPLETED',
   'EXPIRED': 'EXPIRED',
-  'EMERGENCY': 'EXPIRED',
+  'EMERGENCY': 'EMERGENCY',
   'FAILED': 'EXPIRED',
 };
 
@@ -65,7 +65,7 @@ const CHANGENOW_STATUS_MAP = {
   'expired': 'EXPIRED',
 };
 
-const TERMINAL_STATUSES = ['COMPLETED', 'EXPIRED'];
+const TERMINAL_STATUSES = ['COMPLETED', 'EXPIRED', 'EMERGENCY'];
 
 // If time passed expires_at and still PENDING with no deposit tx, it is EXPIRED
 // Shop rule: if no expires_at (old ChangeNOW / old FixedFloat), older than 24h with no deposit = EXPIRED
@@ -86,7 +86,7 @@ function toDisplayStatus(raw, map) {
   const up = String(raw || '').toUpperCase();
   if (map[up]) return map[up];
   if (['COMPLETED','DONE','FINISHED','SUCCESS','SETTLED'].includes(up)) return 'COMPLETED';
-  if (['EXPIRED','FAILED','REFUNDED','EMERGENCY','CANCELLED','CANCELED'].includes(up)) return 'EXPIRED';
+  if (['EXPIRED','FAILED','REFUNDED','CANCELLED','CANCELED'].includes(up)) return 'EXPIRED';
   return 'PENDING';
 }
 
@@ -102,6 +102,10 @@ export default function TrackOrder() {
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const [copied, setCopied] = useState('');
+  const [refundAddress, setRefundAddress] = useState('');
+  const [showRefund, setShowRefund] = useState(false);
+  const [emergencyLoading, setEmergencyLoading] = useState(false);
+  const [emergencyMsg, setEmergencyMsg] = useState('');
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -179,6 +183,8 @@ export default function TrackOrder() {
               recipient_address: dbRecord.recipient_address || null,
               expires_at: dbRecord.expires_at || null,
               token: dbRecord.token || null,
+              raw_status: apiOrder.status,
+              emergency: apiOrder.emergency || null,
             });
               setOrderKind('swap');
               setLastUpdated(new Date());
@@ -412,11 +418,30 @@ export default function TrackOrder() {
     }
   }, [order, orderKind]);
 
+
+  const submitEmergency = async (choice) => {
+    if (!order?.order_id || !order?.token) { setEmergencyMsg('Missing order token. Contact support.'); return; }
+    if (choice === 'REFUND' && !refundAddress.trim()) { setEmergencyMsg('Enter your refund address first.'); return; }
+    if (!window.confirm(choice === 'EXCHANGE' ? 'Continue exchange at the new market rate?' : 'Refund to this address minus network fee?')) return;
+    setEmergencyLoading(true); setEmergencyMsg('');
+    try {
+      const r = await fetch('/.netlify/functions/fixedfloat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'emergency', params: { id: order.order_id, token: order.token, choice, address: refundAddress.trim() } }),
+      });
+      const d = await r.json();
+      if (d?.code === 0) { setEmergencyMsg('Done. Refreshing status...'); setTimeout(() => fetchOrder(order.order_id), 1500); }
+      else setEmergencyMsg(d?.msg || d?.error || 'Failed. Try again or contact support.');
+    } catch { setEmergencyMsg('Network error. Try again.'); }
+    finally { setEmergencyLoading(false); }
+  };
+
   const handleSearch = () => fetchOrder(orderId);
 
   const statusColor = (s) => {
     if (s === 'COMPLETED') return 'bg-green-500/10 border-green-500/30 text-green-400';
     if (s === 'EXPIRED') return 'bg-red-500/10 border-red-500/30 text-red-400';
+    if (s === 'EMERGENCY') return 'bg-orange-500/10 border-orange-500/30 text-orange-400';
     return 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400';
   };
 
@@ -429,7 +454,7 @@ export default function TrackOrder() {
             Back to Swap
           </Link>
           <h1 className="text-2xl sm:text-3xl font-space font-bold gradient-text">Track Order</h1>
-          <p className="text-muted-foreground mt-1">Track your order instantly using your Order ID. No account required.</p>
+          <p className="text-muted-foreground mt-1">Track your order instantly using your Order ID. No account required. Works for Swap, Quidax Buy and Quidax Sell.</p>
         </motion.div>
 
         {/* Search Form */}
@@ -445,7 +470,7 @@ export default function TrackOrder() {
               <input
                 value={orderId}
                 onChange={e => setOrderId(e.target.value)}
-                placeholder="Enter your Order ID"
+                placeholder="Enter your Order ID — for Quidax use Merchant Reference"
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
                 onKeyDown={e => e.key === 'Enter' && handleSearch()}
               />
@@ -478,7 +503,24 @@ export default function TrackOrder() {
             )}
 
             {orderKind === 'swap' ? (
-              <OrderStatus order={order} coins={coins} />
+              <><OrderStatus order={order} coins={coins} />
+            {orderKind === 'swap' && order.status === 'EMERGENCY' && (
+              <div className="glass rounded-2xl p-5 border border-orange-500/30 mt-4 space-y-3">
+                <p className="font-semibold text-orange-400">Action required</p>
+                <p className="text-sm text-muted-foreground">Your deposit arrived late, or the amount was different from the order. Choose one:</p>
+                <Button onClick={() => submitEmergency('EXCHANGE')} disabled={emergencyLoading} className="w-full h-11">Continue Exchange at New Rate</Button>
+                {!showRefund ? (
+                  <Button onClick={() => setShowRefund(true)} disabled={emergencyLoading} variant="outline" className="w-full h-11">Refund My Crypto</Button>
+                ) : (
+                  <div className="space-y-2">
+                    <input value={refundAddress} onChange={e => setRefundAddress(e.target.value)} placeholder={`Your ${String(order.from_currency || '').toUpperCase()} refund address`} className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground" />
+                    <Button onClick={() => submitEmergency('REFUND')} disabled={emergencyLoading || !refundAddress.trim()} variant="outline" className="w-full h-11">Confirm Refund (minus network fee)</Button>
+                  </div>
+                )}
+                {emergencyMsg && <p className="text-sm text-center">{emergencyMsg}</p>}
+              </div>
+            )}
+              </>
             ) : (
               <div className="glass rounded-2xl p-5 border border-border space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">

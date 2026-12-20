@@ -31,12 +31,11 @@ async function ff(path, body) {
   return res.json();
 }
 
-// SwapX earnings: fixed afftax 0.4, float afftax 0.2
-// Total user fee stays fixed 1.0% / float 0.5% when refcode is approved.
+// SwapX earnings: fixed afftax 0.4 = 0.4%, float afftax 0.25 = 0.25%
 function affiliateFields(type) {
   const refcode = process.env.FIXEDFLOAT_REFCODE;
   if (!refcode) return {};
-  return { refcode, afftax: type === 'fixed' ? 0.4 : 0.2 };
+  return { refcode, afftax: type === 'fixed' ? 0.4 : 0.25 };
 }
 
 export async function handler(event) {
@@ -103,6 +102,25 @@ export async function handler(event) {
           // Don't fail the order if the DB log fails
         }
       }
+      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
+    }
+
+    // --- Emergency choice: 'emergency' ---
+    if (action === 'emergency') {
+      const id = p.id || p.orderId || p.order_id;
+      const token = p.token;
+      const choice = String(p.choice || '').toUpperCase();
+      if (!id || !token || !['EXCHANGE', 'REFUND'].includes(choice)) {
+        return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ error: 'Missing id / token / choice' }) };
+      }
+      if (choice === 'REFUND' && !p.address) {
+        return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ error: 'Refund address is required' }) };
+      }
+      const data = await ff('/emergency', {
+        id, token, choice,
+        ...(choice === 'REFUND' ? { address: p.address } : {}),
+        ...(p.tag ? { tag: String(p.tag) } : {}),
+      });
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
     }
 
