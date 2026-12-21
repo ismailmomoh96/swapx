@@ -10,7 +10,6 @@ const TRUST_SIGNALS = [
   { label: 'Secure Transactions' },
   { label: 'Real-Time Rates' },
   { label: 'Anti-Money Laundering' },
-  { label: 'Exchange Monitoring' },
 ];
 
 // Buy / Sell are fiat: only NG + GH users see them.
@@ -107,32 +106,7 @@ export default function USFooter() {
               ))}
             </ul>
 
-            {/* Exchange Listings */}
-            <div className="pt-4 border-t border-border space-y-3">
-              <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Exchange Listings</h4>
-              <div className="flex flex-col gap-2.5">
-                <a
-                  href="https://kursoff.biz/exchangers/swapx"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-secondary/30 hover:border-primary/40 hover:bg-secondary/60 transition-all w-fit"
-                >
-                  <img src="https://kursoff.biz/public/uploads/images/logo_part_kursoff.png" alt="KursOff" className="h-4 w-auto" />
-                </a>
-                <a
-                  href="http://www.okchanger.com/?a=70531"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center px-3 py-2 rounded-lg border border-border bg-secondary/30 hover:border-primary/40 hover:bg-secondary/60 transition-all w-fit group"
-                >
-                  <img
-                    src="http://www.okchanger.com/images/banners/90x32.png"
-                    alt="OKChanger"
-                    className="h-4 w-auto opacity-70 group-hover:opacity-100 transition-opacity"
-                  />
-                </a>
-              </div>
-            </div>
+            
           </div>
 
           {/* Column 3 — Resources */}

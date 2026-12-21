@@ -115,10 +115,10 @@ export default function Navbar({ theme, toggleTheme }) {
                 <LogIn className="w-4 h-4 mr-1.5" />
                 Login
               </Button>
-              <Button
+              <Button 
                 size="sm"
                 onClick={() => navigateToSignup()}
-                className="font-medium"
+                style={{ color: theme === 'dark' ? '#ffffff' : '#000000', backgroundColor: 'transparent', boxShadow: 'none', opacity: 1 }} className="font-semibold hover:bg-secondary"
               >
                 <UserPlus className="w-4 h-4 mr-1.5" />
                 Sign Up
