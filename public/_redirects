@@ -1,2 +1,4 @@
-/rates.xml  /.netlify/functions/rates  200
+/rates.xml /.netlify/functions/rates 200
+/api/functions/bestchange /.netlify/functions/rates 200
+/sitemap.xml /sitemap.xml 200
 /* /index.html 200
