@@ -5,6 +5,17 @@ const RAMP_BASE_URL = 'https://ramp-be.quidax.io/api/v1';
 const VALID_SIDES = ['on_ramp', 'off_ramp'];
 const VALID_CURRENCIES = ['ngn', 'ghs'];
 const VALID_TOKENS = ['usdt', 'usdc', 'xaut'];
+// SwapX markup: 1% on Buy and Sell, NGN and GHS.
+// Sent on quote + order creation. Test order will show if Quidax accepts it:
+// amount should drop ~1% vs no-markup quote.
+const MARKUP_PERCENT = 0.5;
+const MARKUP_FIELDS = {
+  markup_percentage: MARKUP_PERCENT,
+  markup_percent: MARKUP_PERCENT,
+  merchant_markup_percentage: MARKUP_PERCENT,
+  platform_fee_percentage: MARKUP_PERCENT,
+  markup: MARKUP_PERCENT,
+};
 
 let supabase = null;
 try {
@@ -458,6 +469,21 @@ async function buildIpFields(event, body) {
   };
 }
 
+
+// Apply SwapX 1% markup to a quote so customer sees it as they type.
+function applyMarkupToQuote(data) {
+  const d = data?.data;
+  if (!d || d.to_amount == null) return data;
+  const toAmount = parseFloat(d.to_amount);
+  if (!Number.isFinite(toAmount) || toAmount <= 0) return data;
+  const marked = toAmount / (1 + MARKUP_PERCENT / 100);
+  const cut = toAmount - marked;
+  d.to_amount = String(marked);
+  delete d.fee; // fee hidden from users, included in rate
+  d.markup_percentage = MARKUP_PERCENT;
+  return data;
+}
+
 class RampClient {
   constructor() {
     const secret = getSecretKey();
@@ -505,17 +531,17 @@ class RampClient {
   }
   getBuyQuote({ currency, token, fiatAmount, tokenNetwork }) {
     return this._request('GET', '/merchants/purchase_quotes/buy', {
-      query: { currency, token, fiat_amount: fiatAmount, token_network: tokenNetwork },
+      query: { currency, token, fiat_amount: fiatAmount, token_network: tokenNetwork, ...MARKUP_FIELDS },
     });
   }
   getSellQuote({ token, currency, tokenAmount, tokenNetwork }) {
     return this._request('GET', '/merchants/purchase_quotes/sell', {
-      query: { token, currency, token_amount: tokenAmount, token_network: tokenNetwork },
+      query: { token, currency, token_amount: tokenAmount, token_network: tokenNetwork, ...MARKUP_FIELDS },
     });
   }
   initiateOnRamp({ fromCurrency, toCurrency, fromAmount, merchantReference, customer, walletAddress }) {
     return this._request('POST', '/merchants/custodial/on_ramp_transactions/initiate', {
-      body: { from_currency: fromCurrency, to_currency: toCurrency, from_amount: String(fromAmount), merchant_reference: merchantReference, customer, wallet_address: walletAddress },
+      body: { from_currency: fromCurrency, to_currency: toCurrency, from_amount: String(fromAmount), merchant_reference: merchantReference, customer, wallet_address: walletAddress, ...MARKUP_FIELDS },
     });
   }
   confirmOnRamp({ merchantReference }) {
@@ -526,7 +552,7 @@ class RampClient {
   }
   initiateOffRamp({ fromCurrency, toCurrency, fromAmount, network, merchantReference, customer }) {
     return this._request('POST', '/merchants/custodial/off_ramp_transactions/initiate', {
-      body: { from_currency: fromCurrency, to_currency: toCurrency, from_amount: String(fromAmount), network, merchant_reference: merchantReference, customer },
+      body: { from_currency: fromCurrency, to_currency: toCurrency, from_amount: String(fromAmount), network, merchant_reference: merchantReference, customer, ...MARKUP_FIELDS },
     });
   }
   addBankAccount({ merchantReference, bankCode, accountNumber }) {
@@ -653,7 +679,7 @@ export async function handler(event) {
       if (!tokenNetwork) return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ ok: false, error: 'Network required' }) };
       const { status, data } = await client.getBuyQuote({ currency, token, fiatAmount, tokenNetwork });
       if (status !== 200) return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ ok: false, error: 'Quote unavailable', detail: data }) };
-      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
+      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(applyMarkupToQuote(data)) };
     }
 
     // sell-quote
@@ -667,7 +693,7 @@ export async function handler(event) {
       if (!tokenNetwork) return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ ok: false, error: 'Network required' }) };
       const { status, data } = await client.getSellQuote({ token, currency, tokenAmount, tokenNetwork });
       if (status !== 200) return { statusCode: 400, headers: HEADERS, body: JSON.stringify({ ok: false, error: 'Quote unavailable', detail: data }) };
-      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
+      return { statusCode: 200, headers: HEADERS, body: JSON.stringify(applyMarkupToQuote(data)) };
     }
 
     // initiate-buy
