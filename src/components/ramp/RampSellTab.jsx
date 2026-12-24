@@ -439,7 +439,7 @@ export default function RampSellTab({ initialAmount, initialCoin, initialCurrenc
       )}
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!cryptoAmount || quoteLoading || lowLiquidity} className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-white">
+      <Button onClick={handleContinue} disabled={!cryptoAmount || quoteLoading || lowLiquidity || !!quoteError || !quote} className="w-full h-12 text-base font-semibold bg-accent hover:bg-accent/90 text-white">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

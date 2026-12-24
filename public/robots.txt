@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /Admin
+Disallow: /my-orders
+Disallow: /profile
+Disallow: /verify
 
 Sitemap: https://swapx.pro/sitemap.xml

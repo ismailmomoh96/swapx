@@ -1,4 +1,6 @@
 /rates.xml /.netlify/functions/rates 200
 /api/functions/bestchange /.netlify/functions/rates 200
 /sitemap.xml /sitemap.xml 200
+/Home / 301
+/home / 301
 /* /index.html 200

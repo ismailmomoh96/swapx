@@ -161,7 +161,7 @@ export default function USSellTab({ onContinue, initialProvider = null }) {
 
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!amount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!amount || (!isTransfi && (quoteLoading || !!quoteError || receiveAmount == null))} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

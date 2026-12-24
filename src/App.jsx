@@ -43,6 +43,52 @@ function RedditPageVisitTracker() {
   return null;
 }
 
+function PageSeoUpdater() {
+  const location = useLocation();
+  useEffect(() => {
+    const pages = {
+      '/': ['SwapX - Instant Crypto Exchange | No Account Required', 'Swap Bitcoin, Ethereum, Solana and 100+ cryptocurrencies instantly. No account needed. Fast, private, non-custodial exchanges with fixed and floating rates.'],
+      '/faq': ['FAQ - SwapX Instant Crypto Exchange', 'Answers about SwapX: how instant non-custodial crypto swaps work, fixed and floating rates, fees, limits and order tracking. No account required.'],
+      '/about': ['About SwapX - Non-Custodial Crypto Exchange', 'SwapX is a non-custodial instant crypto exchange. Swap 100+ cryptocurrencies with no account required, fast and private.'],
+      '/terms': ['Terms of Service - SwapX', 'SwapX terms of service for instant non-custodial cryptocurrency exchanges.'],
+      '/privacy': ['Privacy Policy - SwapX', 'SwapX privacy policy. How we handle data for instant non-custodial crypto swaps with no account required.'],
+      '/aml': ['AML Policy - SwapX', 'SwapX anti-money laundering policy for instant cryptocurrency exchanges.'],
+      '/blog': ['Blog - SwapX Crypto Guides and News', 'Crypto guides, exchange tutorials and news from SwapX, the non-custodial instant crypto exchange.'],
+      '/track': ['Track Your Swap - SwapX', 'Track your SwapX crypto exchange order status in real time using your order ID.'],
+      '/referrals': ['Referrals - SwapX', 'Invite friends to SwapX, the non-custodial instant crypto exchange with no account required.'],
+      '/login': ['Login - SwapX', 'Login to your SwapX account to track your crypto swaps, buys and sells.'],
+      '/signup': ['Sign Up - SwapX', 'Create a free SwapX account to track your crypto swaps, buys and sells. Swapping works without an account too.'],
+    };
+    const path = location.pathname.replace(/\/$/, '') || '/';
+    const isBlogPost = path.startsWith('/blog/');
+    const page = pages[path] || (isBlogPost ? ['Blog - SwapX Crypto Guides and News', 'Crypto guides, exchange tutorials and news from SwapX, the non-custodial instant crypto exchange.'] : null);
+    if (page) {
+      document.title = page[0];
+      const desc = document.querySelector('meta[name="description"]');
+      if (desc) desc.setAttribute('content', page[1]);
+      const ogTitle = document.querySelector('meta[property="og:title"]');
+      if (ogTitle) ogTitle.setAttribute('content', page[0]);
+      const ogDesc = document.querySelector('meta[property="og:description"]');
+      if (ogDesc) ogDesc.setAttribute('content', page[1]);
+      const ogUrl = document.querySelector('meta[property="og:url"]');
+      if (ogUrl) ogUrl.setAttribute('content', 'https://swapx.pro' + (path === '/' ? '' : path));
+    }
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = 'https://swapx.pro' + (path === '/' ? '' : path);
+    const robots = document.querySelector('meta[name="robots"]');
+    if (robots) {
+      const noindex = ['/track', '/admin', '/my-orders', '/profile', '/verify', '/dashboard', '/login', '/signup'].includes(path);
+      robots.setAttribute('content', noindex ? 'noindex, follow' : 'index, follow');
+    }
+  }, [location.pathname]);
+  return null;
+}
+
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const [theme, setTheme] = useState('dark');
@@ -89,20 +135,21 @@ const AuthenticatedApp = () => {
     }
   }
 
-  const hideFooter = ['/', '/home', '/us', '/admin'].includes(location.pathname);
+  const hideFooter = ['/', '/us', '/admin'].includes(location.pathname);
 
   return (
     <>
       <Navbar theme={theme} toggleTheme={toggleTheme} />
       <RedditPageVisitTracker />
+      <PageSeoUpdater />
       <Routes>
         <Route path="/" element={<US />} />
-        <Route path="/home" element={<Home />} />
-        <Route path="/Home" element={<Navigate to="/home" replace />} />
+        <Route path="/home" element={<Navigate to="/" replace />} />
+        <Route path="/Home" element={<Navigate to="/" replace />} />
         <Route path="/track" element={<TrackOrder />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/blog" element={<Blog />} />
-<Route path="/blog/:slug" element={<BlogPost />} />
+        <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/about" element={<About />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/my-orders" element={<MyOrders />} />
@@ -115,7 +162,7 @@ const AuthenticatedApp = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/aml" element={<AMLPolicy />} />
         <Route path="/referrals" element={<Referrals />} />
-        <Route path="/us" element={<US />} />
+        <Route path="/us" element={<Navigate to="/" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/register" element={<Navigate to="/signup" replace />} />

@@ -19,7 +19,8 @@ import PoweredBySwapX from '@/components/swap/PoweredBySwapX';
 
 function formatCrypto(n) {
   if (!n) return null;
-  return parseFloat(n).toLocaleString('en-US', { maximumFractionDigits: 6 });
+  const v = parseFloat(n);
+  return v.toLocaleString('en-US', { maximumFractionDigits: v >= 1 ? 3 : 6 });
 }
 
 export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency, initialQuote, autoAdvance, onBack }) {
@@ -102,7 +103,6 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
     finally { setCreating(false); }
   };
 
-  // After Terms (or if logged in / already agreed) → Verify check.
   const proceedToVerify = async () => {
     setError('');
     let verified = kycVerified;
@@ -114,7 +114,6 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
   const handleBuyNow = async () => {
     if (!wallet.trim()) return setError('Wallet address required');
     if (!email.trim()) return setError('Email required');
-    // Guest: Terms popup first, then Verify. Logged-in ticked at Sign Up.
     if (!user && sessionStorage.getItem('swapx_terms_guest') !== '1') {
       setShowTerms(true);
       return;
@@ -288,7 +287,7 @@ export default function RampBuyTab({ initialAmount, initialCoin, initialCurrency
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={!fiatAmount || parseFloat(fiatAmount) <= 0 || quoteLoading} className="w-full h-11 font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={!fiatAmount || parseFloat(fiatAmount) <= 0 || quoteLoading || lowLiquidity || !!quoteError || !quote} className="w-full h-11 font-semibold glow-cyan">
         Continue
         <ArrowRight className="w-4 h-4 ml-2" />
       </Button>

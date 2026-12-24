@@ -8,7 +8,7 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker, { DEFAULT_COINS as DEFAULTS } from '@/components/swap/CoinPicker';
 import { useSearchParams } from 'react-router-dom';
 
-const REFRESH_MS = 15000;
+const REFRESH_MS = 30000;
 
 // Map ChangeNOW error codes → user-friendly messages
 function friendlyError(data) {
@@ -37,7 +37,7 @@ function CopyButton({ value, label = '' }) {
 
 function PoweredBy() {
   return (
-    <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
+    <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text- font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
   );
 }
 
@@ -148,7 +148,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
   useEffect(() => {
     if (!provider || !fromAmount) return;
-    const id = setInterval(() => { lastKey.current = ''; fetchEstimate(fromCcy, toCcy, fromAmount); }, REFRESH_MS);
+    const id = setInterval(() => { if (document.hidden) return; lastKey.current = ''; fetchEstimate(fromCcy, toCcy, fromAmount); }, REFRESH_MS);
     return () => clearInterval(id);
   }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider]);
 
@@ -345,7 +345,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         <div className="mt-3">
           {loading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount || '0.00'}</p>
+            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount ? formatAmount(toAmount) : '0.00'}</p>
           }
         </div>
       </div>
@@ -358,7 +358,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
       {error && !noProvider && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={noProvider || !fromAmount || loading || !toAmount} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={noProvider || !fromAmount || loading || !toAmount || !!error || (minAmount && parseFloat(fromAmount) < parseFloat(minAmount))} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

@@ -4,7 +4,8 @@
  * This is NOT a permanent business rule — it will be updated once the
  * final merchant limit is confirmed and increased by Quidax.
  */
-const LIMIT_FALLBACK_MSG = 'New users are limited to ₦5,000,000 per transaction.';
+const LIMIT_FALLBACK_MSG = 'This amount exceeds the available limit. Please try a smaller amount.';
+const GOLD_SELL_LIMIT_MSG = 'Maximum sell is 1.7 XAUT per transaction.';
 
 /**
  * Format a quote request error into a user-friendly message.
@@ -23,7 +24,7 @@ const LIMIT_FALLBACK_MSG = 'New users are limited to ₦5,000,000 per transactio
  * @param {Error|{response?:{status?:number,data?:any}}} e
  * @returns {string}
  */
-export function formatQuoteError(e) {
+export function formatQuoteError(e, context = {}) {
   const resp = e?.response;
   const data = resp?.data;
 
@@ -58,7 +59,7 @@ export function formatQuoteError(e) {
   // 3. Fallback: HTTP 400 → likely amount exceeds current limit
   const status = resp?.status;
   if (status === 400) {
-    return LIMIT_FALLBACK_MSG;
+        return context.side === 'sell' && ['xaut', 'paxg'].includes((context.token || '').toLowerCase()) ? GOLD_SELL_LIMIT_MSG : LIMIT_FALLBACK_MSG;
   }
 
   // 4. Generic fallback for network errors or other failures

@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router-dom';
 import { trackSwapStarted } from '@/lib/redditTracking';
 import CoinIcon from '@/components/us/CoinIcon';
 
-const RATE_REFRESH_MS = 12000;
+const RATE_REFRESH_MS = 30000;
 
 const RATE_TYPE_KEY = 'swapx_rate_type';
 const FORM_KEY = 'swapx_swap_form';
@@ -247,7 +247,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
   useEffect(() => {
     if (refreshTimer.current) clearInterval(refreshTimer.current);
     refreshTimer.current = setInterval(() => {
-      if (fromAmount) { lastFetchRef.current = ''; fetchRate(fromCcy, toCcy, fromAmount); }
+      if (fromAmount && !document.hidden) { lastFetchRef.current = ''; fetchRate(fromCcy, toCcy, fromAmount); }
     }, RATE_REFRESH_MS);
     return () => clearInterval(refreshTimer.current);
   }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
@@ -507,7 +507,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         <div className="mt-3">
           {rateLoading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount || '0.00'}</p>
+            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount ? formatAmount(toAmount) : '0.00'}</p>
           }
         </div>
       </div>
@@ -516,7 +516,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       {toAmount && !rateLoading && rate && (
         <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
           <span>
-            Rate: 1 {fromCcy} ≈ {rate.to?.rate ? parseFloat(rate.to.rate).toFixed(6) : '—'} {toCcy}
+            Rate: 1 {fromCcy} ≈ {rate.to?.rate ? formatAmount(parseFloat(toAmount) / parseFloat(fromAmount)) : '—'} {toCcy}
           </span>
           <span className={rateType === 'fixed' ? 'text-accent' : 'text-primary'}>
             {rateType === 'fixed' ? '🔒 Fixed' : '〜 Floating'}
