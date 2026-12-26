@@ -50,9 +50,13 @@ async function sendPhoto(token,file,caption){
   return data;
 }
 async function marketCaption(){
-  const p=await (await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,dogecoin&vs_currencies=usd&include_24hr_change=true")).json();
-  const line=(name,key)=>{const v=p[key]; if(!v) return ""; const ch=v.usd_24h_change||0; return `${ch>=0?"🟢":"🔴"} <b>${name}</b> $${Number(v.usd).toLocaleString("en-US",{maximumFractionDigits:2})} (${ch>=0?"+":""}${ch.toFixed(2)}%)\n`;};
-  return `📊 <b>Crypto Market Update</b>\n\n${line("BTC","bitcoin")}${line("ETH","ethereum")}${line("SOL","solana")}${line("XRP","ripple")}${line("DOGE","dogecoin")}\nSwap instantly, no signup 👉 ${SITE}`;
+  try{
+    const p=await (await fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,dogecoin&vs_currencies=usd&include_24hr_change=true")).json();
+    const line=(name,key)=>{const v=p[key]; if(!v) return ""; const ch=v.usd_24h_change||0; return `${ch>=0?"🟢":"🔴"} <b>${name}</b> $${Number(v.usd).toLocaleString("en-US",{maximumFractionDigits:2})} (${ch>=0?"+":""}${ch.toFixed(2)}%)\n`;};
+    const lines=`${line("BTC","bitcoin")}${line("ETH","ethereum")}${line("SOL","solana")}${line("XRP","ripple")}${line("DOGE","dogecoin")}`;
+    if(lines.trim()) return `📊 <b>Crypto Market Update</b>\n\n${lines}\nSwap instantly, no signup 👉 ${SITE}`;
+  }catch{}
+  return `📊 <b>Crypto Market Update</b>\n\nBTC, ETH, SOL, XRP and DOGE are moving. Check live rates and swap instantly, no signup 👉 ${SITE}`;
 }
 export default async (req)=>{
   const token=process.env.TELEGRAM_BOT_TOKEN;
