@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 
+function fmtReceive(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return v ?? '—';
+  if (Math.abs(n) >= 1) return n.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  return n.toLocaleString('en-US', { maximumFractionDigits: 8 });
+}
 // FAST ChangeNOW tab + Order Details modal like FF tab.
 // Click any row -> popup like FF: Created / Updated / Expires / User / IP / Deposit / Recipient / View on ChangeNOW
 
@@ -168,7 +174,7 @@ export default function ChangeNowAdminTab() {
                     <td className="px-4 py-3.5"><span className="text-xs font-mono tracking-[0.02em] text-primary">{o.order_id?.slice(0, 8)}...</span></td>
                     <td className="px-4 py-3.5 text-sm text-foreground whitespace-nowrap tabular-nums">{(o.from_currency || '').toLowerCase()} → {(o.to_currency || '').toLowerCase()}</td>
                     <td className="px-4 py-3.5 text-sm text-foreground whitespace-nowrap tabular-nums">{o.from_amount} {o.from_currency}</td>
-                    <td className="px-4 py-3.5 text-sm text-cyan-400 whitespace-nowrap tabular-nums">≈{o.to_amount}</td>
+                    <td className="px-4 py-3.5 text-sm text-cyan-400 whitespace-nowrap tabular-nums">≈{fmtReceive(o.to_amount)}</td>
                     <td className="px-4 py-3.5 text-[13px] text-muted-foreground max-w-40 truncate">{o.created_by || o.user_id || 'Anon'}</td>
                     <td className="px-4 py-3.5 text-xs font-mono text-muted-foreground whitespace-nowrap">{o.ip_address || '::1'}</td>
                     <td className="px-4 py-3.5 text-[13px] text-foreground whitespace-nowrap">{o.country || o.ip_country || '—'}</td>
@@ -217,7 +223,7 @@ export default function ChangeNowAdminTab() {
                 </div>
                 <span className="text-cyan-400">→</span>
                 <div className="text-right">
-                  <p className="text-lg font-bold text-cyan-400 leading-none tabular-nums">{sel.to_amount}</p>
+                  <p className="text-lg font-bold text-cyan-400 leading-none tabular-nums">{fmtReceive(sel.to_amount)}</p>
                   <p className="text-[11px] text-muted-foreground mt-1 uppercase">{sel.to_currency}</p>
                 </div>
               </div>
@@ -236,7 +242,7 @@ export default function ChangeNowAdminTab() {
                 <div className="space-y-2 text-[13px]">
                   <div className="flex justify-between"><span className="text-muted-foreground">IP Address</span><span className="text-white font-mono">{sel.ip_address || '::1'}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Country</span><span className="text-white">{sel.country || sel.ip_country || '—'}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Location</span><span className="text-white">{[sel.ip_city, sel.ip_state].filter(Boolean).join(', ') || '—'}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Location</span><span className="text-white">{[sel.ip_city, sel.ip_state, sel.ip_zip].filter(Boolean).join(', ') || '—'}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span className="text-white truncate max-w-48">{sel.created_by || sel.user_id || '—'}</span></div>
                 </div>
               </div>

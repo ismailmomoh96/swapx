@@ -31,6 +31,12 @@ const ALL_STATUSES = ['NEW', 'PENDING', 'EXCHANGE', 'WITHDRAW', 'DONE', 'EXPIRED
   'AWAITING_DEPOSIT', 'RECEIVED', 'EXCHANGING', 'SENDING', 'FAILED', 'REFUNDED'];
 const PAGE_SIZE = 20;
 
+function fmtReceive(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return v ?? '—';
+  if (Math.abs(n) >= 1) return n.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  return n.toLocaleString('en-US', { maximumFractionDigits: 8 });
+}
 // --- Helpers for Country + Location + Email ---
 function getCountry(o) {
   return o?.country || o?.ip_country || '—';
@@ -394,7 +400,7 @@ export default function Admin() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-border">
-                    {['Order ID', 'Pair', 'Amount', 'Status', 'Country', 'Location', 'IP Address', 'Email', 'Date'].map(h => (
+                    {['Order ID', 'Pair', 'Amount', 'Receive', 'Status', 'Country', 'Location', 'IP Address', 'Email', 'Date'].map(h => (
                      <th key={h} className="text-left px-4 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -415,6 +421,7 @@ export default function Admin() {
                         {order.from_currency} → {order.to_currency}
                       </td>
                       <td className="px-4 py-3.5 text-sm text-foreground whitespace-nowrap tracking-[0.01em] leading-none tabular-nums">{order.from_amount} {order.from_currency}</td>
+                      <td className="px-4 py-3.5 text-sm text-cyan-400 whitespace-nowrap tracking-[0.01em] leading-none tabular-nums">≈{fmtReceive(order.to_amount)} {order.to_currency}</td>
                       <td className="px-4 py-3.5">
                         <span className={`inline-block text-[11px] px-2.5 py-1 rounded-lg font-semibold uppercase tracking-[0.07em] leading-none whitespace-nowrap ${STATUS_COLORS[getDisplayStatus(order)] || 'text-muted-foreground bg-secondary'}`}>
                           {getDisplayStatus(order)}

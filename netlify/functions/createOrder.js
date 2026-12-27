@@ -21,6 +21,11 @@ function getClientIp(event) {
 async function lookupIpGeo(ip) {
   if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) return {};
   try {
+    const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,zip`);
+    const d = await r.json();
+    if (d?.status === 'success') return { ip_country: d.country || null, ip_state: d.regionName || null, ip_city: d.city || null, ip_zip: d.zip || null };
+  } catch {}
+  try {
     const r = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
     if (!r.ok) return {};
     const d = await r.json();
@@ -30,9 +35,15 @@ async function lookupIpGeo(ip) {
 }
 async function buildIpFields(event, body) {
   const clientIp = getClientIp(event);
-  const geo = await lookupIpGeo(clientIp);
+  const bodyIp = body?.ip_address || body?.ip || null;
+  const isLocalIp = !clientIp || clientIp === '::1' || clientIp === '127.0.0.1';
+  let publicIp = isLocalIp ? bodyIp : clientIp;
+  if (isLocalIp && !publicIp) {
+    try { const r = await fetch('https://api.ipify.org?format=json'); const d = await r.json(); publicIp = d?.ip || null; } catch {}
+  }
+  const geo = await lookupIpGeo(publicIp);
   return {
-    ip_address: body?.ip_address || body?.ip || clientIp || null,
+    ip_address: publicIp || body?.ip_address || body?.ip || clientIp || null,
     ip_country: body?.ip_country || geo.ip_country || null,
     ip_state: body?.ip_state || geo.ip_state || null,
     ip_city: body?.ip_city || geo.ip_city || null,
