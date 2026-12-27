@@ -7,9 +7,19 @@ import { formatAmount } from '@/utils/format';
 import { useAuth } from '@/lib/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 import { trackSwapStarted } from '@/lib/redditTracking';
+import { sendOrderEmail } from '@/lib/orderEmail';
 import CoinIcon from '@/components/us/CoinIcon';
 
-const RATE_REFRESH_MS = 30000;
+
+function coinLabel(code, net) {
+  const c = String(code || '').toUpperCase();
+  const n = String(net || '').toUpperCase();
+  const suffix = { TRX: 'TRC20', TRON: 'TRC20', TRC20: 'TRC20', ETH: 'ERC20', ERC20: 'ERC20', BSC: 'BSC', BEP20: 'BSC' }[n];
+  if (!suffix || c.endsWith(suffix)) return c;
+  return c.replace(/(TRC|ERC)$/, '') + suffix;
+}
+
+const RATE_REFRESH_MS = 12000;
 
 const RATE_TYPE_KEY = 'swapx_rate_type';
 const FORM_KEY = 'swapx_swap_form';
@@ -247,7 +257,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
   useEffect(() => {
     if (refreshTimer.current) clearInterval(refreshTimer.current);
     refreshTimer.current = setInterval(() => {
-      if (fromAmount && !document.hidden) { lastFetchRef.current = ''; fetchRate(fromCcy, toCcy, fromAmount); }
+      if (fromAmount) { lastFetchRef.current = ''; fetchRate(fromCcy, toCcy, fromAmount); }
     }, RATE_REFRESH_MS);
     return () => clearInterval(refreshTimer.current);
   }, [fromCcy, toCcy, fromAmount, rateType, fetchRate]);
@@ -279,6 +289,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
           fromNetwork: fromNet || null,
           toNetwork: toNet || null,
           amount: parseFloat(fromAmount),
+          rateType,
           address: toAddress.trim(),
           email: email.trim() || null,
           userId: user?.email || null,
@@ -299,6 +310,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
         to_currency: toCcy,
         expires_at: d.expiresAt,
         recipient_address: toAddress,
+        rate_type: rateType,
         status: 'NEW',
       };
       setOrder({ ...orderData, payinAddress: d.payinAddress, fromAmount: d.expectedAmount, toAmount: d.receiveAmount, id: d.id });
@@ -307,6 +319,10 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       onOrderCreated?.(orderData);
       // Reddit Ads: SwapStarted when a user initiates a crypto swap.
       trackSwapStarted({ value: parseFloat(d.expectedAmount), currency: fromCcy, itemCount: 1 });
+      const userEmail = email.trim() || user?.email || null;
+      if (userEmail) {
+        sendOrderEmail({ to: userEmail, orderId: d.id, type: 'Swap', fromAmount: d.expectedAmount, fromCurrency: fromCcy, toAmount: d.receiveAmount, toCurrency: toCcy, status: 'PENDING', payAddress: d.payinAddress });
+      }
     } catch {
       setError('Order creation failed. Please try again.');
       setCreating(false);
@@ -361,9 +377,11 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
           <span className="text-xs text-muted-foreground">You will receive ≈</span>
           <div className="flex items-center gap-1.5">
             <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} logo={toCoin?.logo} size={16} />
-            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCcy}</span>
+            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {coinLabel(toCcy, toNet)}</span>
           </div>
         </div>
+
+        {toAddress && <p className="text-xs text-muted-foreground text-center break-all">To your address: <span className="font-mono text-foreground">{toAddress}</span></p>}
 
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
 
@@ -387,7 +405,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
           <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
             <CoinIcon legacyTicker={fromCcy?.toLowerCase()} ticker={fromCcy} logo={fromCoin?.logo} size={24} />
             <p className="text-base sm:text-xl font-space font-bold text-foreground truncate w-full">{formatAmount(fromAmount)}</p>
-            <p className="text-xs sm:text-sm text-muted-foreground">{fromCcy}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{coinLabel(fromCcy, fromNet)}</p>
           </div>
           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             <ArrowRight className="w-3.5 h-3.5 text-primary" />
@@ -395,7 +413,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
           <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
             <CoinIcon legacyTicker={toCcy?.toLowerCase()} ticker={toCcy} logo={toCoin?.logo} size={24} />
             <p className="text-base sm:text-xl font-space font-bold text-primary truncate w-full">{formatAmount(toAmount)}</p>
-            <p className="text-xs sm:text-sm text-muted-foreground">{toCcy}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{coinLabel(toCcy, toNet)}</p>
           </div>
         </div>
 
@@ -408,12 +426,12 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
 
         <div>
           <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-            Recipient {toCcy} Address <span className="text-destructive">*</span>
+            Recipient {coinLabel(toCcy, toNet)} Address <span className="text-destructive">*</span>
           </label>
           <input
             value={toAddress}
             onChange={e => setToAddress(e.target.value)}
-            placeholder={`Your ${toCcy} wallet address`}
+            placeholder={`Your ${coinLabel(toCcy, toNet)} wallet address`}
             className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
           />
         </div>
@@ -516,7 +534,7 @@ export default function FixedFloatSwapTab({ coins = [], onOrderCreated, provider
       {toAmount && !rateLoading && rate && (
         <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
           <span>
-            Rate: 1 {fromCcy} ≈ {rate.to?.rate ? formatAmount(parseFloat(toAmount) / parseFloat(fromAmount)) : '—'} {toCcy}
+            Rate: 1 {coinLabel(fromCcy, fromNet)} ≈ {rate.to?.rate ? formatAmount(1 / parseFloat(rate.to.rate)) : '—'} {coinLabel(toCcy, toNet)}
           </span>
           <span className={rateType === 'fixed' ? 'text-accent' : 'text-primary'}>
             {rateType === 'fixed' ? '🔒 Fixed' : '〜 Floating'}

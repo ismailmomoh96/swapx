@@ -41,6 +41,7 @@ async function buildIpFields(event, body) {
   };
 }
 
+
 function sign(body) {
   const secret = process.env.FIXEDFLOAT_API_SECRET || '';
   return crypto.createHmac('sha256', secret)
@@ -58,6 +59,14 @@ async function ff(path, body) {
     body: JSON.stringify(body),
   });
   return res.json();
+}
+
+function coinLabel(code, network) {
+  const base = String(code || '').toUpperCase();
+  const net = String(network || '').toUpperCase();
+  if (!['USDT','USDC','DAI'].includes(base) || !net) return base;
+  const suffix = net === 'ETH' ? 'ERC20' : net === 'TRX' ? 'TRC20' : net;
+  return base.endsWith(suffix) ? base : base + suffix;
 }
 
 export async function handler(event) {
@@ -128,8 +137,8 @@ export async function handler(event) {
         const { error: dbError } = await supabase.from('SwapOrder').insert([{
           order_id: order.id,
           token: order.token || null,
-          from_currency: from,
-          to_currency: to,
+          from_currency: coinLabel(order.from?.currency || from, order.from?.network || p.fromNetwork),
+          to_currency: coinLabel(order.to?.currency || to, order.to?.network || p.toNetwork),
           from_amount: order.from?.amount ?? amount,
           to_amount: order.to?.amount || null,
           rate_type: type,

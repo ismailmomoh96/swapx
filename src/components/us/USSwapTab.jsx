@@ -8,7 +8,7 @@ import CoinIcon from '@/components/us/CoinIcon';
 import CoinPicker, { DEFAULT_COINS as DEFAULTS } from '@/components/swap/CoinPicker';
 import { useSearchParams } from 'react-router-dom';
 
-const REFRESH_MS = 30000;
+const REFRESH_MS = 15000;
 
 // Map ChangeNOW error codes → user-friendly messages
 function friendlyError(data) {
@@ -37,9 +37,11 @@ function CopyButton({ value, label = '' }) {
 
 function PoweredBy() {
   return (
-    <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text- font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
+    <div className="flex justify-center"><span className="inline-flex items-center gap-2 bg-secondary/30 border border-border/60 rounded-full pl-1.5 pr-4 py-1.5 text-[13px] font-sans not-italic"><span className="flex items-center justify-center w-5 h-5 rounded-full border border-primary/30 bg-primary/10 shrink-0"><Zap className="w-3 h-3 text-primary fill-primary" /></span><span className="text-muted-foreground font-medium">Powered by</span><span className="text-primary font-semibold -ml-1">SwapX</span></span></div>
   );
 }
+
+const fmtReceive = (v) => { const n = parseFloat(v); if (isNaN(n)) return v; return n >= 1 ? n.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : formatAmount(v); };
 
 export default function USSwapTab({ coins = [], coinsLoading, provider, setProvider, isUS }) {
   // State uses legacyTicker (e.g. "btc", "usdttrc20") as the coin identifier
@@ -54,6 +56,8 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   const [toAddress, setToAddress] = useState('');
   const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
+  const [rateType, setRateType] = useState('float');
+  const [rateId, setRateId] = useState(null);
   const [order, setOrder] = useState(null);
   const [searchParams] = useSearchParams();
   // Popular footer links pre-fill coins, e.g. from=usdttrc20&to=usdterc20
@@ -86,7 +90,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'getMinAmount',
-        params: { fromCurrency: fc.ticker, toCurrency: tc.ticker, fromNetwork: fc.network, toNetwork: tc.network }
+        params: { fromCurrency: fc.ticker, toCurrency: tc.ticker, fromNetwork: fc.network, toNetwork: tc.network, flow: rateType === 'fixed' ? 'fixed' : 'standard' }
       }),
     })
       .then(r => r.json())
@@ -98,11 +102,11 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
         }
       })
       .catch(() => {});
-  }, [fromCcy, toCcy, provider]);
+  }, [fromCcy, toCcy, provider, rateType]);
 
-  const fetchEstimate = useCallback(async (fc, tc, amt) => {
+  const fetchEstimate = useCallback(async (fc, tc, amt, rt = 'float') => {
     if (!fc || !tc || !amt || isNaN(parseFloat(amt))) return;
-    const key = `${fc}${tc}${amt}`;
+    const key = `${fc}${tc}${amt}${rt}`;
     if (lastKey.current === key) return;
     lastKey.current = key;
     setLoading(true);
@@ -120,12 +124,14 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           params: {
             fromCurrency: fromCoin.ticker, toCurrency: toCoin.ticker,
             fromNetwork: fromCoin.network, toNetwork: toCoin.network,
-            fromAmount: parseFloat(amt)
+            fromAmount: parseFloat(amt),
+            flow: rt === 'fixed' ? 'fixed' : 'standard'
           }
         }),
       });
       const d = await r.json();
       if (d?.toAmount) {
+        setRateId(d.rateId || null);
         setToAmount(String(d.toAmount));
         setError('');
       } else {
@@ -142,19 +148,19 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
   useEffect(() => {
     if (!provider || !fromAmount || isNaN(parseFloat(fromAmount))) { setToAmount(''); return; }
-    const t = setTimeout(() => fetchEstimate(fromCcy, toCcy, fromAmount), 600);
+    const t = setTimeout(() => fetchEstimate(fromCcy, toCcy, fromAmount, rateType), 600);
     return () => clearTimeout(t);
-  }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider]);
+  }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider, rateType]);
 
   useEffect(() => {
     if (!provider || !fromAmount) return;
-    const id = setInterval(() => { if (document.hidden) return; lastKey.current = ''; fetchEstimate(fromCcy, toCcy, fromAmount); }, REFRESH_MS);
+    const id = setInterval(() => { lastKey.current = ''; fetchEstimate(fromCcy, toCcy, fromAmount, rateType); }, REFRESH_MS);
     return () => clearInterval(id);
-  }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider]);
+  }, [fromCcy, toCcy, fromAmount, fetchEstimate, provider, rateType]);
 
   const handleSwap = () => {
     setFromCcy(toCcy); setToCcy(fromCcy);
-    setFromAmount(toAmount); setToAmount('');
+    const n = parseFloat(toAmount); setFromAmount(isNaN(n) ? '' : n >= 1 ? n.toFixed(3) : String(n)); setToAmount('');
     lastKey.current = '';
   };
 
@@ -184,6 +190,8 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
             fromNetwork: fromCoin.network,
             toNetwork: toCoin.network,
             fromAmount: parseFloat(fromAmount),
+            flow: rateType === 'fixed' ? 'fixed' : 'standard',
+            ...(rateType === 'fixed' && rateId ? { rateId } : {}),
             address: toAddress.trim(),
             ...(email.trim() && { email: email.trim() }),
           }
@@ -217,7 +225,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
             <ArrowRight className="w-6 h-6 text-primary" />
           </div>
           <h3 className="font-space font-bold text-lg text-foreground">Send Your Funds</h3>
-          <p className="text-xs text-muted-foreground">Order ID: <span className="font-mono text-foreground">{order.id}</span></p>
+          <p className="text-xs text-muted-foreground">Track ID: <span className="font-mono text-foreground">{order.id}</span></p>
         </div>
 
         {/* Amount to send */}
@@ -225,13 +233,13 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           <p className="text-xs text-muted-foreground font-medium mb-1">Send exactly</p>
           <div className="flex items-center gap-2 mt-1">
             <CoinIcon legacyTicker={fromCcy} ticker={fromCoin.ticker} displayLogo={fromCoin.image} size={24} />
-            <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCoin.ticker.toUpperCase()}</span></p>
+            <p className="text-xl font-space font-bold text-foreground">{formatAmount(order.fromAmount)} <span className="text-primary">{fromCcy.toUpperCase()}</span></p>
           </div>
         </div>
 
         {/* QR Code + Deposit Address */}
         <div className="bg-secondary/50 rounded-xl p-4 border border-border space-y-3">
-          <p className="text-xs text-muted-foreground font-medium">To this {fromCoin.ticker.toUpperCase()} deposit address</p>
+          <p className="text-xs text-muted-foreground font-medium">To this {fromCcy.toUpperCase()} deposit address</p>
 
           {/* QR Code */}
           <div className="flex flex-col items-center gap-2">
@@ -258,10 +266,11 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           <span className="text-xs text-muted-foreground">You will receive ≈</span>
           <div className="flex items-center gap-1.5">
             <CoinIcon legacyTicker={toCcy} ticker={toCoin.ticker} displayLogo={toCoin.image} size={16} />
-            <span className="text-xs font-semibold text-primary">{formatAmount(order.toAmount)} {toCoin.ticker.toUpperCase()}</span>
+            <span className="text-xs font-semibold text-primary">{fmtReceive(order.toAmount)} {toCcy.toUpperCase()}</span>
           </div>
         </div>
 
+        {(order.payoutAddress || toAddress) && <p className="text-xs text-muted-foreground text-center break-all">To your address: <span className="font-mono text-foreground">{order.payoutAddress || toAddress}</span></p>}
         <p className="text-xs text-yellow-400 text-center">⚡ Your swap begins automatically after network confirmation.</p>
         <PoweredBy />
         <Button variant="outline" onClick={() => { setStep(1); setOrder(null); setFromAmount(''); setToAmount(''); lastKey.current = ''; }} className="w-full">
@@ -284,7 +293,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
           <ArrowRight className="w-4 h-4 text-primary flex-shrink-0" />
           <div className="text-center flex flex-col items-center gap-1 min-w-0 flex-1">
             <CoinIcon legacyTicker={toCcy} ticker={toCoin.ticker} displayLogo={toCoin.image} size={24} />
-            <p className="text-base sm:text-xl font-space font-bold text-primary truncate w-full">{formatAmount(toAmount)}</p>
+            <p className="text-base sm:text-xl font-space font-bold text-primary truncate w-full">{fmtReceive(toAmount)}</p>
             <p className="text-xs sm:text-sm text-muted-foreground">{toCoin.ticker.toUpperCase()}</p>
           </div>
         </div>
@@ -317,7 +326,15 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
   return (
     <div className="space-y-3">
       {/* You Send */}
-      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity`}>
+      <div className={`relative bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+        <div className="absolute top-3 right-3 flex bg-secondary border border-border rounded-full p-0.5 z-10">
+          {[['fixed', 'Fixed'], ['float', 'Floating']].map(([id, label]) => (
+            <button key={id} type="button" onClick={() => { setRateType(id); setRateId(null); setToAmount(''); lastKey.current = ''; }}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${rateType === id ? 'bg-primary/20 text-primary ring-1 ring-primary/50' : 'text-muted-foreground'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         <CoinPicker coins={coins} value={fromCcy} onChange={c => { setFromCcy(c); lastKey.current = ''; }} label="You send" />
         <input type="number" value={fromAmount} onChange={e => { setFromAmount(e.target.value); lastKey.current = ''; }}
           placeholder="0.00" className="w-full bg-transparent text-2xl font-space font-semibold outline-none text-foreground placeholder:text-muted-foreground/40 mt-3" />
@@ -325,30 +342,37 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
       </div>
 
       {/* Middle row: Provider selector (left) + Swap button (center) */}
-      <div className="relative h-10" style={{ overflow: 'visible', zIndex: 10 }}>
+      <div className="relative h-10 pointer-events-none" style={{ overflow: 'visible', zIndex: 10 }}>
         {setProvider && (
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[42%] pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: 1 }}>
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 max-w-[42%] pointer-events-auto" style={{ zIndex: 1 }}>
             <ProviderSelector provider={provider} setProvider={setProvider} isUS={isUS} />
           </div>
         )}
         <button
           type="button" onClick={handleSwap} style={{ zIndex: 999 }}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group cursor-pointer pointer-events-auto"
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-secondary border border-border hover:border-primary/50 hover:bg-primary/10 flex items-center justify-center transition-all group cursor-pointer pointer-events-auto touch-manipulation select-none"
         >
-          <ArrowUpDown className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+          <ArrowUpDown className="pointer-events-none w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </button>
       </div>
 
       {/* You Receive */}
-      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity`}>
+      <div className={`bg-secondary/40 rounded-2xl p-4 border border-border transition-opacity ${noProvider ? 'opacity-50 pointer-events-none select-none' : ''}`}>
         <CoinPicker coins={coins} value={toCcy} onChange={c => { setToCcy(c); lastKey.current = ''; }} label="You receive" />
         <div className="mt-3">
           {loading
             ? <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount ? formatAmount(toAmount) : '0.00'}</p>
+            : <p className={`text-2xl font-space font-semibold ${toAmount ? 'text-primary' : 'text-muted-foreground/40'}`}>{toAmount ? fmtReceive(toAmount) : '0.00'}</p>
           }
         </div>
       </div>
+
+      {/* Helper text when no provider selected */}
+      {noProvider && (
+        <p className="text-xs text-amber-400 text-center">
+          Select a provider to load available assets and rates.
+        </p>
+      )}
 
       {toAmount && !loading && !noProvider && (
         <p className="text-xs text-muted-foreground/80 text-center">
@@ -358,7 +382,7 @@ export default function USSwapTab({ coins = [], coinsLoading, provider, setProvi
 
       {error && !noProvider && <p className="text-sm text-destructive text-center">{error}</p>}
 
-      <Button onClick={handleContinue} disabled={noProvider || !fromAmount || loading || !toAmount || !!error || (minAmount && parseFloat(fromAmount) < parseFloat(minAmount))} className="w-full h-12 text-base font-semibold glow-cyan">
+      <Button onClick={handleContinue} disabled={noProvider || !fromAmount || loading || !toAmount} className="w-full h-12 text-base font-semibold glow-cyan">
         Continue <ArrowRight className="ml-2 w-4 h-4" />
       </Button>
 

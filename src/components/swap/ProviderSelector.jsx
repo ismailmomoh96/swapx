@@ -7,7 +7,7 @@ const PROVIDERS = [
   {
     id: 'changenow',
     name: 'SwapX v0.88',
-    tagline: 'Fixed Rates',
+    tagline: 'Fixed & Floating Rates',
     color: '#00e5cc',
   },
   {
@@ -24,15 +24,15 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
   const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 });
   const triggerRef = useRef(null);
 
-  // Close on outside click
+  // Close on outside click (click, not mousedown, so flip button click is not eaten)
   useEffect(() => {
     const handler = (e) => {
       if (triggerRef.current && !triggerRef.current.contains(e.target)) {
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
   }, []);
 
   // Close on scroll/resize to avoid stale positioning
@@ -70,6 +70,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
       {/* Trigger pill */}
       <button
         ref={triggerRef}
+        type="button"
         onClick={handleToggle}
         className="flex items-center gap-0.5 sm:gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-secondary/60 border border-border hover:border-primary/40 hover:bg-secondary transition-all font-space font-semibold tracking-tight leading-none text-foreground whitespace-nowrap"
       >
@@ -107,6 +108,7 @@ export default function ProviderSelector({ provider, setProvider, isUS }) {
                   return (
                     <button
                       key={p.id}
+                      type="button"
                       onClick={() => !disabled && handleSelect(p.id)}
                       disabled={disabled}
                       className={`w-full text-left rounded-xl px-3 py-3 transition-all ${

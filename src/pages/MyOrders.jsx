@@ -13,10 +13,15 @@ function toDisplay(raw) {
   if (['expired','failed','refunded','emergency','cancelled','canceled'].includes(s)) return 'EXPIRED';
   return 'PENDING'; // waiting, confirming, exchanging, sending, processing, deposit_detected, etc all = PENDING
 }
-function applyExpiry(display, expires_at, fromTx, created_date) { // Shop rule: no expires_at = created + 24h
+function applyExpiry(display, expires_at, fromTx, created_date) {
   if (display !== 'PENDING' || fromTx) return display;
-  const expiry = expires_at ? new Date(expires_at).getTime() : (created_date ? new Date(created_date).getTime() + 24*60*60*1000 : 0);
-  return expiry && Date.now() > expiry ? 'EXPIRED' : display;
+  // 1) If we have expires_at from provider, use it
+  // 2) If not, shop rule: older than 24h with no deposit = EXPIRED (fixes old ChangeNOW + old FixedFloat without expires_at)
+  let expiryTime = null;
+  if (expires_at) { try { expiryTime = new Date(expires_at).getTime(); } catch {} }
+  if (!expiryTime && created_date) { try { expiryTime = new Date(created_date).getTime() + 24*60*60*1000; } catch {} }
+  if (expiryTime && Date.now() > expiryTime) return 'EXPIRED';
+  return display;
 }
 
 async function fetchLiveForOrder(o) {
@@ -25,7 +30,7 @@ async function fetchLiveForOrder(o) {
     if (o.kind === 'ramp') {
       const isBuy = String(o.side || '').toLowerCase() === 'buy';
       const r = await fetch('/.netlify/functions/quidaxRamp', {
-        method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: isBuy ? 'track-on-ramp' : 'track-off-ramp', merchantReference: o.order_id, reference: o.order_id }),
       });
       const d = await r.json();
@@ -35,7 +40,7 @@ async function fetchLiveForOrder(o) {
     // 2) FixedFloat Swap - has token - LIVE via FixedFloat
     if (o.token) {
       const r = await fetch('/.netlify/functions/fixedfloat', {
-        method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'getOrder', params: { id: o.order_id, token: o.token } }),
       });
       const d = await r.json();
@@ -47,7 +52,7 @@ async function fetchLiveForOrder(o) {
     }
     // 3) ChangeNOW Swap - no token - LIVE via ChangeNOW
     const r = await fetch('/.netlify/functions/changenow', {
-      method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'status', id: o.order_id }),
     });
     const d = await r.json();
@@ -72,14 +77,14 @@ export default function MyOrders() {
 
   const loadOrders = async (live = true) => {
     if (!user?.email) { setLoading(false); return; }
-    if (orders.length === 0) setLoading(true);
-    if (live) setRefreshing(true);
+    if (live) setRefreshing(true); else setLoading(true);
     try {
-      // 1) Saved orders from Supabase only - this is the fast part
+      // Load all 3 tables directly from Supabase
       const email = user.email;
-      const [swaps, ramps] = await Promise.all([
-        supabase.from('SwapOrder').select('id, order_id, token, provider, from_currency, to_currency, from_amount, to_amount, status, deposit_address, recipient_address, expires_at, from_tx_hash, created_date, created_by').eq('created_by', email).order('created_date', { ascending: false }).limit(100),
-        supabase.from('QuidaxRampOrder').select('id, merchant_reference, side, status, ramp_status, fiat_currency, crypto_currency, fiat_amount, crypto_amount, created_date, customer_email').eq('customer_email', email).order('created_date', { ascending: false }).limit(100),
+      const [swaps, ramps, quidax] = await Promise.all([
+        supabase.from('SwapOrder').select('id, order_id, token, provider, from_currency, to_currency, from_amount, to_amount, status, deposit_address, recipient_address, expires_at, from_tx_hash, created_date, created_by').eq('created_by', email).limit(100),
+        supabase.from('QuidaxRampOrder').select('id, merchant_reference, side, status, ramp_status, fiat_currency, crypto_currency, fiat_amount, crypto_amount, created_date, customer_email').eq('customer_email', email).limit(100),
+        supabase.from('QuidaxOrder').select('id, quidax_order_id, order_type, status, fiat_currency, crypto_currency, fiat_amount, crypto_amount, created_date').limit(100),
       ]);
       let list = [];
       (swaps.data || []).forEach(o => list.push({
@@ -87,7 +92,7 @@ export default function MyOrders() {
         from_currency: o.from_currency, to_currency: o.to_currency,
         from_amount: o.from_amount, to_amount: o.to_amount,
         status: toDisplay(o.status), rawStatus: o.status,
-        expires_at: o.expires_at, from_tx_hash: o.from_tx_hash, created_date: o.created_date,
+        expires_at: o.expires_at, from_tx_hash: o.from_tx_hash, recipient_address: o.recipient_address, created_date: o.created_date,
       }));
       (ramps.data || []).forEach(o => {
         const isBuy = String(o.side || '').toLowerCase() === 'buy';
@@ -101,31 +106,31 @@ export default function MyOrders() {
           created_date: o.created_date,
         });
       });
+      // Sort newest first
       list.sort((a,b) => new Date(b.created_date || 0) - new Date(a.created_date || 0));
-      // Old PENDING past expiry = EXPIRED instantly, no provider call needed
-      list = list.map(o => ({ ...o, status: applyExpiry(o.status, o.expires_at, o.from_tx_hash, o.created_date) }));
-      // 2) SHOW PAGE NOW - do not wait for ChangeNOW/FixedFloat/Quidax
-      setOrders(list);
-      setLoading(false);
-      // 3) Live-check PENDING in background, update screen when answers come
-      if (live && list.some(o => o.status === 'PENDING')) {
+
+      // LIVE CHECK: ask live network for each PENDING order, keep COMPLETED/EXPIRED as-is
+      if (live) {
         const updated = await Promise.all(list.map(async (o) => {
           if (o.status !== 'PENDING') return o;
           const liveStatus = await fetchLiveForOrder(o);
-          if (liveStatus === o.status) return o;
-          // Save fresh status back, without blocking the screen
-          if (o.kind === 'swap') supabase.from('SwapOrder').update({ status: liveStatus }).eq('id', o.id).then(() => {}, () => {});
-          if (o.kind === 'ramp') supabase.from('QuidaxRampOrder').update({ status: liveStatus.toLowerCase() }).eq('merchant_reference', o.order_id).then(() => {}, () => {});
-          return { ...o, status: liveStatus };
+          if (liveStatus !== o.status) {
+            // Save fresh status back to DB so next load is correct
+            try {
+              if (o.kind === 'swap') await supabase.from('SwapOrder').update({ status: liveStatus }).eq('id', o.id);
+              if (o.kind === 'ramp') await supabase.from('QuidaxRampOrder').update({ status: liveStatus.toLowerCase() }).eq('merchant_reference', o.order_id);
+            } catch {}
+            return { ...o, status: liveStatus };
+          }
+          return o;
         }));
-        setOrders(updated);
+        list = updated;
       }
-      // Refresh icon spins while background live-check is running
-      // Statuses still update live, page just opens first
-      //
+      setOrders(list);
     } catch (e) { console.error('MyOrders load error:', e); }
     finally { setLoading(false); setRefreshing(false); }
   };
+
   useEffect(() => { if (!isLoadingAuth && isAuthenticated) loadOrders(true); }, [isLoadingAuth, isAuthenticated, user?.email]);
   // Auto-refresh PENDING only, every 30s
   useEffect(() => {
@@ -188,7 +193,7 @@ export default function MyOrders() {
                 {expanded[o.id] && (
                   <div className="mt-3 text-xs space-y-1 border-t border-border pt-3">
                     <p><span className="text-muted-foreground">Order ID: </span><span className="font-mono break-all">{o.order_id}</span></p>
-                    {o.provider && <p><span className="text-muted-foreground">Provider: </span>{o.provider}</p>}
+                    {o.recipient_address && <p><span className="text-muted-foreground">To your address: </span><span className="font-mono break-all">{o.recipient_address}</span></p>}
                     {o.expires_at && <p><span className="text-muted-foreground">Expires: </span>{new Date(o.expires_at).toLocaleString()}</p>}
                     <p className="text-muted-foreground">Status is live from the network — PENDING means waiting, COMPLETED means done, EXPIRED means time passed with no deposit.</p>
                   </div>

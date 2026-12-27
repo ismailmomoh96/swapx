@@ -172,7 +172,9 @@ export default function TrackOrder() {
             setOrder({
               order_id: apiOrder.id || cleanId,
               from_currency: dbRecord.from_currency || apiOrder.from?.currency,
-              to_currency: dbRecord.to_currency || apiOrder.to?.currency,
+              to_currency: apiOrder.to?.currency || dbRecord.to_currency,
+              network: apiOrder.to?.network || null,
+              tx_hash: apiOrder.to?.txid || apiOrder.from?.txid || dbRecord.to_tx_hash || dbRecord.from_tx_hash || null,
               from_amount: dbRecord.from_amount ?? apiOrder.from?.amount,
               to_amount: dbRecord.to_amount ?? apiOrder.to?.amount,
               rate_type: dbRecord.rate_type || apiOrder.type,
@@ -219,7 +221,9 @@ export default function TrackOrder() {
               setOrder({
                 order_id: String(cn.id || cleanId),
                 from_currency: String(dbRecord.from_currency || cn.fromCurrency || '').toUpperCase(),
-                to_currency: String(dbRecord.to_currency || cn.toCurrency || '').toUpperCase(),
+                to_currency: String(cn.toCurrency || dbRecord.to_currency || '').toUpperCase() + (cn.toNetwork && !String(cn.toCurrency||'').toUpperCase().endsWith(String(cn.toNetwork).toUpperCase()) ? String(cn.toNetwork).toUpperCase().replace('TRX','TRC20').replace(/^ETH$/,'ERC20') : ''),
+                network: cn.toNetwork || null,
+                tx_hash: cn.payoutHash || cn.payout_hash || cn.payinHash || cn.payin_hash || dbRecord.to_tx_hash || dbRecord.from_tx_hash || null,
                 from_amount: dbRecord.from_amount ?? cn.fromAmount,
                 to_amount: dbRecord.to_amount ?? cn.toAmount,
                 rate_type: dbRecord.rate_type,
@@ -357,7 +361,7 @@ export default function TrackOrder() {
       }
 
       // ---- Nothing found in any table ----
-      setError('Order not found. Make sure you entered the correct Order ID. For Quidax Buy/Sell, use the Merchant Reference shown after you created the order.');
+      setError('Order not found. Make sure you entered the correct Track ID.');
     } catch {
       // Outer safety net: live network threw - try one last DB-only show, never blank Failed
       try {
@@ -454,7 +458,7 @@ export default function TrackOrder() {
             Back to Swap
           </Link>
           <h1 className="text-2xl sm:text-3xl font-space font-bold gradient-text">Track Order</h1>
-          <p className="text-muted-foreground mt-1">Track your order instantly using your Order ID. No account required. Works for Swap, Quidax Buy and Quidax Sell.</p>
+          <p className="text-muted-foreground mt-1">Track your order instantly using your Track ID. No account required.</p>
         </motion.div>
 
         {/* Search Form */}
@@ -466,11 +470,11 @@ export default function TrackOrder() {
         >
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-muted-foreground font-medium mb-1.5 block">Order ID</label>
+              <label className="text-xs text-muted-foreground font-medium mb-1.5 block">Track ID</label>
               <input
                 value={orderId}
                 onChange={e => setOrderId(e.target.value)}
-                placeholder="Enter your Order ID — for Quidax use Merchant Reference"
+                placeholder="Enter your Track ID"
                 className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary/50 transition-colors text-foreground placeholder:text-muted-foreground"
                 onKeyDown={e => e.key === 'Enter' && handleSearch()}
               />
@@ -525,7 +529,7 @@ export default function TrackOrder() {
               <div className="glass rounded-2xl p-5 border border-border space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-sm font-semibold">
-                    {orderKind === 'ramp' ? 'Quidax Ramp' : 'Quidax'} — {order.side === 'buy' ? 'Buy' : 'Sell'}
+                    SwapX v1.08 — {order.side === 'buy' ? 'Buy' : 'Sell'}
                   </span>
                   <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${statusColor(order.status)}`}>
                     {order.status}
@@ -534,7 +538,7 @@ export default function TrackOrder() {
                 </div>
 
                 <div>
-                  <p className="text-xs text-muted-foreground">Order ID</p>
+                  <p className="text-xs text-muted-foreground">Track ID</p>
                   <div className="flex items-center gap-2 mt-1">
                     <p className="text-sm font-mono break-all flex-1">{order.order_id}</p>
                     <button onClick={() => copyText('id', order.order_id)} className="text-xs text-primary flex items-center gap-1 shrink-0">

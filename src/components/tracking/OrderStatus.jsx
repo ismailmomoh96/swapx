@@ -49,13 +49,16 @@ function TxHash({ hash, network }) {
   const [copied, setCopied] = useState(false);
   if (!hash) return null;
 
-  const explorerUrls = {
-    BTC: `https://mempool.space/tx/${hash}`,
-    ETH: `https://etherscan.io/tx/${hash}`,
-    SOL: `https://solscan.io/tx/${hash}`,
-    DEFAULT: `#`,
-  };
-  const url = explorerUrls[network] || explorerUrls.DEFAULT;
+  const net = String(network || '').toUpperCase();
+  const url =
+    net.includes('BSC') || net.includes('BEP20') ? `https://bscscan.com/tx/${hash}` :
+    net.includes('TRC20') || net === 'TRX' ? `https://tronscan.org/#/transaction/${hash}` :
+    net.includes('ERC20') || net === 'ETH' ? `https://etherscan.io/tx/${hash}` :
+    net === 'BTC' ? `https://mempool.space/tx/${hash}` :
+    net === 'SOL' ? `https://solscan.io/tx/${hash}` :
+    net === 'LTC' ? `https://blockchair.com/litecoin/transaction/${hash}` :
+    net === 'DOGE' ? `https://blockchair.com/dogecoin/transaction/${hash}` :
+    net === 'XRP' ? `https://xrpscan.com/tx/${hash}` : '#';
 
   const copy = () => {
     navigator.clipboard.writeText(hash);
@@ -70,8 +73,8 @@ function TxHash({ hash, network }) {
         {copied ? <CheckCheck className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
       </button>
       {url !== '#' && (
-        <a href={url} target="_blank" rel="noopener noreferrer">
-          <ExternalLink className="w-3.5 h-3.5 text-muted-foreground hover:text-primary transition-colors" />
+        <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-primary flex-shrink-0">
+          Explorer <ExternalLink className="w-3.5 h-3.5" />
         </a>
       )}
     </div>
@@ -83,7 +86,7 @@ export default function OrderStatus({ order, coins = [] }) {
   const fromCoin = coins.find(c => c.code === order.from_currency);
   const toCoin = coins.find(c => c.code === order.to_currency);
 
-  const status = order.status;
+  const status = order.status === 'COMPLETED' ? 'DONE' : order.status;
   const currentStep = STATUS_ORDER[status] ?? 0;
   const expiresAt = order?.expires_at ? new Date(order.expires_at).getTime() : null;
   const isComplete = status === 'DONE';
@@ -92,6 +95,10 @@ export default function OrderStatus({ order, coins = [] }) {
   const isError = isExpired || isEmergency;
   const isAwaiting = status === 'PENDING' || status === 'NEW';
   const isProcessing = status === 'EXCHANGE' || status === 'WITHDRAW';
+  const networkLabel = order.network || String(order.to_currency || '').match(/(BSC|TRC20|ERC20|BEP20)$/)?.[1] || order.to_currency;
+  const rawTo = String(order.to_currency || '').toUpperCase();
+  const netSuffix = String(order.network || '').toUpperCase() === 'ETH' ? 'ERC20' : String(order.network || '').toUpperCase() === 'TRX' ? 'TRC20' : String(order.network || '').toUpperCase();
+  const toLabel = ['USDT','USDC','DAI'].includes(rawTo) && netSuffix && !rawTo.endsWith(netSuffix) ? rawTo + netSuffix : rawTo;
 
   const statusConfig = {
     title: isComplete ? 'Completed'
@@ -185,19 +192,19 @@ export default function OrderStatus({ order, coins = [] }) {
           {order.to_tx_hash && (
             <div>
               <p className="text-xs text-muted-foreground mb-1 font-medium">Outgoing Transaction</p>
-              <TxHash hash={order.to_tx_hash} network={order.to_currency} />
+              <TxHash hash={order.to_tx_hash} network={toLabel} />
             </div>
           )}
         </div>
       )}
 
       {/* Deposit Details — show while awaiting or processing */}
-      {order.deposit_address && !isError && (
+      {order.deposit_address && !isError && !isComplete && (
         <div className="space-y-3">
           <QRCodeDisplay value={order.deposit_address} />
           <CopyRow label={`Deposit Address (${order.from_currency})`} value={order.deposit_address} />
           {order.recipient_address && (
-            <CopyRow label={`Receiving Address (${order.to_currency})`} value={order.recipient_address} />
+            <CopyRow label={`Receiving Address (${toLabel})`} value={order.recipient_address} />
           )}
           <div className="bg-secondary/40 rounded-xl p-4 border border-border space-y-1">
             <div className="flex items-center justify-between">
@@ -206,7 +213,7 @@ export default function OrderStatus({ order, coins = [] }) {
             </div>
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">You will receive</p>
-              <p className="text-sm font-space font-bold text-foreground">{formatAmount(order.to_amount)} <span className="text-primary">{order.to_currency}</span></p>
+              <p className="text-sm font-space font-bold text-foreground">{formatAmount(order.to_amount)} <span className="text-primary">{toLabel}</span></p>
             </div>
             <p className="text-[11px] text-yellow-400 pt-1">⚡ Your swap will begin automatically after network confirmation.</p>
           </div>
@@ -227,8 +234,12 @@ export default function OrderStatus({ order, coins = [] }) {
             <p className="text-xs text-muted-foreground mb-0.5">Receiving</p>
             <div className="flex items-center gap-1.5">
               <CoinIcon legacyTicker={order.to_currency?.toLowerCase()} ticker={order.to_currency} logo={toCoin?.logo} size={18} />
-              <p className="font-semibold text-primary">{formatAmount(order.to_amount)} {order.to_currency}</p>
+              <p className="font-semibold text-primary">{formatAmount(order.to_amount)} {toLabel}</p>
             </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground mb-0.5">Network</p>
+            <p className="font-semibold text-foreground">{networkLabel}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground mb-0.5">Rate Type</p>

@@ -59,7 +59,7 @@ const orderLog = (a) => `${a.orderId} ${a.stage}`;
 function stageFromStatus(raw, hasDeposit) {
   const s = String(raw || '').toLowerCase();
   if (['done','finished','completed','complete','success','settled'].includes(s)) return 'completed';
-  if (['expired','failed','refunded','emergency','cancelled','canceled','rejected'].includes(s)) return 'expired';
+  if (['expired','failed','refunded','cancelled','canceled','rejected'].includes(s)) return 'expired';
   if (['confirming','exchanging','sending','processing','verifying','deposit_detected','confirming_deposit','payout'].includes(s)) return 'processing';
   if (hasDeposit && !['waiting','pending','new','initiated','awaiting_deposit','pending_payment'].includes(s)) return 'processing';
   if (hasDeposit) return 'processing';
@@ -86,8 +86,8 @@ async function rampOrder(ref, side) {
   const d = await r.json(); return d?.data || d;
 }
 
-export async function handler() {
-  if (!supabase || !process.env.RESEND_API_KEY) return { statusCode: 500, body: 'Missing env' };
+export default async () => {
+  if (!supabase || !process.env.RESEND_API_KEY) return new Response('Missing env', { status: 500 });
   const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
   let sent = 0, checked = 0;
 
@@ -148,5 +148,5 @@ export async function handler() {
     } catch (e) { console.error('[order-emails] ramp', o.merchant_reference, e.message); }
   }
 
-  return { statusCode: 200, body: JSON.stringify({ ok: true, checked, sent }) };
+  return new Response(JSON.stringify({ ok: true, checked, sent }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }

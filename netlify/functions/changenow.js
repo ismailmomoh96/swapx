@@ -15,7 +15,7 @@ async function sendChangeNowOrderEmail({ to, orderId, fromCurrency, toCurrency, 
   try {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey || !to || !orderId) return;
-    const from = process.env.EMAIL_FROM || "SwapX <orders@swapx.pro>";
+    const from = (process.env.EMAIL_FROM?.includes("<") ? process.env.EMAIL_FROM : `SwapX <${process.env.EMAIL_FROM || "orders@swapx.pro"}>`);
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #ffffff; padding: 24px; border-radius: 12px;">
         <h2 style="margin: 0 0 8px 0;">SwapX</h2>
@@ -71,6 +71,13 @@ async function buildIpFields(event, body) {
 
 // ChangeNOW needs lowercase: BTC -> btc, SOL -> sol
 const norm = (c) => String(c || '').toLowerCase().trim();
+function coinLabel(code, network) {
+  const base = String(code || '').toUpperCase();
+  const net = String(network || '').toUpperCase();
+  if (!['USDT','USDC','DAI'].includes(base) || !net) return base;
+  const suffix = net === 'ETH' ? 'ERC20' : net === 'TRX' ? 'TRC20' : net;
+  return base.endsWith(suffix) ? base : base + suffix;
+}
 
 // Accept every param style the frontend might send:
 // { from, to, amount } OR { fromCcy, toCcy, amount } OR { params: { ... } } OR { fromCurrency, toCurrency, fromAmount }
@@ -79,11 +86,11 @@ function getParams(p) {
   const fromRaw = src.from || src.fromCurrency || src.fromCcy || src.from_asset || src.fromAsset;
   const toRaw = src.to || src.toCurrency || src.toCcy || src.to_asset || src.toAsset;
   const amountRaw = src.amount ?? src.fromAmount ?? src.from_amount ?? src.fromAmountValue;
-  let flow = src.flow || 'standard';
+  let flow = src.flow === 'fixed' ? 'fixed-rate' : (src.flow || 'standard');
   // Map FixedFloat style type: fixed / float -> ChangeNOW flow: fixed / standard
-  if (src.type === 'fixed') flow = 'fixed';
+  if (src.type === 'fixed') flow = 'fixed-rate';
   if (src.type === 'float') flow = 'standard';
-  if (src.rateType === 'fixed') flow = 'fixed';
+  if (src.rateType === 'fixed') flow = 'fixed-rate';
   if (src.rateType === 'float') flow = 'standard';
   return {
     from: norm(fromRaw),
@@ -97,6 +104,7 @@ function getParams(p) {
     id: src.id || src.orderId || src.exchangeId || src.provider_order_id || '',
     fromNetwork: norm(src.fromNetwork || src.from_network || src.fromNet || ''),
     toNetwork: norm(src.toNetwork || src.to_network || src.toNet || ''),
+    rateId: src.rateId || src.rate_id || '',
   };
 }
 
@@ -111,7 +119,7 @@ export async function handler(event) {
       p.email = body?.userId || body?.userEmail || body?.user_email || body?.params?.userId || body?.params?.userEmail || body?.params?.user_email || '';
     }
 
-    if (action === 'currencies' || action === 'getCurrencies') {
+    if (action === 'currencies') {
       const r = await fetch(`${API}/exchange/currencies?active=true`, { headers });
       const data = await r.json();
       return { statusCode: 200, headers: HEADERS, body: JSON.stringify(data) };
@@ -195,6 +203,7 @@ export async function handler(event) {
         refundAddress: p.refundAddress || '',
         contactEmail: p.email || '',
         flow: p.flow || 'standard',
+        ...(p.flow === 'fixed-rate' && p.rateId ? { rateId: p.rateId } : {}),
       };
       if (p.fromNetwork) payload.fromNetwork = p.fromNetwork;
       if (p.toNetwork) payload.toNetwork = p.toNetwork;
@@ -220,11 +229,11 @@ export async function handler(event) {
               order_id: String(data.id),
               provider: 'ChangeNOW',
               token: null,
-              from_currency: p.from,
-              to_currency: p.to,
+              from_currency: coinLabel(p.from, data.fromNetwork || p.fromNetwork),
+              to_currency: coinLabel(p.to, data.toNetwork || p.toNetwork),
               from_amount: data.fromAmount ?? p.amount,
               to_amount: data.toAmount ?? data.to?.amount ?? null,
-              rate_type: p.flow === 'fixed' ? 'fixed' : 'float',
+              rate_type: p.flow === 'fixed-rate' ? 'fixed' : 'float',
               status: 'PENDING',
               deposit_address: payinAddress,
               recipient_address: p.address,
@@ -244,8 +253,8 @@ export async function handler(event) {
           await sendChangeNowOrderEmail({
             to: p.email,
             orderId: String(data.id),
-            fromCurrency: p.from,
-            toCurrency: p.to,
+            fromCurrency: coinLabel(p.from, data.fromNetwork || p.fromNetwork),
+            toCurrency: coinLabel(p.to, data.toNetwork || p.toNetwork),
             fromAmount: data.fromAmount ?? p.amount,
             toAmount: data.toAmount ?? null,
             payAddress: data.payinAddress || data.address || data.payin_address || null,
